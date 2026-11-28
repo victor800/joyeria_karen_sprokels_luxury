@@ -1,4 +1,4 @@
-// 📁 RUTA: src/app/login/page.tsx
+// 📁 RUTA: src/app/login/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 import fs from 'node:fs';
 import path from 'node:path';
 import { Suspense } from 'react';
@@ -8,7 +8,7 @@ import Image from 'next/image';
 import { Inter, Playfair_Display } from 'next/font/google';
 import { MARCA } from '@/lib/marca';
 import PanelAcceso from '@/components/auth/PanelAcceso';
-import AnilloPiezas from '@/components/auth/AnilloPiezas';
+import PiezasAleatorias from '@/components/auth/PiezasAleatorias';
 import BovedaIntro from '@/components/auth/BovedaIntro';
 import './login.css';
 
@@ -34,19 +34,75 @@ export const viewport: Viewport = {
   themeColor: '#000000',
 };
 
+/** Cuántas piezas se muestran a la vez en la exhibición (se eligen al azar en cada visita).
+ *  Ponga 99 para mostrar todas. */
+const MAXIMO_PIEZAS = 12;
+
+const EXT = /\.(png|jpe?g|webp|avif|gif|svg)$/i;
 // Coincide con: pieza.jpeg, pieza1.jpeg, pieza2.jpeg ... pieza6.jpeg
 const PIEZA = /^pieza(\d*)\.(png|jpe?g|webp|avif|gif|svg)$/i;
 
-/** Lee public/pieza.jpeg, pieza1.jpeg, pieza2.jpeg ... en orden numérico. */
+// Imágenes nuevas, con el nombre exacto del archivo en public/. Solo se usan las que existan.
+const NUEVAS = [
+  'anillobalin.jpeg',
+  'balin solo.jpeg',
+  'balines1.jpeg',
+  'balines2.jpeg',
+  'balinesconjunto.jpeg',
+  'balinesconvinada.jpeg',
+  'balines_diamantado.jpeg',
+  'balin_negro.jpeg',
+  'bb.jpeg',
+  'mailla_balin_grande.jpeg',
+  'mailla_diamantada.jpeg',
+  'manilla_5balines.jpeg',
+  'manilla_balin_bola.jpeg',
+  'manilla_corona.jpeg',
+  'manilla+dije.jpeg',
+  'manilla_escala.jpeg',
+  'manilla_intercalada.jpeg',
+  'manilla_redonda.jpeg',
+  'manilla_trebol.jpeg',
+  'manillax3.jpeg',
+  'pareja_manilla.jpeg',
+  'tamano_manilla.jpeg',
+];
+
+/** Convierte carpeta + nombre en una URL válida (codifica espacios, "+", etc.). */
+const url = (carpeta: string, nombre: string) =>
+  '/' + [carpeta, nombre].filter(Boolean).map(encodeURIComponent).join('/');
+
+/**
+ * Reúne las imágenes de la exhibición desde public/:
+ *  1) pieza.jpeg, pieza1.jpeg, pieza2.jpeg ... (en la raíz)
+ *  2) las de la lista NUEVAS (en la raíz)
+ *  3) cualquier imagen dentro de public/piezas/  ← lo más cómodo para agregar más en el futuro
+ */
 function buscarPiezas(): string[] {
   try {
-    const dir = path.join(process.cwd(), 'public');
-    return fs
-      .readdirSync(dir)
+    const pub = path.join(process.cwd(), 'public');
+    const raiz = fs.readdirSync(pub);
+
+    const numeradas = raiz
       .map((n) => ({ n, m: n.match(PIEZA) }))
       .filter((x): x is { n: string; m: RegExpMatchArray } => x.m !== null)
       .sort((a, b) => Number(a.m[1] || 0) - Number(b.m[1] || 0))
-      .map((x) => `/${x.n}`);
+      .map((x) => url('', x.n));
+
+    const nuevas = NUEVAS.filter((n) => raiz.includes(n)).map((n) => url('', n));
+
+    let enCarpeta: string[] = [];
+    try {
+      enCarpeta = fs
+        .readdirSync(path.join(pub, 'piezas'))
+        .filter((n) => EXT.test(n))
+        .sort()
+        .map((n) => url('piezas', n));
+    } catch {
+      /* la carpeta public/piezas no existe: no pasa nada */
+    }
+
+    return Array.from(new Set([...numeradas, ...nuevas, ...enCarpeta]));
   } catch {
     return [];
   }
@@ -94,7 +150,8 @@ export default function LoginPage() {
           </header>
 
           <div className="jks-vitrina">
-            {piezas.length > 0 && <AnilloPiezas piezas={piezas} />}
+            {/* Orden distinto en cada visita */}
+            {piezas.length > 0 && <PiezasAleatorias piezas={piezas} maximo={MAXIMO_PIEZAS} />}
           </div>
         </section>
 

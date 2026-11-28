@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { MARCA } from '@/lib/marca';
 import { cop } from '@/lib/datos-dashboard';
 import { obtenerResumen } from '@/lib/resumen-dashboard';
-import { BotonImprimir, LogoMarca } from '@/components/dashboard/ReporteCliente';
+import Image from 'next/image';
+import { BotonImprimir } from '@/components/dashboard/ReporteCliente';
 import './reporte.css';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +43,7 @@ export default async function Reporte() {
 
       <article className="rp-hoja">
         <header className="rp-cab">
-          <LogoMarca />
+          <Image src={MARCA.logo} alt="" width={84} height={56} priority className="rp-logo" />
           <div>
             <h1>{MARCA.nombre}</h1>
             <p>Reporte mensual · {mes}</p>

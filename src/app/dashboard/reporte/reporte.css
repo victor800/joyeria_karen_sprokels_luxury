@@ -10,7 +10,7 @@
 .rp-cab h1 { margin: 0; font-size: 24px; color: var(--rp-verde); }
 .rp-cab p { margin: 2px 0 0; font-size: 14px; color: #5b5646; }
 .rp-cab small { margin-left: auto; font-size: 11px; color: #7a7566; text-align: right; }
-.rp-logo { width: 56px; height: 56px; object-fit: contain; }
+.rp-logo { height: 56px; width: auto; object-fit: contain; }
 .rp h2 { margin: 26px 0 8px; font-size: 14px; color: var(--rp-verde); }
 .rp-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .rp-tabla th, .rp-tabla td { padding: 7px 10px; border-bottom: 1px solid var(--rp-borde); text-align: left; }
