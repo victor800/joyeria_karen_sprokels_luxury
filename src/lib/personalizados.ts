@@ -2,6 +2,7 @@
 // Lee y escribe la pestaña "Personalizados" de Google Sheets (columnas A..N).
 // clase, correo, modo_entrega y direccion NO tienen columna propia: se guardan dentro de
 // "tipo" e "idea" como texto legible y se recuperan al leer.
+// Las solicitudes del TALLER llevan id con prefijo "TAL-" para diferenciarlas.
 
 import { google, type sheets_v4 } from 'googleapis';
 
@@ -9,12 +10,12 @@ export const TAB = 'Personalizados';
 
 /** Orden EXACTO de las columnas A..N de la pestaña (fila 1 = encabezados) */
 export const COLS = [
-  'id',          // A
+  'id',          // A  (taller: TAL-xxxxxxxx)
   'fecha',       // B
   'tienda',      // C  slug de la tienda
   'cliente',     // D
   'telefono',    // E
-  'tipo',        // F  joya o servicio (con prefijo "Reparación ·" / "Cotización general ·" si aplica)
+  'tipo',        // F  joya o servicio (con prefijo "Taller ·" / "Reparación ·" / "Cotización general ·")
   'quilate',     // G
   'idea',        // H  descripción del cliente + correo, entrega y dirección
   'presupuesto', // I
@@ -28,11 +29,14 @@ export const COLS = [
 const ULTIMA = 'N';
 
 export const ESTADOS_VALIDOS = ['nuevo', 'en_diseno', 'cotizado', 'en_fabricacion', 'listo', 'entregado'] as const;
-export const CLASES_VALIDAS = ['personalizado', 'reparacion', 'general'] as const;
+export const CLASES_VALIDAS = ['personalizado', 'reparacion', 'general', 'taller'] as const;
 export const MODOS_ENTREGA = ['tienda', 'domicilio', 'envio'] as const;
 
+/** Prefijo del id para las solicitudes del taller */
+export const PREFIJO_TALLER = 'TAL-';
+
 export type Col = (typeof COLS)[number];
-/** Columnas de la hoja + campos derivados (se leen desde tipo/idea) */
+/** Columnas de la hoja + campos derivados (se leen desde id/tipo/idea) */
 export type Personalizado = Record<Col, string> & {
   clase: string;
   correo: string;
@@ -41,6 +45,7 @@ export type Personalizado = Record<Col, string> & {
 };
 
 const PREFIJO_CLASE: Record<string, string> = {
+  taller: 'Taller',
   reparacion: 'Reparación',
   general: 'Cotización general',
 };
@@ -152,7 +157,8 @@ function asegurarPestana(s: sheets_v4.Sheets): Promise<void> {
 
 /* ─────────────────────────── Conversión fila ↔ objeto ─────────────────────────── */
 
-function claseDesdeTipo(tipo: string): string {
+function claseDesde(id: string, tipo: string): string {
+  if (id.toUpperCase().startsWith(PREFIJO_TALLER) || tipo.startsWith(PREFIJO_CLASE.taller)) return 'taller';
   if (tipo.startsWith(PREFIJO_CLASE.reparacion)) return 'reparacion';
   if (tipo.startsWith(PREFIJO_CLASE.general)) return 'general';
   return 'personalizado';
@@ -169,7 +175,7 @@ function filaAObjeto(v: unknown[]): Personalizado {
   const modo = Object.entries(ETIQUETA_MODO).find(([, t]) => t === modoTxt)?.[0] ?? '';
   return {
     ...base,
-    clase: claseDesdeTipo(base.tipo),
+    clase: claseDesde(base.id, base.tipo),
     correo: linea(base.idea, 'Correo'),
     modo_entrega: modo,
     direccion: linea(base.idea, 'Dirección'),
@@ -198,8 +204,9 @@ export async function crearPersonalizado(p: Partial<Personalizado>): Promise<Per
   ].filter(Boolean);
   const idea = [(p.idea ?? '').trim(), extras.join('\n')].filter(Boolean).join('\n\n');
 
+  const base = crypto.randomUUID().slice(0, 8);
   const fila: Record<Col, string> = {
-    id: crypto.randomUUID().slice(0, 8),
+    id: clase === 'taller' ? `${PREFIJO_TALLER}${base}` : base,
     fecha: new Date().toISOString(),
     tienda: p.tienda ?? '',
     cliente: p.cliente ?? '',

@@ -3,8 +3,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Personalizado } from '@/lib/personalizados';
+import {
+  desbloquearAudio,
+  sonarCampana,
+  permisoAvisos,
+  pedirPermisoAvisos,
+  notificar,
+  type PermisoAviso,
+} from '@/lib/avisos';
 
-/** Cada cuánto se consulta la hoja (solo con la pestaña visible) */
+/** Cada cuánto se consulta la hoja */
 const INTERVALO_MS = 25_000;
 
 const ESTADOS: { v: string; l: string }[] = [
@@ -18,6 +26,7 @@ const ESTADOS: { v: string; l: string }[] = [
 
 const CLASES: { v: string; l: string }[] = [
   { v: 'personalizado', l: 'Joya a medida' },
+  { v: 'taller', l: 'Taller' },
   { v: 'reparacion', l: 'Reparación' },
   { v: 'general', l: 'Cotización general' },
 ];
@@ -45,42 +54,27 @@ const fechaLarga = (iso: string) => {
 
 const horaCorta = (d: Date) => d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-/** Tono corto de aviso. Si el navegador lo bloquea (sin interacción previa), no pasa nada. */
-function sonar() {
-  try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    const tono = (frec: number, inicio: number) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.value = frec;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + inicio);
-      g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + inicio + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + inicio + 0.35);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + inicio);
-      o.stop(ctx.currentTime + inicio + 0.4);
-    };
-    tono(880, 0);
-    tono(1320, 0.18);
-    window.setTimeout(() => ctx.close().catch(() => {}), 900);
-  } catch { /* sin sonido */ }
-}
+/** Quita el prefijo "Taller · " / "Reparación · " para mostrar solo el servicio */
+const sinPrefijo = (tipo: string) => tipo.replace(/^(Taller|Reparación|Cotización general)( · )?/, '');
 
 /** Link de WhatsApp al CLIENTE con mensaje de cotización ya escrito */
 function waCliente(p: Personalizado) {
   const t = p.telefono.length === 10 ? `57${p.telefono}` : p.telefono;
+  const serv = sinPrefijo(p.tipo);
   const que =
-    p.clase === 'reparacion'
-      ? `reparación${p.tipo ? ` (${p.tipo})` : ''}`
-      : p.clase === 'general'
-        ? 'cotización'
-        : `${p.tipo || 'joya'}${p.quilate ? ` en oro ${p.quilate}` : ''}`;
+    p.clase === 'taller'
+      ? `reparación en el taller${serv ? ` (${serv})` : ''}`
+      : p.clase === 'reparacion'
+        ? `reparación${serv ? ` (${serv})` : ''}`
+        : p.clase === 'general'
+          ? 'cotización'
+          : `${p.tipo || 'joya'}${p.quilate ? ` en oro ${p.quilate}` : ''}`;
   const msg = [
     `Hola ${p.cliente} 👋`,
     `Te escribimos por tu solicitud de *${que}* (ref. ${p.id.toUpperCase()}).`,
-    'Ya revisamos tu pedido y te compartimos la cotización:',
+    p.clase === 'taller' || p.clase === 'reparacion'
+      ? 'Ya revisamos tu pieza y te compartimos el diagnóstico y la cotización:'
+      : 'Ya revisamos tu pedido y te compartimos la cotización:',
   ].join('\n');
   return `https://wa.me/${t}?text=${encodeURIComponent(msg)}`;
 }
@@ -96,14 +90,42 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
   const [sel, setSel] = useState<Personalizado | null>(null);
   const [cambiando, setCambiando] = useState<string>(''); // id que se está actualizando
   const [nuevos, setNuevos] = useState<Set<string>>(new Set());
-  const [aviso, setAviso] = useState(0);
+  const [aviso, setAviso] = useState<{ n: number; texto: string } | null>(null);
   const [ultima, setUltima] = useState<Date | null>(null);
   const [sesionVencida, setSesionVencida] = useState(false);
+  const [permiso, setPermiso] = useState<PermisoAviso>('default');
 
   const conocidos = useRef<Set<string> | null>(null); // ids ya vistos (null = primera carga)
   const enCurso = useRef(false);
   const ocupado = useRef(false);
   ocupado.current = !!cambiando;
+
+  /* Estado del permiso + desbloquear audio en el primer clic */
+  useEffect(() => {
+    setPermiso(permisoAvisos());
+    const primerToque = () => desbloquearAudio();
+    window.addEventListener('pointerdown', primerToque, { once: true });
+    window.addEventListener('keydown', primerToque, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', primerToque);
+      window.removeEventListener('keydown', primerToque);
+    };
+  }, []);
+
+  const avisarLlegada = useCallback((llegaron: Personalizado[]) => {
+    const n = llegaron.length;
+    const p = llegaron[0];
+    const origen = p.clase === 'taller' ? '🔧 Taller' : etiquetaClase(p.clase);
+    const que = p.tipo ? ` · ${sinPrefijo(p.tipo)}` : '';
+    const texto = n === 1 ? `${origen} — ${p.cliente}${que}` : `${p.cliente} y ${n - 1} más`;
+
+    setAviso((prev) => ({ n: (prev?.n ?? 0) + n, texto }));
+    sonarCampana();
+    notificar(
+      n === 1 ? (p.clase === 'taller' ? '🔧 Nueva solicitud del taller' : '💍 Nueva cotización') : `💍 ${n} nuevas cotizaciones`,
+      n === 1 ? `${p.cliente}${que}\n${p.idea.split('\n')[0].slice(0, 90)}` : texto,
+    );
+  }, []);
 
   const cargar = useCallback(async (silencioso = false) => {
     if (enCurso.current) return;
@@ -120,11 +142,10 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
 
       // Detectar solicitudes que no estaban en la carga anterior
       if (conocidos.current) {
-        const llegaron = data.filter((p) => !conocidos.current!.has(p.id)).map((p) => p.id);
+        const llegaron = data.filter((p) => !conocidos.current!.has(p.id));
         if (llegaron.length) {
-          setNuevos((prev) => new Set([...prev, ...llegaron]));
-          setAviso((n) => n + llegaron.length);
-          sonar();
+          setNuevos((prev) => new Set([...prev, ...llegaron.map((p) => p.id)]));
+          avisarLlegada(llegaron);
         }
       }
       conocidos.current = new Set(data.map((p) => p.id));
@@ -139,14 +160,14 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
       setCargando(false);
       setActualizando(false);
     }
-  }, [tienda]);
+  }, [tienda, avisarLlegada]);
 
-  /* Carga inicial + refresco automático (solo con la pestaña visible) */
+  /* Carga inicial + refresco automático (también en segundo plano, para que lleguen las notificaciones) */
   useEffect(() => {
     cargar();
     if (sesionVencida) return;
     const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !ocupado.current) cargar(true);
+      if (!ocupado.current) cargar(true);
     }, INTERVALO_MS);
     const alVolver = () => {
       if (document.visibilityState === 'visible' && !ocupado.current) cargar(true);
@@ -166,6 +187,16 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
     document.title = nuevos.size ? `(${nuevos.size}) ${base}` : base;
   }, [nuevos]);
 
+  async function activarAvisos() {
+    desbloquearAudio();
+    const p = await pedirPermisoAvisos();
+    setPermiso(p);
+    if (p === 'granted') {
+      sonarCampana();
+      notificar('🔔 Avisos activados', 'Te avisaremos aquí cuando llegue una cotización nueva.');
+    }
+  }
+
   const marcarVisto = (id: string) =>
     setNuevos((prev) => {
       if (!prev.has(id)) return prev;
@@ -175,7 +206,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
     });
 
   const verNuevas = () => {
-    setAviso(0);
+    setAviso(null);
     setFiltro('todos');
     setClase('todas');
     setBusca('');
@@ -225,11 +256,15 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
     <div className="pzd">
       <style>{CSS}</style>
 
-      {aviso > 0 && (
+      {aviso && (
         <div className="pzd-aviso" role="status">
-          <span>🔔 {aviso === 1 ? '1 nueva cotización' : `${aviso} nuevas cotizaciones`}</span>
+          <span className="pzd-aviso-ico" aria-hidden>💍</span>
+          <span className="pzd-aviso-tx">
+            <b>{aviso.n === 1 ? 'Nueva solicitud' : `${aviso.n} nuevas solicitudes`}</b>
+            <small>{aviso.texto}</small>
+          </span>
           <button type="button" onClick={verNuevas}>Ver</button>
-          <button type="button" className="x" onClick={() => setAviso(0)} aria-label="Cerrar aviso">×</button>
+          <button type="button" className="x" onClick={() => setAviso(null)} aria-label="Cerrar aviso">×</button>
         </div>
       )}
 
@@ -252,6 +287,12 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
         <button type="button" onClick={() => cargar()} disabled={actualizando}>
           {actualizando ? 'Actualizando…' : 'Actualizar'}
         </button>
+        {permiso === 'default' && (
+          <button type="button" className="pzd-activar" onClick={activarAvisos}>🔔 Activar avisos</button>
+        )}
+        {permiso === 'granted' && <span className="pzd-ok">🔔 Avisos activados</span>}
+        {permiso === 'denied' && <span className="pzd-off">Avisos bloqueados: actívalos en el candado de la barra de direcciones</span>}
+        <button type="button" onClick={() => { desbloquearAudio(); sonarCampana(); }}>Probar sonido</button>
       </div>
 
       <div className="pzd-barra">
@@ -263,7 +304,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
             </button>
           ))}
         </div>
-        <input className="pzd-busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, teléfono, idea…" aria-label="Buscar encargos" />
+        <input className="pzd-busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, teléfono, idea, TAL-…" aria-label="Buscar encargos" />
       </div>
 
       <div className="pzd-filtros" role="group" aria-label="Filtrar por estado">
@@ -296,7 +337,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
               <tr><td colSpan={8} className="pzd-vacio">Cargando encargos…</td></tr>
             )}
             {!cargando && !lista.length && (
-              <tr><td colSpan={8} className="pzd-vacio">{rows.length ? 'Ningún encargo coincide con el filtro.' : 'Aún no hay encargos. Aparecerán aquí cuando un cliente use el formulario o el botón de cotizar de la web.'}</td></tr>
+              <tr><td colSpan={8} className="pzd-vacio">{rows.length ? 'Ningún encargo coincide con el filtro.' : 'Aún no hay encargos. Aparecerán aquí cuando un cliente use el formulario, el taller o el botón de cotizar de la web.'}</td></tr>
             )}
             {lista.map((p) => (
               <tr key={p.id} className={nuevos.has(p.id) ? 'pzd-nueva' : ''}>
@@ -311,8 +352,10 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
                 <td>
                   <b>{p.cliente}</b>
                   {nuevos.has(p.id) && <span className="pzd-badge">Nueva</span>}
-                  <span className={`pzd-tag c-${p.clase || 'personalizado'}`}>{etiquetaClase(p.clase)}</span>
-                  <small>{fechaCorta(p.fecha)}{p.tipo ? ` · ${p.tipo}` : ''}</small>
+                  <span className={`pzd-tag c-${p.clase || 'personalizado'}`}>
+                    {etiquetaClase(p.clase)}{p.clase === 'taller' ? ` · ${p.id.toUpperCase()}` : ''}
+                  </span>
+                  <small>{fechaCorta(p.fecha)}{p.tipo ? ` · ${sinPrefijo(p.tipo)}` : ''}</small>
                   {p.telefono && <small>{p.telefono}</small>}
                 </td>
                 <td className="pzd-desc" title={p.idea}>
@@ -382,6 +425,7 @@ function Detalle({
   }, [onCerrar]);
 
   const sinCambios = nota === p.nota && anticipo === p.anticipo && entrega === p.entrega;
+  const esTaller = p.clase === 'taller' || p.clase === 'reparacion';
 
   return (
     <div className="pzd-modal" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Encargo de ${p.cliente}`}>
@@ -392,7 +436,7 @@ function Detalle({
         <p className="pzd-meta">
           <span className={`pzd-tag c-${p.clase || 'personalizado'}`}>{etiquetaClase(p.clase)}</span>{' '}
           Recibido {fechaLarga(p.fecha)}
-          {p.tipo ? ` · ${p.tipo}` : ''}
+          {p.tipo ? ` · ${sinPrefijo(p.tipo)}` : ''}
           {p.quilate ? ` · Oro ${p.quilate}` : ''}
           {p.presupuesto ? ` · Presupuesto: ${p.presupuesto}` : ''}
         </p>
@@ -405,7 +449,7 @@ function Detalle({
           </a>
         )}
 
-        <p className="pzd-idea"><b>Lo que pide el cliente:</b> {p.idea}</p>
+        <p className="pzd-idea"><b>{esTaller ? 'Pieza y daño:' : 'Lo que pide el cliente:'}</b> {p.idea}</p>
 
         <div className="pzd-contacto">
           {p.telefono && <p>WhatsApp: <b>{p.telefono}</b></p>}
@@ -416,7 +460,8 @@ function Detalle({
 
         <label>
           Nota interna
-          <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={3} maxLength={1000} placeholder="Medidas, acuerdos, detalles de fabricación…" />
+          <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={3} maxLength={1000}
+            placeholder={esTaller ? 'Diagnóstico, valor final, observaciones…' : 'Medidas, acuerdos, detalles de fabricación…'} />
         </label>
 
         <div className="pzd-fila">
@@ -451,17 +496,25 @@ const CSS = `
 .pzd-kpis b { font-size: 28px; font-weight: 600; }
 
 /* Aviso de nuevas */
-.pzd-aviso { position: sticky; top: 12px; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 12px 14px 12px 18px; border-radius: 14px;
-  background: linear-gradient(135deg, #f0d680, #e0b73f); color: #1c1608; font-weight: 700; font-size: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.3); animation: pzd-in .3s ease both; }
-.pzd-aviso span { flex: 1; }
-.pzd-aviso button { padding: 7px 16px; border-radius: 99px; border: 0; background: #0b4a2e; color: #f3e2a6; font: inherit; font-size: 12.5px; cursor: pointer; }
-.pzd-aviso button.x { padding: 0; width: 30px; height: 30px; background: none; color: #1c1608; font-size: 22px; line-height: 1; }
-@keyframes pzd-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.pzd-aviso { position: sticky; top: 12px; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px;
+  background: linear-gradient(135deg, #0f5f3b, #0b4a2e); color: #f4efdc; border: 1px solid #e0b73f; box-shadow: 0 14px 34px rgba(0,0,0,.35); animation: pzd-in .4s cubic-bezier(.2,.7,.2,1) both; }
+.pzd-aviso-ico { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 50%; font-size: 20px; background: rgba(224,183,63,.18); animation: pzd-campana 1.6s ease-in-out 2; }
+.pzd-aviso-tx { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.pzd-aviso-tx b { font-size: 14.5px; color: #f0d680; }
+.pzd-aviso-tx small { font-size: 12.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pzd-aviso button { padding: 8px 18px; border-radius: 99px; border: 0; background: linear-gradient(135deg, #f0d680, #e0b73f); color: #1c1608; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.pzd-aviso button.x { padding: 0; width: 30px; height: 30px; background: none; color: #f4efdc; font-size: 22px; line-height: 1; font-weight: 400; }
+@keyframes pzd-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@keyframes pzd-campana { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-10deg); } 45% { transform: rotate(6deg); } 60% { transform: rotate(-3deg); } }
 
 /* Estado de sincronización */
-.pzd-sync { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; opacity: .85; }
+.pzd-sync { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
+.pzd-sync > span:not(.pzd-punto) { opacity: .85; }
 .pzd-sync button { padding: 6px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.5); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .pzd-sync button:disabled { opacity: .5; cursor: progress; }
+.pzd-sync .pzd-activar { background: #e0b73f; border-color: #e0b73f; color: #1c1608; font-weight: 700; }
+.pzd-sync .pzd-ok { color: #2e9e5e; font-weight: 600; }
+.pzd-sync .pzd-off { color: #a3261c; font-size: 12px; }
 .pzd-punto { width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.6); animation: pzd-pulso 2s infinite; }
 .pzd-punto.off { background: #a3261c; animation: none; }
 @keyframes pzd-pulso { 0% { box-shadow: 0 0 0 0 rgba(46,204,113,.55); } 70% { box-shadow: 0 0 0 8px rgba(46,204,113,0); } 100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); } }
@@ -479,18 +532,20 @@ const CSS = `
 .pzd th { text-align: left; padding: 12px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; opacity: .75; white-space: nowrap; }
 .pzd td { padding: 10px 12px; border-top: 1px solid rgba(224,183,63,.15); vertical-align: middle; }
 .pzd td small { display: block; opacity: .65; font-size: 11.5px; }
-.pzd .pzd-desc { max-width: 280px; }
+.pzd .pzd-desc { max-width: 280px; white-space: pre-line; }
 .pzd .pzd-nota { margin-top: 4px; font-style: italic; }
 .pzd-foto { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 10px; cursor: pointer; border: 1px solid rgba(224,183,63,.4); }
 .pzd-nofoto { opacity: .4; }
 .pzd-vacio { text-align: center; padding: 32px !important; opacity: .65; }
 
 /* Fila nueva */
-.pzd tr.pzd-nueva td { background: rgba(224,183,63,.14); }
+.pzd tr.pzd-nueva td { background: rgba(224,183,63,.14); animation: pzd-brillo 2.4s ease-in-out 2; }
 .pzd tr.pzd-nueva td:first-child { box-shadow: inset 4px 0 0 #e0b73f; }
+@keyframes pzd-brillo { 0%, 100% { background: rgba(224,183,63,.14); } 50% { background: rgba(224,183,63,.3); } }
 .pzd-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #1c1608; background: #e0b73f; vertical-align: middle; }
 
 .pzd-tag { display: inline-block; margin: 3px 0 2px; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; border: 1px solid rgba(224,183,63,.5); color: #8a6d1f; background: rgba(224,183,63,.12); }
+.pzd-tag.c-taller { color: #9a5b1e; border-color: rgba(154,91,30,.5); background: rgba(154,91,30,.12); }
 .pzd-tag.c-reparacion { color: #1d5d8a; border-color: rgba(29,93,138,.45); background: rgba(29,93,138,.1); }
 .pzd-tag.c-general { color: #5d6f68; border-color: rgba(93,111,104,.45); background: rgba(93,111,104,.1); }
 .pzd td .pzd-tag { display: block; width: fit-content; opacity: 1; font-size: 11px; }
@@ -528,6 +583,7 @@ const CSS = `
 @media (max-width: 700px) {
   .pzd-fila { grid-template-columns: 1fr; }
   .pzd-busca { width: 100%; min-width: 0; }
+  .pzd-aviso { top: 8px; }
 }
-@media (prefers-reduced-motion: reduce) { .pzd-aviso, .pzd-punto { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pzd-aviso, .pzd-aviso-ico, .pzd-punto, .pzd tr.pzd-nueva td { animation: none; } }
 `;
