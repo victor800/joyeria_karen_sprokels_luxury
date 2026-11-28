@@ -1,4 +1,4 @@
-// 📁 RUTA: src/components/dashboard/SaludoUsuario.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// 📁 RUTA: src/components/dashboard/SaludoUsuario.tsx
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -21,12 +21,16 @@ function useNombreSesion(): string {
 
   useEffect(() => {
     if (!getApps().length) return;
-    return onAuthStateChanged(getAuth(), (u) => {
-      if (!u) return setNombre('');
+    const quitar = onAuthStateChanged(getAuth(), (u) => {
+      if (!u) {
+        setNombre('');
+        return;
+      }
       const deCorreo = u.email ? nombreDeCorreo(u.email) : '';
       // Si el correo no da un nombre usable, cae al nombre de la cuenta (ej. Google)
       setNombre(deCorreo || (u.displayName ?? '').trim().split(/\s+/)[0] || '');
     });
+    return quitar;
   }, []);
 
   return nombre;
