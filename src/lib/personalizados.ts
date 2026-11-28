@@ -53,26 +53,55 @@ const ETIQUETA_MODO: Record<string, string> = {
 
 /* ─────────────────────────── Credenciales ─────────────────────────── */
 
-/** Acepta los nombres de variable que usa este proyecto en Vercel y los alternativos. */
-function credenciales() {
-  const email = (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? process.env.GOOGLE_CLIENT_EMAIL ?? '').trim();
-  const sheetId = (process.env.GOOGLE_SHEET_ID ?? '').trim();
-  // Limpia la llave: quita comillas sobrantes y convierte "\n" escritos como texto en saltos reales
-  const key = (process.env.GOOGLE_PRIVATE_KEY ?? '')
-    .trim()
-    .replace(/^"|"$/g, '')
-    .replace(/\\n/g, '\n');
+type Cred = { email: string; key: string; sheetId: string };
+let credCache: Cred | null = null;
 
-  const faltan = [
-    !email && 'GOOGLE_SERVICE_ACCOUNT_EMAIL',
-    !key && 'GOOGLE_PRIVATE_KEY',
-    !sheetId && 'GOOGLE_SHEET_ID',
-  ].filter(Boolean);
-  if (faltan.length) throw new Error(`Faltan variables de entorno: ${faltan.join(', ')}`);
+const limpiarLlave = (k: string) => k.trim().replace(/^"|"$/g, '').replace(/\\n/g, '\n');
+
+/** Lee FIREBASE_SERVICE_ACCOUNT (JSON de la cuenta de servicio) como respaldo. */
+function desdeFirebase(): { email: string; key: string } | null {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (!raw) return null;
+  try {
+    const j = JSON.parse(raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8')) as {
+      client_email?: string;
+      private_key?: string;
+    };
+    if (!j.client_email || !j.private_key) return null;
+    return { email: j.client_email, key: limpiarLlave(j.private_key) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Prioridad: GOOGLE_SERVICE_ACCOUNT_EMAIL / GOOGLE_CLIENT_EMAIL + GOOGLE_PRIVATE_KEY.
+ * Si faltan o la llave está mal, usa FIREBASE_SERVICE_ACCOUNT.
+ */
+function credenciales(): Cred {
+  if (credCache) return credCache;
+
+  const sheetId = (process.env.GOOGLE_SHEET_ID ?? '').trim();
+  if (!sheetId) throw new Error('Falta la variable de entorno GOOGLE_SHEET_ID');
+
+  let email = (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? process.env.GOOGLE_CLIENT_EMAIL ?? '').trim();
+  let key = limpiarLlave(process.env.GOOGLE_PRIVATE_KEY ?? '');
+
+  if (!email || !key.includes('BEGIN PRIVATE KEY')) {
+    const fb = desdeFirebase();
+    if (fb) {
+      email = fb.email;
+      key = fb.key;
+    }
+  }
+
+  if (!email) throw new Error('Falta GOOGLE_SERVICE_ACCOUNT_EMAIL (o FIREBASE_SERVICE_ACCOUNT válido)');
   if (!key.includes('BEGIN PRIVATE KEY')) {
     throw new Error('GOOGLE_PRIVATE_KEY no tiene el formato correcto (debe incluir -----BEGIN PRIVATE KEY-----)');
   }
-  return { email, key, sheetId };
+
+  credCache = { email, key, sheetId };
+  return credCache;
 }
 
 /* ─────────────────────────── Cliente de Sheets ─────────────────────────── */
