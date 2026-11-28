@@ -425,14 +425,6 @@ function Separar({ p, idxIni, tienda, slug, wa, onCerrar }: {
 
   const v = p.variantes[idx] ?? p.variantes[0];
 
-  // Recuerda los datos que el cliente ya escribió en el carrito
-  useEffect(() => {
-    const e = leer<Partial<Envio>>(LS_ENVIO, {});
-    if (e.nombre) setNombre(e.nombre);
-    if (e.telefono) setTelefono(e.telefono);
-    if (e.correo) setCorreo(e.correo);
-  }, []);
-
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
     window.addEventListener('keydown', k);
@@ -547,15 +539,15 @@ function Separar({ p, idxIni, tienda, slug, wa, onCerrar }: {
             </div>
 
             <Campo id="sp-nombre" label="Nombre y apellido" error={err('nombre')}>
-              <input id="sp-nombre" value={nombre} autoComplete="name" placeholder="Ej: María Gómez"
+              <input id="sp-nombre" value={nombre} autoComplete="off" placeholder="Ej: María Gómez"
                 aria-invalid={!!err('nombre')} onBlur={() => tocar('nombre')} onChange={(e) => setNombre(e.target.value)} />
             </Campo>
             <Campo id="sp-tel" label="Celular / WhatsApp" error={err('telefono')}>
-              <input id="sp-tel" value={telefono} inputMode="tel" autoComplete="tel" placeholder="3001234567"
+              <input id="sp-tel" value={telefono} inputMode="tel" autoComplete="off" placeholder="3001234567"
                 aria-invalid={!!err('telefono')} onBlur={() => tocar('telefono')} onChange={(e) => setTelefono(e.target.value)} />
             </Campo>
             <Campo id="sp-correo" label="Correo" opcional error={err('correo')}>
-              <input id="sp-correo" type="email" value={correo} autoComplete="email" placeholder="tucorreo@email.com"
+              <input id="sp-correo" type="email" value={correo} autoComplete="off" placeholder="tucorreo@email.com"
                 aria-invalid={!!err('correo')} onBlur={() => tocar('correo')} onChange={(e) => setCorreo(e.target.value)} />
             </Campo>
             <Campo id="sp-nota" label="Nota para la joyería" opcional>
@@ -604,7 +596,8 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
     setItems(leer<Item[]>(LS_CARRITO, []));
     setLikes(leer<string[]>(LS_LIKES, []));
     setCupon(leer<Cupon | null>(LS_CUPON, null));
-    setEnvio({ ...ENVIO_VACIO, ...leer<Partial<Envio>>(LS_ENVIO, {}) });
+    // Los datos de envío ya no se recuerdan: se borra lo que haya quedado guardado de antes
+    try { localStorage.removeItem(LS_ENVIO); } catch { /* modo privado */ }
     const abrir = () => { setPaso(0); setListo(null); setErrEnvio(''); setAbierto(true); };
     const releer = () => { setItems(leer<Item[]>(LS_CARRITO, [])); setCupon(leer<Cupon | null>(LS_CUPON, null)); };
     const irVista = (e: Event) => {
@@ -773,7 +766,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   const valido = faltan === 0;
   const pasoEf = items.length === 0 ? 0 : paso === 2 && !valido ? 1 : paso;
   const poner = <K extends keyof Envio>(k: K, v: Envio[K]) =>
-    setEnvio((prev) => { const n = { ...prev, [k]: v }; guardar(LS_ENVIO, n); return n; });
+    setEnvio((prev) => ({ ...prev, [k]: v }));
   const tocar = (k: string) => setTocados((t) => (t[k] ? t : { ...t, [k]: true }));
   const err = (k: keyof Envio) => (tocados[k] ? errores[k] : undefined);
 
@@ -1252,17 +1245,17 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
                     </div>
 
                     <Campo id="env-nombre" label="Nombre y apellido" error={err('nombre')}>
-                      <input id="env-nombre" value={envio.nombre} autoComplete="name" placeholder="Ej: María Gómez"
+                      <input id="env-nombre" value={envio.nombre} autoComplete="off" placeholder="Ej: María Gómez"
                         aria-invalid={!!err('nombre')} onBlur={() => tocar('nombre')} onChange={(e) => poner('nombre', e.target.value)} />
                     </Campo>
 
                     <Campo id="env-tel" label="Celular / WhatsApp" error={err('telefono')}>
-                      <input id="env-tel" value={envio.telefono} inputMode="tel" autoComplete="tel" placeholder="3001234567"
+                      <input id="env-tel" value={envio.telefono} inputMode="tel" autoComplete="off" placeholder="3001234567"
                         aria-invalid={!!err('telefono')} onBlur={() => tocar('telefono')} onChange={(e) => poner('telefono', e.target.value)} />
                     </Campo>
 
                     <Campo id="env-correo" label="Correo" opcional error={err('correo')}>
-                      <input id="env-correo" type="email" value={envio.correo} autoComplete="email" placeholder="tucorreo@email.com"
+                      <input id="env-correo" type="email" value={envio.correo} autoComplete="off" placeholder="tucorreo@email.com"
                         aria-invalid={!!err('correo')} onBlur={() => tocar('correo')} onChange={(e) => poner('correo', e.target.value)} />
                     </Campo>
 
@@ -1278,7 +1271,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
                                 {zonas.map((z) => <option key={z} value={z}>{z}</option>)}
                               </select>
                             ) : (
-                              <input id="env-zona" value={envio.zona} autoComplete="address-level2" placeholder="Ej: Medellín"
+                              <input id="env-zona" value={envio.zona} autoComplete="off" placeholder="Ej: Medellín"
                                 aria-invalid={!!err('zona')} onBlur={() => tocar('zona')} onChange={(e) => poner('zona', e.target.value)} />
                             )}
                           </Campo>
@@ -1289,7 +1282,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
                         </div>
 
                         <Campo id="env-dir" label="Dirección" error={err('direccion')}>
-                          <input id="env-dir" value={envio.direccion} autoComplete="street-address" placeholder="Ej: Calle 10 # 43-12"
+                          <input id="env-dir" value={envio.direccion} autoComplete="off" placeholder="Ej: Calle 10 # 43-12"
                             aria-invalid={!!err('direccion')} onBlur={() => tocar('direccion')} onChange={(e) => poner('direccion', e.target.value)} />
                         </Campo>
 
