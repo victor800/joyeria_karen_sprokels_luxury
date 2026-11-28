@@ -1,4 +1,4 @@
-// 📁 RUTA: src/app/api/personalizados/route.ts
+// 📁 RUTA: src/app/api/personalizados/route.ts   (REEMPLAZA TODO EL ARCHIVO)
 import { NextRequest, NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import { adminAuth } from '@/lib/firebase/admin';
@@ -15,6 +15,14 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+/** Estados del flujo de taller / reparación (nuevo, cotizado, en reparación, listo, entregado) */
+const ESTADOS_TALLER = ['nuevo', 'cotizado', 'en_reparacion', 'listo', 'entregado'] as const;
+
+/** Todos los estados aceptados: los del flujo de joyas + los del taller */
+const ESTADOS_PERMITIDOS: string[] = Array.from(
+  new Set<string>([...(ESTADOS_VALIDOS as readonly string[]), ...ESTADOS_TALLER]),
+);
 
 /** Valida la cookie de sesión de Firebase del panel. Falla cerrado. */
 async function esAdmin(req: NextRequest): Promise<boolean> {
@@ -150,17 +158,22 @@ export async function PATCH(req: NextRequest) {
 
     const permitido: Partial<Personalizado> = {};
     if (typeof body.estado === 'string') {
-      if (!enLista(ESTADOS_VALIDOS, body.estado)) {
+      // Acepta los estados de joyas Y los del taller (en_reparacion incluido)
+      if (!ESTADOS_PERMITIDOS.includes(body.estado)) {
         return NextResponse.json({ error: 'Estado inválido.' }, { status: 400 });
       }
-      permitido.estado = body.estado;
+      permitido.estado = body.estado as Personalizado['estado'];
     }
     if (typeof body.nota === 'string') permitido.nota = body.nota.slice(0, 1000);
     if (typeof body.anticipo === 'string') permitido.anticipo = body.anticipo.replace(/\D/g, '').slice(0, 12);
     if (typeof body.entrega === 'string') permitido.entrega = body.entrega.slice(0, 10);
 
+    if (!Object.keys(permitido).length) {
+      return NextResponse.json({ error: 'No hay cambios para guardar.' }, { status: 400 });
+    }
+
     await actualizarPersonalizado(body.id, permitido);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, id: body.id, cambios: permitido });
   } catch (e) {
     console.error('PATCH /api/personalizados', e);
     return NextResponse.json({ error: 'No se pudo actualizar.', detalle: mensaje(e) }, { status: 500 });

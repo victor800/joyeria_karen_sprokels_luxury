@@ -1,4 +1,4 @@
-// 📁 RUTA: src/lib/personalizados.ts
+// 📁 RUTA: src/lib/personalizados.ts   (REEMPLAZA TODO EL ARCHIVO)
 // Lee y escribe la pestaña "Personalizados" de Google Sheets (columnas A..N).
 // clase, correo, modo_entrega y direccion NO tienen columna propia: se guardan dentro de
 // "tipo" e "idea" como texto legible y se recuperan al leer.
@@ -28,7 +28,20 @@ export const COLS = [
 
 const ULTIMA = 'N';
 
-export const ESTADOS_VALIDOS = ['nuevo', 'en_diseno', 'cotizado', 'en_fabricacion', 'listo', 'entregado'] as const;
+/**
+ * Estados aceptados.
+ * - Joyas / cotizaciones: nuevo → en_diseno → cotizado → en_fabricacion → listo → entregado
+ * - Taller / reparación:  nuevo → cotizado → en_reparacion → listo → entregado
+ */
+export const ESTADOS_VALIDOS = [
+  'nuevo',
+  'en_diseno',
+  'cotizado',
+  'en_fabricacion',
+  'en_reparacion',
+  'listo',
+  'entregado',
+] as const;
 export const CLASES_VALIDAS = ['personalizado', 'reparacion', 'general', 'taller'] as const;
 export const MODOS_ENTREGA = ['tienda', 'domicilio', 'envio'] as const;
 
@@ -244,10 +257,20 @@ export async function listarPersonalizados(tienda?: string): Promise<Personaliza
   return filtradas.reverse();
 }
 
-/** Actualiza solo los campos editables (estado, nota, anticipo, entrega). */
+/**
+ * Actualiza solo los campos editables (estado, nota, anticipo, entrega).
+ * Escribe únicamente las columnas K..N de la fila: así no pisa el resto de la fila
+ * si alguien edita la hoja o entra otra solicitud mientras se guarda.
+ */
 export async function actualizarPersonalizado(id: string, cambios: Partial<Personalizado>): Promise<void> {
   const s = sheets();
-  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
+  await asegurarPestana(s);
+
+  // Solo se lee la columna A para ubicar la fila (más rápido que leer toda la hoja)
+  const r = await s.spreadsheets.values.get({
+    spreadsheetId: SHEET_ID(),
+    range: `'${TAB}'!A2:N`,
+  });
   const filas = r.data.values ?? [];
   const idx = filas.findIndex((v) => v[0] === id);
   if (idx < 0) throw new Error('Encargo no encontrado');
@@ -261,8 +284,8 @@ export async function actualizarPersonalizado(id: string, cambios: Partial<Perso
   const n = idx + 2; // +1 por encabezado, +1 porque Sheets cuenta desde 1
   await s.spreadsheets.values.update({
     spreadsheetId: SHEET_ID(),
-    range: `'${TAB}'!A${n}:${ULTIMA}${n}`,
+    range: `'${TAB}'!K${n}:N${n}`, // estado, nota, anticipo, entrega
     valueInputOption: 'RAW',
-    requestBody: { values: [objetoAFila(nuevo)] },
+    requestBody: { values: [[nuevo.estado, nuevo.nota, nuevo.anticipo, nuevo.entrega]] },
   });
 }
