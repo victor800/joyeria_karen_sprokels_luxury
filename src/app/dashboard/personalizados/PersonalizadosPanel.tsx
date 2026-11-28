@@ -1,8 +1,11 @@
 // 📁 RUTA: src/app/dashboard/personalizados/PersonalizadosPanel.tsx
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Personalizado } from '@/lib/personalizados';
+
+/** Cada cuánto se consulta la hoja (solo con la pestaña visible) */
+const INTERVALO_MS = 25_000;
 
 const ESTADOS: { v: string; l: string }[] = [
   { v: 'nuevo', l: 'Nuevo' },
@@ -40,6 +43,31 @@ const fechaLarga = (iso: string) => {
   return isNaN(d.getTime()) ? '—' : d.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+const horaCorta = (d: Date) => d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** Tono corto de aviso. Si el navegador lo bloquea (sin interacción previa), no pasa nada. */
+function sonar() {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Ctx();
+    const tono = (frec: number, inicio: number) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = frec;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + inicio);
+      g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + inicio + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + inicio + 0.35);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + inicio);
+      o.stop(ctx.currentTime + inicio + 0.4);
+    };
+    tono(880, 0);
+    tono(1320, 0.18);
+    window.setTimeout(() => ctx.close().catch(() => {}), 900);
+  } catch { /* sin sonido */ }
+}
+
 /** Link de WhatsApp al CLIENTE con mensaje de cotización ya escrito */
 function waCliente(p: Personalizado) {
   const t = p.telefono.length === 10 ? `57${p.telefono}` : p.telefono;
@@ -60,28 +88,99 @@ function waCliente(p: Personalizado) {
 export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
   const [rows, setRows] = useState<Personalizado[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [actualizando, setActualizando] = useState(false);
   const [error, setError] = useState('');
   const [filtro, setFiltro] = useState('todos');
   const [clase, setClase] = useState('todas');
   const [busca, setBusca] = useState('');
   const [sel, setSel] = useState<Personalizado | null>(null);
   const [cambiando, setCambiando] = useState<string>(''); // id que se está actualizando
+  const [nuevos, setNuevos] = useState<Set<string>>(new Set());
+  const [aviso, setAviso] = useState(0);
+  const [ultima, setUltima] = useState<Date | null>(null);
+  const [sesionVencida, setSesionVencida] = useState(false);
 
-  const cargar = useCallback(async () => {
+  const conocidos = useRef<Set<string> | null>(null); // ids ya vistos (null = primera carga)
+  const enCurso = useRef(false);
+  const ocupado = useRef(false);
+  ocupado.current = !!cambiando;
+
+  const cargar = useCallback(async (silencioso = false) => {
+    if (enCurso.current) return;
+    enCurso.current = true;
+    if (!silencioso) setActualizando(true);
     try {
       const r = await fetch(`/api/personalizados${tienda ? `?tienda=${encodeURIComponent(tienda)}` : ''}`, { cache: 'no-store' });
-      if (r.status === 401) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+      if (r.status === 401) {
+        setSesionVencida(true);
+        throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+      }
       if (!r.ok) throw new Error('No se pudieron cargar los encargos.');
-      setRows(await r.json());
+      const data = (await r.json()) as Personalizado[];
+
+      // Detectar solicitudes que no estaban en la carga anterior
+      if (conocidos.current) {
+        const llegaron = data.filter((p) => !conocidos.current!.has(p.id)).map((p) => p.id);
+        if (llegaron.length) {
+          setNuevos((prev) => new Set([...prev, ...llegaron]));
+          setAviso((n) => n + llegaron.length);
+          sonar();
+        }
+      }
+      conocidos.current = new Set(data.map((p) => p.id));
+
+      setRows(data);
+      setUltima(new Date());
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar los encargos.');
     } finally {
+      enCurso.current = false;
       setCargando(false);
+      setActualizando(false);
     }
   }, [tienda]);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  /* Carga inicial + refresco automático (solo con la pestaña visible) */
+  useEffect(() => {
+    cargar();
+    if (sesionVencida) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !ocupado.current) cargar(true);
+    }, INTERVALO_MS);
+    const alVolver = () => {
+      if (document.visibilityState === 'visible' && !ocupado.current) cargar(true);
+    };
+    document.addEventListener('visibilitychange', alVolver);
+    window.addEventListener('focus', alVolver);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', alVolver);
+      window.removeEventListener('focus', alVolver);
+    };
+  }, [cargar, sesionVencida]);
+
+  /* Contador de nuevas en el título de la pestaña */
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\)\s*/, '');
+    document.title = nuevos.size ? `(${nuevos.size}) ${base}` : base;
+  }, [nuevos]);
+
+  const marcarVisto = (id: string) =>
+    setNuevos((prev) => {
+      if (!prev.has(id)) return prev;
+      const n = new Set(prev);
+      n.delete(id);
+      return n;
+    });
+
+  const verNuevas = () => {
+    setAviso(0);
+    setFiltro('todos');
+    setClase('todas');
+    setBusca('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   async function guardar(id: string, cambios: Partial<Personalizado>) {
     setCambiando(id);
@@ -92,15 +191,22 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, ...cambios }),
       });
+      if (r.status === 401) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
       if (!r.ok) throw new Error('No se pudo guardar el cambio.');
       setRows((prev) => prev.map((p) => (p.id === id ? { ...p, ...cambios } : p)));
       setSel((s) => (s && s.id === id ? { ...s, ...cambios } : s));
+      marcarVisto(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar el cambio.');
     } finally {
       setCambiando('');
     }
   }
+
+  const abrir = (p: Personalizado) => {
+    marcarVisto(p.id);
+    setSel(p);
+  };
 
   const cuenta = (e: string) => rows.filter((r) => r.estado === e).length;
   const cuentaClase = (c: string) => rows.filter((r) => (r.clase || 'personalizado') === c).length;
@@ -119,10 +225,33 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
     <div className="pzd">
       <style>{CSS}</style>
 
+      {aviso > 0 && (
+        <div className="pzd-aviso" role="status">
+          <span>🔔 {aviso === 1 ? '1 nueva cotización' : `${aviso} nuevas cotizaciones`}</span>
+          <button type="button" onClick={verNuevas}>Ver</button>
+          <button type="button" className="x" onClick={() => setAviso(0)} aria-label="Cerrar aviso">×</button>
+        </div>
+      )}
+
       <div className="pzd-kpis">
+        <div><small>Nuevos</small><b>{cuenta('nuevo')}</b></div>
         <div><small>En diseño</small><b>{cuenta('en_diseno')}</b></div>
         <div><small>En fabricación</small><b>{cuenta('en_fabricacion')}</b></div>
         <div><small>Listos para entrega</small><b>{cuenta('listo')}</b></div>
+      </div>
+
+      <div className="pzd-sync">
+        <span className={`pzd-punto ${sesionVencida ? 'off' : ''}`} aria-hidden />
+        <span>
+          {sesionVencida
+            ? 'Actualización detenida'
+            : ultima
+              ? `Actualizado ${horaCorta(ultima)} · se refresca cada ${INTERVALO_MS / 1000} s`
+              : 'Conectando…'}
+        </span>
+        <button type="button" onClick={() => cargar()} disabled={actualizando}>
+          {actualizando ? 'Actualizando…' : 'Actualizar'}
+        </button>
       </div>
 
       <div className="pzd-barra">
@@ -170,17 +299,18 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
               <tr><td colSpan={8} className="pzd-vacio">{rows.length ? 'Ningún encargo coincide con el filtro.' : 'Aún no hay encargos. Aparecerán aquí cuando un cliente use el formulario o el botón de cotizar de la web.'}</td></tr>
             )}
             {lista.map((p) => (
-              <tr key={p.id}>
+              <tr key={p.id} className={nuevos.has(p.id) ? 'pzd-nueva' : ''}>
                 <td>
                   {p.foto ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.foto} alt={`Referencia de ${p.cliente}`} className="pzd-foto" onClick={() => setSel(p)} />
+                    <img src={p.foto} alt={`Referencia de ${p.cliente}`} className="pzd-foto" onClick={() => abrir(p)} />
                   ) : (
                     <span className="pzd-nofoto" aria-label="Sin foto">—</span>
                   )}
                 </td>
                 <td>
                   <b>{p.cliente}</b>
+                  {nuevos.has(p.id) && <span className="pzd-badge">Nueva</span>}
                   <span className={`pzd-tag c-${p.clase || 'personalizado'}`}>{etiquetaClase(p.clase)}</span>
                   <small>{fechaCorta(p.fecha)}{p.tipo ? ` · ${p.tipo}` : ''}</small>
                   {p.telefono && <small>{p.telefono}</small>}
@@ -204,9 +334,9 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
                 </td>
                 <td>
                   <div className="pzd-acc">
-                    <button type="button" onClick={() => setSel(p)}>Ver detalles</button>
+                    <button type="button" onClick={() => abrir(p)}>Ver detalles</button>
                     {p.telefono && (
-                      <a className="wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                      <a className="wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" onClick={() => marcarVisto(p.id)}>WhatsApp</a>
                     )}
                   </div>
                 </td>
@@ -315,16 +445,32 @@ function Detalle({
 
 const CSS = `
 .pzd { display: grid; gap: 16px; }
-.pzd-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pzd-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .pzd-kpis div { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(224,183,63,.3); background: rgba(15,95,59,.22); }
 .pzd-kpis small { display: block; font-size: 11.5px; letter-spacing: .06em; opacity: .75; }
 .pzd-kpis b { font-size: 28px; font-weight: 600; }
+
+/* Aviso de nuevas */
+.pzd-aviso { position: sticky; top: 12px; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 12px 14px 12px 18px; border-radius: 14px;
+  background: linear-gradient(135deg, #f0d680, #e0b73f); color: #1c1608; font-weight: 700; font-size: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.3); animation: pzd-in .3s ease both; }
+.pzd-aviso span { flex: 1; }
+.pzd-aviso button { padding: 7px 16px; border-radius: 99px; border: 0; background: #0b4a2e; color: #f3e2a6; font: inherit; font-size: 12.5px; cursor: pointer; }
+.pzd-aviso button.x { padding: 0; width: 30px; height: 30px; background: none; color: #1c1608; font-size: 22px; line-height: 1; }
+@keyframes pzd-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* Estado de sincronización */
+.pzd-sync { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; opacity: .85; }
+.pzd-sync button { padding: 6px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.5); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.pzd-sync button:disabled { opacity: .5; cursor: progress; }
+.pzd-punto { width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.6); animation: pzd-pulso 2s infinite; }
+.pzd-punto.off { background: #a3261c; animation: none; }
+@keyframes pzd-pulso { 0% { box-shadow: 0 0 0 0 rgba(46,204,113,.55); } 70% { box-shadow: 0 0 0 8px rgba(46,204,113,0); } 100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); } }
 
 .pzd-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .pzd-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
 .pzd-filtros button { padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.4); background: none; color: inherit; cursor: pointer; font: inherit; font-size: 12.5px; }
 .pzd-filtros button.on { background: #e0b73f; color: #1c1608; border-color: #e0b73f; font-weight: 600; }
-.pzd-busca { min-width: 240px; padding: 9px 14px; border-radius: 99px; border: 1px solid #ddd5bd; background: #fff; color: #14201a; font: inherit; font-size: 13px; }
+.pzd-busca { min-width: 240px; padding: 9px 14px; border-radius: 99px; border: 1px solid #ddd5bd; background: #fff; color: #14201a; font: inherit; font-size: 16px; }
 
 .pzd-error { margin: 0; padding: 10px 14px; border-radius: 10px; background: rgba(163,38,28,.12); color: #a3261c; font-size: 13px; font-weight: 600; }
 
@@ -338,6 +484,11 @@ const CSS = `
 .pzd-foto { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 10px; cursor: pointer; border: 1px solid rgba(224,183,63,.4); }
 .pzd-nofoto { opacity: .4; }
 .pzd-vacio { text-align: center; padding: 32px !important; opacity: .65; }
+
+/* Fila nueva */
+.pzd tr.pzd-nueva td { background: rgba(224,183,63,.14); }
+.pzd tr.pzd-nueva td:first-child { box-shadow: inset 4px 0 0 #e0b73f; }
+.pzd-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #1c1608; background: #e0b73f; vertical-align: middle; }
 
 .pzd-tag { display: inline-block; margin: 3px 0 2px; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; border: 1px solid rgba(224,183,63,.5); color: #8a6d1f; background: rgba(224,183,63,.12); }
 .pzd-tag.c-reparacion { color: #1d5d8a; border-color: rgba(29,93,138,.45); background: rgba(29,93,138,.1); }
@@ -366,14 +517,17 @@ const CSS = `
 .pzd-contacto { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: #f6f2e4; font-size: 13px; }
 .pzd-big { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: 12px; background: #f3eedb; }
 .pzd-card label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: #4f6159; }
-.pzd-card label input, .pzd-card label textarea { width: 100%; font-weight: 400; }
+.pzd-card label input, .pzd-card label textarea { width: 100%; font-weight: 400; font-size: 16px; }
 .pzd-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pzd-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 .pzd-x { position: absolute; top: 8px; right: 12px; width: 36px; height: 36px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: #4f6159; }
 
+@media (max-width: 900px) {
+  .pzd-kpis { grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 700px) {
-  .pzd-kpis { grid-template-columns: 1fr; }
   .pzd-fila { grid-template-columns: 1fr; }
   .pzd-busca { width: 100%; min-width: 0; }
 }
+@media (prefers-reduced-motion: reduce) { .pzd-aviso, .pzd-punto { animation: none; } }
 `;
