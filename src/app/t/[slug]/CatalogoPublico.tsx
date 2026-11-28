@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { rutaFoto } from '@/lib/foto-url';
-import { ArmaMalla, type DatosMalla } from './SeccionesTaller';   // ⟵ CAMBIO: el taller ya no va aquí
+import { ArmaMalla, type DatosMalla } from './SeccionesTaller';   // ⟵ el taller ya no va aquí
 
 export type VarianteP = { tamano: string; peso: string; stock: number; precio: number; fotos: string[] };
 export type PrendaP = {
@@ -12,7 +12,7 @@ export type PrendaP = {
 };
 
 type Item = { key: string; id: string; nombre: string; tamano: string; precio: number; qty: number; max: number; foto: string };
-type Vista = 'catalogo' | 'malla';   // ⟵ CAMBIO: solo dos pestañas
+type Vista = 'catalogo' | 'malla';
 
 const LS_CARRITO = 'mw-carrito';
 const LS_LIKES = 'mw-likes';
@@ -25,6 +25,10 @@ const LS_CUPON = 'mw-cupon';
 const LS_ENVIO = 'mw-envio';
 const ID_MALLA = 'malla-personalizada';
 
+/** Apartado ("Separar"): la pieza queda reservada entre 20 y 30 días */
+const DIAS_MIN = 20;
+const DIAS_MAX = 30;
+
 /** Cupón aplicado desde la sección de Promociones */
 type Cupon = { codigo: string; nombre: string; tipo: 'porcentaje' | 'monto'; valor: number; hasta: string };
 
@@ -32,7 +36,7 @@ type Cupon = { codigo: string; nombre: string; tipo: 'porcentaje' | 'monto'; val
 type Envio = {
   entrega: 'domicilio' | 'recoger';
   nombre: string; telefono: string; correo: string;
-  zona: string; barrio: string; direccion: string; complemento: string; indicaciones: string;   // ⟵ CAMBIO: zona (antes ciudad)
+  zona: string; barrio: string; direccion: string; complemento: string; indicaciones: string;
 };
 const ENVIO_VACIO: Envio = {
   entrega: 'domicilio', nombre: '', telefono: '', correo: '',
@@ -58,7 +62,7 @@ function validarEnvio(e: Envio, zonas: string[]): Partial<Record<keyof Envio, st
   if (e.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.correo.trim())) r.correo = 'El correo no es válido';
   if (e.entrega === 'domicilio') {
     if (zonas.length ? !zonas.some((z) => mismaZona(z, e.zona)) : e.zona.trim().length < 2)
-      r.zona = zonas.length ? 'Elige tu zona de entrega' : 'Indica la zona de entrega';   // ⟵ CAMBIO
+      r.zona = zonas.length ? 'Elige tu zona de entrega' : 'Indica la zona de entrega';
     if (e.barrio.trim().length < 2) r.barrio = 'Indica el barrio';
     if (e.direccion.trim().length < 5) r.direccion = 'Escribe la dirección completa';
   }
@@ -101,6 +105,14 @@ function guardar(k: string, v: unknown) {
   try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin espacio o modo privado */ }
 }
 
+/** Fecha de vencimiento de un apartado de N días (hora de Colombia) */
+const fechaApartado = (dias: number) => {
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+  const d = new Date(`${hoy}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+};
+
 /* ---------- Iconos ---------- */
 const Cart = ({ s = 18 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -122,6 +134,11 @@ const Close = () => (
 const Chev = ({ dir }: { dir: 'l' | 'r' }) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d={dir === 'l' ? 'm15 6-6 6 6 6' : 'm9 6 6 6-6 6'} />
+  </svg>
+);
+const Bookmark = ({ s = 16 }: { s?: number }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z" />
   </svg>
 );
 
@@ -212,6 +229,7 @@ function estadoStock(stock: number) {
 type PropsPieza = {
   p: PrendaP; liked: boolean; conteo: number;
   onLike: () => void; onAdd: (v: VarianteP) => void; onFicha: () => void;
+  onSeparar: (v: VarianteP) => void;
 };
 
 function BotonLike({ liked, conteo, onLike }: { liked: boolean; conteo: number; onLike: () => void }) {
@@ -237,7 +255,7 @@ function Variantes({ p, idx, setIdx }: { p: PrendaP; idx: number; setIdx: (i: nu
 }
 
 /* ═════════════ Tarjeta (compacta: el detalle y la compra están en la ficha) ═════════════ */
-function Tarjeta({ p, liked, conteo, onLike, onAdd, onFicha }: PropsPieza) {
+function Tarjeta({ p, liked, conteo, onLike, onAdd, onFicha, onSeparar }: PropsPieza) {
   const v = p.variantes.find((x) => x.stock > 0) ?? p.variantes[0];
   const est = estadoStock(v.stock);
   const agotado = v.stock <= 0;
@@ -263,6 +281,12 @@ function Tarjeta({ p, liked, conteo, onLike, onAdd, onFicha }: PropsPieza) {
             <Cart s={16} />
           </button>
         </div>
+
+        {/* ⟵ NUEVO: separar la pieza 20–30 días */}
+        <button type="button" className="mc-sep" disabled={agotado || v.precio <= 0}
+          onClick={(e) => { e.stopPropagation(); onSeparar(v); }}>
+          <Bookmark s={15} /> Separar
+        </button>
       </div>
     </article>
   );
@@ -321,7 +345,7 @@ function GrupoCarrusel({ id, nombre, cuenta, children }: { id: string; nombre: s
 }
 
 /* ═════════════ Ficha completa (ventana) ═════════════ */
-function Ficha({ p, liked, conteo, onLike, onAdd, onCerrar }: Omit<PropsPieza, 'onFicha'> & { onCerrar: () => void }) {
+function Ficha({ p, liked, conteo, onLike, onAdd, onSeparar, onCerrar }: Omit<PropsPieza, 'onFicha'> & { onCerrar: () => void }) {
   const [idx, setIdx] = useState(Math.max(0, p.variantes.findIndex((v) => v.stock > 0)));
   const v = p.variantes[idx] ?? p.variantes[0];
   const est = estadoStock(v.stock);
@@ -362,6 +386,11 @@ function Ficha({ p, liked, conteo, onLike, onAdd, onCerrar }: Omit<PropsPieza, '
               <Cart s={17} /><span>Agregar</span>
             </button>
           </div>
+
+          {/* ⟵ NUEVO: separar la pieza 20–30 días */}
+          <button type="button" className="mc-sep grande" disabled={agotado || v.precio <= 0} onClick={() => onSeparar(v)}>
+            <Bookmark s={16} /> Separar esta pieza ({DIAS_MIN}–{DIAS_MAX} días)
+          </button>
         </div>
       </div>
     </>
@@ -379,17 +408,186 @@ function Campo({ id, label, opcional, error, children }: { id: string; label: st
   );
 }
 
+/* ═════════════ Separar (apartado): nota + 20–30 días → llega a Dashboard › Apartados ═════════════ */
+function Separar({ p, idxIni, tienda, slug, wa, onCerrar }: {
+  p: PrendaP; idxIni: number; tienda: string; slug: string; wa: string; onCerrar: () => void;
+}) {
+  const [idx, setIdx] = useState(idxIni);
+  const [dias, setDias] = useState(DIAS_MIN);
+  const [nombre, setNombre] = useState('');
+  const [telefono, setTelefono] = useState('');
+  const [correo, setCorreo] = useState('');
+  const [nota, setNota] = useState('');
+  const [tocados, setTocados] = useState<Record<string, boolean>>({});
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+  const [listo, setListo] = useState<{ id: string; vence: string; link: string } | null>(null);
+
+  const v = p.variantes[idx] ?? p.variantes[0];
+
+  // Recuerda los datos que el cliente ya escribió en el carrito
+  useEffect(() => {
+    const e = leer<Partial<Envio>>(LS_ENVIO, {});
+    if (e.nombre) setNombre(e.nombre);
+    if (e.telefono) setTelefono(e.telefono);
+    if (e.correo) setCorreo(e.correo);
+  }, []);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onCerrar]);
+
+  const errores = {
+    nombre: nombre.trim().length < 5 || nombre.trim().split(/\s+/).length < 2 ? 'Escribe tu nombre y apellido' : '',
+    telefono: /^3\d{9}$/.test(soloCelular(telefono)) ? '' : 'Celular de 10 dígitos. Ej: 3001234567',
+    correo: correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo.trim()) ? 'El correo no es válido' : '',
+  };
+  const valido = !errores.nombre && !errores.telefono && !errores.correo;
+  const tocar = (k: string) => setTocados((t) => (t[k] ? t : { ...t, [k]: true }));
+  const err = (k: keyof typeof errores) => (tocados[k] ? errores[k] : '');
+
+  const enviar = async () => {
+    setTocados({ nombre: true, telefono: true, correo: true });
+    if (!valido || enviando || v.stock <= 0) return;
+    setEnviando(true);
+    setError('');
+    try {
+      const r = await fetch('/api/apartados', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tienda: slug,
+          nombre: nombre.trim(),
+          telefono: soloCelular(telefono),
+          correo: correo.trim(),
+          piezaId: p.id,
+          pieza: p.nombre,
+          tamano: v.tamano,
+          total: v.precio,
+          dias,
+          nota: nota.trim(),
+        }),
+      });
+      const d = (await r.json().catch(() => ({}))) as { id?: string; vence?: string; error?: string };
+      if (!r.ok) throw new Error(d.error || 'No se pudo guardar el apartado');
+      const id = String(d.id ?? '');
+      const msg = [
+        `Hola, *${tienda}* 👋`,
+        `Quiero separar *${p.nombre}${v.tamano ? ` (${v.tamano})` : ''}* por ${cop(v.precio)} durante ${dias} días (ref. ${id.toUpperCase()}).`,
+        `Quedaría separada hasta el ${fechaApartado(dias)}.`,
+        nota.trim() ? `Nota: ${nota.trim()}` : '',
+        `Mi nombre: ${nombre.trim()}`,
+        '¿Me confirmas el abono para dejarla apartada? ¡Gracias!',
+      ].filter(Boolean).join('\n');
+      const sep = wa.includes('?') ? '&' : '?';
+      setListo({ id, vence: fechaApartado(dias), link: wa !== '#' ? `${wa}${sep}text=${encodeURIComponent(msg)}` : '#' });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo guardar el apartado');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="mc-back" onClick={onCerrar} />
+      <div className="mc-sp" role="dialog" aria-modal="true" aria-label={`Separar ${p.nombre}`}>
+        <div className="mc-sp-asa" aria-hidden />
+        <button type="button" className="mc-x mc-sp-x" aria-label="Cerrar" onClick={onCerrar}><Close /></button>
+
+        {listo ? (
+          <div className="mc-sp-body">
+            <div className="mc-ok">
+              <span><Check s={22} /></span>
+              <p>
+                ¡Listo! Separamos <b>{p.nombre}</b> hasta el <b>{listo.vence}</b>.
+                Tu referencia es <b>{listo.id}</b>. Te contactaremos para confirmar el abono.
+              </p>
+            </div>
+            {listo.link !== '#' && (
+              <a className="mc-pedir" href={listo.link} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+            )}
+            <button type="button" className="mc-sig mc-sig-sec" onClick={onCerrar}>Cerrar</button>
+          </div>
+        ) : (
+          <div className="mc-sp-body">
+            <header className="mc-sp-cab">
+              {srcFoto(v.fotos[0])
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={srcFoto(v.fotos[0])} alt="" />
+                : <span className="mc-ph" />}
+              <div>
+                <small>Separar pieza</small>
+                <h4>{p.nombre}</h4>
+                <b>{cop(v.precio)}</b>
+              </div>
+            </header>
+
+            {p.variantes.length > 1 && (
+              <div className="mc-c">
+                <label>Tamaño</label>
+                <div className="sp-tams" role="group" aria-label="Tamaño">
+                  {p.variantes.map((x, i) => (
+                    <button key={i} type="button" disabled={x.stock <= 0} data-on={i === idx} onClick={() => setIdx(i)}>
+                      {x.tamano || `Opción ${i + 1}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mc-c">
+              <label htmlFor="sp-dias">Tiempo de separado: <b>{dias} días</b></label>
+              <input id="sp-dias" className="sp-rango" type="range" min={DIAS_MIN} max={DIAS_MAX} step={1} value={dias}
+                onChange={(e) => setDias(Number(e.target.value))} />
+              <div className="sp-esc"><span>{DIAS_MIN} días</span><span>{DIAS_MAX} días</span></div>
+              <p className="sp-vence">Tu pieza quedaría separada hasta el <b>{fechaApartado(dias)}</b>.</p>
+            </div>
+
+            <Campo id="sp-nombre" label="Nombre y apellido" error={err('nombre')}>
+              <input id="sp-nombre" value={nombre} autoComplete="name" placeholder="Ej: María Gómez"
+                aria-invalid={!!err('nombre')} onBlur={() => tocar('nombre')} onChange={(e) => setNombre(e.target.value)} />
+            </Campo>
+            <Campo id="sp-tel" label="Celular / WhatsApp" error={err('telefono')}>
+              <input id="sp-tel" value={telefono} inputMode="tel" autoComplete="tel" placeholder="3001234567"
+                aria-invalid={!!err('telefono')} onBlur={() => tocar('telefono')} onChange={(e) => setTelefono(e.target.value)} />
+            </Campo>
+            <Campo id="sp-correo" label="Correo" opcional error={err('correo')}>
+              <input id="sp-correo" type="email" value={correo} autoComplete="email" placeholder="tucorreo@email.com"
+                aria-invalid={!!err('correo')} onBlur={() => tocar('correo')} onChange={(e) => setCorreo(e.target.value)} />
+            </Campo>
+            <Campo id="sp-nota" label="Nota para la joyería" opcional>
+              <textarea id="sp-nota" rows={2} maxLength={300} value={nota} placeholder="Ej: es un regalo, necesito grabado, ajustar talla…"
+                onChange={(e) => setNota(e.target.value)} />
+            </Campo>
+
+            {error && <p className="mc-err-box" role="alert">{error}</p>}
+            <button type="button" className="mc-pedir" disabled={enviando || v.stock <= 0} onClick={enviar}>
+              <Bookmark s={17} /> {enviando ? 'Enviando…' : 'Separar pieza'}
+            </button>
+            <p className="mc-nota">Te contactamos para confirmar el abono y la fecha límite de pago.</p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 /* ═════════════ Catálogo + carrito ═════════════ */
-export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel's", zonas = [], domicilio = 0 }: {
+export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel's", slug, zonas = [], domicilio = 0 }: {
   prendas: PrendaP[]; wa: string; logo?: string; tienda?: string;
-  zonas?: string[];     // ⟵ CAMBIO: fila "cobertura" de Configuración
-  domicilio?: number;   // ⟵ CAMBIO: fila "domicilio" de Configuración
+  slug?: string;        // ⟵ NUEVO (opcional): slug de la tienda para guardar el apartado; si no llega se usa "tienda"
+  zonas?: string[];     // fila "cobertura" de Configuración
+  domicilio?: number;   // fila "domicilio" de Configuración
 }) {
   const [items, setItems] = useState<Item[]>([]);
   const [likes, setLikes] = useState<string[]>([]);
   const [conteos, setConteos] = useState<Record<string, number>>({});
   const [abierto, setAbierto] = useState(false);
   const [ficha, setFicha] = useState<string | null>(null);
+  const [separando, setSeparando] = useState<{ p: PrendaP; idx: number } | null>(null);   // ⟵ NUEVO
   const [vista, setVista] = useState<Vista>('catalogo');
   const [cat, setCat] = useState('todas'); // clave de categoría ('todas' = sin filtro)
   const [aviso, setAviso] = useState('');
@@ -397,9 +595,9 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   const [paso, setPaso] = useState(0);
   const [envio, setEnvio] = useState<Envio>(ENVIO_VACIO);
   const [tocados, setTocados] = useState<Record<string, boolean>>({});
-  const [enviando, setEnviando] = useState(false);                                                          // ⟵ CAMBIO
-  const [errEnvio, setErrEnvio] = useState('');                                                             // ⟵ CAMBIO
-  const [listo, setListo] = useState<{ codigo: string; total: number; link: string } | null>(null);        // ⟵ CAMBIO
+  const [enviando, setEnviando] = useState(false);
+  const [errEnvio, setErrEnvio] = useState('');
+  const [listo, setListo] = useState<{ codigo: string; total: number; link: string } | null>(null);
   const enVuelo = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -412,7 +610,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
     const irVista = (e: Event) => {
       const d = (e as CustomEvent<string>).detail;
       if (d === 'catalogo' || d === 'malla') setVista(d);
-      else if (d === 'taller') document.getElementById('reparacion')?.scrollIntoView({ behavior: 'smooth', block: 'start' });   // ⟵ CAMBIO
+      else if (d === 'taller') document.getElementById('reparacion')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     window.addEventListener(EV_ABRIR, abrir);
     window.addEventListener(EV_CARRITO, releer);
@@ -433,9 +631,9 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = abierto || ficha ? 'hidden' : '';
+    document.body.style.overflow = abierto || ficha || separando ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
-  }, [abierto, ficha]);
+  }, [abierto, ficha, separando]);
 
   const persistir = useCallback((next: Item[]) => {
     setItems(next);
@@ -460,11 +658,17 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
     avisar('Agregado al carrito');
   };
 
+  /** Abre el formulario de apartado para una pieza (y la variante elegida) */
+  const abrirSeparar = (p: PrendaP, v: VarianteP) => {
+    setFicha(null);
+    setSeparando({ p, idx: Math.max(0, p.variantes.indexOf(v)) });
+  };
+
   /** Manilla armada en el visor 3D (pieza hecha a pedido: hasta 5 iguales por pedido) */
   const agregarMalla = (d: DatosMalla) => {
     const ex = items.find((i) => i.key === d.key);
     if (ex) {
-      if (ex.qty >= ex.max) return avisar('Máximo 5 manillas iguales por pedido');   // ⟵ CAMBIO
+      if (ex.qty >= ex.max) return avisar('Máximo 5 manillas iguales por pedido');
       persistir(items.map((i) => (i.key === d.key ? { ...i, qty: i.qty + 1, precio: d.precio } : i)));
     } else {
       persistir([...items, {
@@ -472,7 +676,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         qty: 1, max: 5, foto: d.foto,
       }]);
     }
-    avisar('Manilla agregada al carrito');   // ⟵ CAMBIO
+    avisar('Manilla agregada al carrito');
   };
 
   const cambiar = (key: string, d: number) =>
@@ -554,8 +758,8 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   const descuento = cuponOk && subtotal > 0
     ? Math.min(subtotal, cuponOk.tipo === 'porcentaje' ? Math.round((subtotal * cuponOk.valor) / 100) : cuponOk.valor)
     : 0;
-  const costoDom = envio.entrega === 'domicilio' ? domicilio : 0;   // ⟵ CAMBIO
-  const total = subtotal - descuento + costoDom;                    // ⟵ CAMBIO: prendas − cupón + domicilio
+  const costoDom = envio.entrega === 'domicilio' ? domicilio : 0;
+  const total = subtotal - descuento + costoDom;   // prendas − cupón + domicilio
   const quitarCupon = () => {
     try { localStorage.removeItem(LS_CUPON); } catch { /* */ }
     setCupon(null);
@@ -598,7 +802,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   };
   const waOk = wa !== '#';
 
-  /* ⟵ CAMBIO: el pedido se guarda en la hoja "Pedidos" de Karen (su joyeria_id) y después se ofrece WhatsApp.
+  /* El pedido se guarda en la hoja "Pedidos" y después se ofrece WhatsApp.
      El enlace de WhatsApp es un <a> que la persona toca: así Safari/iPhone no lo bloquea como ventana emergente. */
   const pedir = async () => {
     if (!valido || items.length === 0 || enviando) return;
@@ -622,7 +826,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
       setListo({ codigo, total: tot, link: waOk ? pedido(codigo, tot) : '#' });
       persistir([]);
       quitarCupon();
-      // ⟵ CAMBIO: el carrito queda limpio, también los datos de envío (no se precargan en el siguiente pedido)
+      // el carrito queda limpio, también los datos de envío (no se precargan en el siguiente pedido)
       setEnvio(ENVIO_VACIO);
       setTocados({});
       try { localStorage.removeItem(LS_ENVIO); } catch { /* modo privado */ }
@@ -643,7 +847,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         </>
       )}
       {descuento <= 0 && <div className="mc-sub"><span>Prendas</span><span>{cop(subtotal)}</span></div>}
-      {/* ⟵ CAMBIO: domicilio según la zona elegida */}
+      {/* domicilio según la zona elegida */}
       <div className="mc-sub">
         <span>{envio.entrega === 'recoger' ? 'Recoger en tienda' : `Domicilio${envio.zona ? ` · ${envio.zona}` : ''}`}</span>
         <span>{envio.entrega === 'recoger' ? '$0' : domicilio > 0 ? cop(domicilio) : 'Por confirmar'}</span>
@@ -653,7 +857,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   );
 
   const titulos = ['Tu carrito', 'Datos de envío', 'Confirma tu pedido'];
-  /* ⟵ CAMBIO: solo dos pestañas; "Taller de reparación" se movió a la sección del taller (abajo) */
+  /* Solo dos pestañas; "Taller de reparación" vive en la sección del taller (abajo) */
   const TABS: { id: Vista; t: string }[] = [
     { id: 'catalogo', t: 'Catálogo' },
     { id: 'malla', t: 'Arma tu manilla' },
@@ -765,6 +969,12 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-add:active:not(:disabled) { transform: translateY(1px); }
         .mc-add:disabled { opacity: .4; cursor: not-allowed; }
 
+        /* Botón "Separar" (apartado 20–30 días) */
+        .mc-sep { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(224,183,63,.55); background: transparent; color: #e0b73f; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+        .mc-sep:hover:not(:disabled) { background: #e0b73f; color: #1a1405; }
+        .mc-sep:disabled { opacity: .35; cursor: not-allowed; }
+        .mc-sep.grande { margin-top: 2px; padding: 12px 14px; font-size: 13.5px; }
+
         /* ── Ficha completa ── */
         .mc-modal { position: fixed; z-index: 52; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(920px, calc(100% - 24px)); max-height: calc(100dvh - 24px); background: #0c1511; color: #ece7d4; border: 1px solid rgba(224,183,63,.25); border-radius: 20px; overflow: hidden; display: grid; grid-template-columns: 1.05fr 1fr; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
         .mc-cuerpo-modal { padding: 22px 22px 20px; overflow-y: auto; max-height: calc(100dvh - 24px); }
@@ -830,7 +1040,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-c input:focus, .mc-c textarea:focus { border-color: var(--v); box-shadow: 0 0 0 3px rgba(11,74,46,.1); }
         .mc-c input[aria-invalid="true"], .mc-c textarea[aria-invalid="true"] { border-color: #c4453c; }
         .mc-err { font-size: 12px; color: #b3372f; }
-        /* ⟵ CAMBIO: selector de zona, error al enviar y confirmación */
+        /* selector de zona, error al enviar y confirmación */
         .mc-sel { width: 100%; padding: 11px 38px 11px 13px; border-radius: 11px; border: 1px solid #ddd5bd; font: inherit; font-size: 16px; color: var(--tx); outline: none; cursor: pointer;
           appearance: none; -webkit-appearance: none; background: #fff linear-gradient(45deg, transparent 50%, #0b4a2e 50%) calc(100% - 19px) 50% / 6px 6px no-repeat;
           background-image: linear-gradient(45deg, transparent 50%, #0b4a2e 50%), linear-gradient(135deg, #0b4a2e 50%, transparent 50%);
@@ -856,6 +1066,27 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
 
         .mc-aviso { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--tx); color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 999px; z-index: 60; }
 
+        /* ── Separar (apartado) ── */
+        .mc-sp { position: fixed; z-index: 53; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; background: #fff; color: var(--tx); border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.5); animation: mc-sp-in .25s ease both; }
+        @keyframes mc-sp-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+        .mc-sp-x { position: absolute; top: 10px; right: 12px; z-index: 2; }
+        .mc-sp-asa { display: none; width: 44px; height: 5px; border-radius: 99px; background: #d8d0b8; margin: 8px auto 0; }
+        .mc-sp-body { display: grid; gap: 14px; padding: 20px 20px 22px; }
+        .mc-sp-cab { display: flex; align-items: center; gap: 14px; padding-right: 30px; }
+        .mc-sp-cab img, .mc-sp-cab .mc-ph { width: 64px; height: 64px; flex: 0 0 64px; border-radius: 12px; object-fit: cover; background: var(--vc); }
+        .mc-sp-cab small { display: block; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--o); }
+        .mc-sp-cab h4 { margin: 2px 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 20px; line-height: 1.15; color: var(--tx); }
+        .mc-sp-cab b { font-size: 15px; color: var(--v); }
+        .sp-tams { display: flex; flex-wrap: wrap; gap: 6px; }
+        .sp-tams button { border: 1px solid #ddd5bd; background: #fff; color: #4f6159; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+        .sp-tams button[data-on="true"] { border-color: var(--v); background: var(--v); color: #f3e2a6; }
+        .sp-tams button:disabled { opacity: .35; text-decoration: line-through; cursor: not-allowed; }
+        .mc-c label b { color: var(--v); }
+        .mc-c input.sp-rango { padding: 0; height: 28px; border: 0; background: none; accent-color: #b08d3c; cursor: pointer; box-shadow: none; }
+        .sp-esc { display: flex; justify-content: space-between; font-size: 11px; color: #8a948e; }
+        .sp-vence { margin: 2px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 13px; color: #6b5214; background: #faf3dc; border: 1px dashed #c9a24a; }
+        .sp-vence b { color: #6b5214; }
+
         @media (max-width: 820px) {
           .mc-modal { grid-template-columns: 1fr; overflow-y: auto; align-content: start; }
           .mc-foto.grande { aspect-ratio: 4 / 5; height: auto; min-height: 0; max-height: 58dvh; }
@@ -868,9 +1099,14 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
           .mc-datos.tres { grid-template-columns: 1fr 1fr; }
           .mc-dos { grid-template-columns: 1fr; }
           .mc-pasos span { font-size: 10.5px; gap: 5px; }
+          /* "Separar" como hoja inferior en el celular */
+          .mc-sp { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; animation: mc-sp-sube .3s cubic-bezier(.2,.7,.2,1) both; }
+          .mc-sp-asa { display: block; }
+          .mc-sp-body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
         }
+        @keyframes mc-sp-sube { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
         @media (prefers-reduced-motion: reduce) {
-          .mc-base { animation: none; }
+          .mc-base, .mc-sp { animation: none; }
           .mc-track { scroll-behavior: auto; }
         }
       `}</style>
@@ -895,7 +1131,8 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
             <GrupoCarrusel key={clave} id={clave} nombre={nombre} cuenta={lista.length}>
               {lista.map((p) => (
                 <Tarjeta key={p.id} p={p} liked={likes.includes(p.id)} conteo={conteos[p.id] ?? 0}
-                  onLike={() => alternarLike(p)} onAdd={(v) => agregar(p, v)} onFicha={() => setFicha(p.id)} />
+                  onLike={() => alternarLike(p)} onAdd={(v) => agregar(p, v)} onFicha={() => setFicha(p.id)}
+                  onSeparar={(v) => abrirSeparar(p, v)} />
               ))}
             </GrupoCarrusel>
           ))}
@@ -906,7 +1143,13 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
 
       {pFicha && (
         <Ficha p={pFicha} liked={likes.includes(pFicha.id)} conteo={conteos[pFicha.id] ?? 0}
-          onLike={() => alternarLike(pFicha)} onAdd={(v) => agregar(pFicha, v)} onCerrar={() => setFicha(null)} />
+          onLike={() => alternarLike(pFicha)} onAdd={(v) => agregar(pFicha, v)}
+          onSeparar={(v) => abrirSeparar(pFicha, v)} onCerrar={() => setFicha(null)} />
+      )}
+
+      {separando && (
+        <Separar key={separando.p.id} p={separando.p} idxIni={separando.idx} tienda={tienda} slug={slug ?? tienda} wa={wa}
+          onCerrar={() => setSeparando(null)} />
       )}
 
       {abierto && (
@@ -933,8 +1176,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
               </div>
             )}
 
-            {/* ── Paso 1: carrito ── */}
-            {/* ⟵ CAMBIO: pedido guardado en el panel de Karen → confirmación + WhatsApp */}
+            {/* Pedido guardado en el panel → confirmación + WhatsApp */}
             {listo && (
               <>
                 <div className="mc-lista">
@@ -952,6 +1194,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
               </>
             )}
 
+            {/* ── Paso 1: carrito ── */}
             {!listo && pasoEf === 0 && (
               <>
                 <div className="mc-lista">
@@ -1026,7 +1269,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
                     {envio.entrega === 'domicilio' ? (
                       <>
                         <div className="mc-dos">
-                          {/* ⟵ CAMBIO: zonas de la hoja Configuración */}
+                          {/* zonas de la hoja Configuración */}
                           <Campo id="env-zona" label="Zona de entrega" error={err('zona')}>
                             {zonas.length ? (
                               <select id="env-zona" className="mc-sel" value={envio.zona}
