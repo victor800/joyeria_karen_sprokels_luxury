@@ -1,4 +1,4 @@
-// 📁 RUTA: src/lib/pedidos.ts
+// 📁 RUTA: src/lib/pedidos.ts   (REEMPLAZA TODO EL ARCHIVO)
 import 'server-only';
 import { asegurarPestana, hojas, SHEET_ID } from './google-sheets';
 import { cop, type Cel } from './datos-dashboard';
@@ -34,10 +34,18 @@ function fechaCorta(iso?: unknown) {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '—';
 }
 
+/** Día (AAAA-MM-DD) en hora de Bogotá a partir de la fecha ISO guardada en la hoja ('' si no hay o es inválida). */
+function diaBogota(iso?: unknown) {
+  const d = new Date(String(iso ?? ''));
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(d);
+}
+
 /**
  * Tabla genérica para PedidosTabla.
  * Orden: 0 N°, 1 Cliente, 2 Prenda, 3 Total, 4 Entrega, 5 Estado, 6 Pago,
- *        7 Domiciliario, 8 Valor domicilio, 9 Nota, 10 Teléfono, 11 Destino
+ *        7 Domiciliario, 8 Valor domicilio, 9 Nota, 10 Teléfono, 11 Destino,
+ *        12 Día de creación (AAAA-MM-DD, hora de Bogotá)  ← NUEVO: lo usa la vista "Hoy"
  */
 export async function leerPedidos(joyeriaId: string): Promise<Cel[][]> {
   await asegurarPestana(HOJA_PEDIDOS);
@@ -66,6 +74,7 @@ export async function leerPedidos(joyeriaId: string): Promise<Cel[][]> {
         String(r[9] || '—'),
         String(r[13] || ''), // Teléfono del cliente
         String(r[14] || ''), // Destino / dirección
+        diaBogota(r[2]),     // Día de creación
       ];
     });
 }

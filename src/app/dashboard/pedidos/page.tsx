@@ -1,29 +1,36 @@
 // 📁 RUTA: src/app/dashboard/pedidos/page.tsx   (REEMPLAZA TODO EL ARCHIVO — si tu página de pedidos está en otra carpeta, pégalo ahí)
 import PedidosTabla from '@/components/dashboard/PedidosTabla';
-import PedidosEnVivo from '@/components/dashboard/PedidosEnVivo';   // ⟵ CAMBIO: pedidos en vivo con sonido
+import PedidosEnVivo from '@/components/dashboard/PedidosEnVivo';   // pedidos en vivo con sonido
+import ReintentarLectura from '@/components/dashboard/ReintentarLectura'; // ⟵ NUEVO: reintenta solo si la hoja falló
 import type { Campo } from '@/lib/campos';
 import type { Cel } from '@/lib/datos-dashboard';
 import { joyeriaActual } from '@/lib/joyeria';
 import { ESTADOS, PAGOS, leerPedidos } from '@/lib/pedidos';
 import { domiciliariosAsignables, type OpcionDomiciliario } from '@/lib/domiciliarios-lista';
+import { leerSeguro, reintentar } from '@/lib/lectura-segura'; // ⟵ NUEVO
 import { crearPedidoAction, editarPedidoAction, eliminarPedidoAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default async function Pedidos() {
   let filas: Cel[][] = [];
   let domiciliarios: OpcionDomiciliario[] = [];
   let aviso: string | undefined;
-  let leido = false;   // ⟵ CAMBIO: solo se compara la cantidad si la hoja se leyó bien (evita falsas alarmas)
+  let leido = false;   // solo se compara la cantidad si la hoja se leyó bien (evita falsas alarmas)
   try {
-    const id = await joyeriaActual();
-    [filas, domiciliarios] = await Promise.all([leerPedidos(id), domiciliariosAsignables(id)]);
+    // joyeriaActual depende de la sesión: solo se reintenta, no se guarda en caché
+    const id = await reintentar(() => joyeriaActual());
+    // Reintentos + caché de 5 s + último dato bueno si la hoja falla
+    [filas, domiciliarios] = await Promise.all([
+      leerSeguro(`pedidos:${id}`, () => leerPedidos(id)),
+      leerSeguro(`domis:${id}`, () => domiciliariosAsignables(id)),
+    ]);
     leido = true;
   } catch (e) {
     console.error('Pedidos', e);
-    aviso = 'No se pudo leer la hoja de pedidos. Revisa las variables de Google Sheets y JOYERIA_ID.';
+    aviso = 'No se pudo leer la hoja de pedidos en este momento. Reintentando automáticamente… Si persiste, revisa las variables de Google Sheets y JOYERIA_ID.';
   }
 
   // Teléfono de cada domiciliario (nombre normalizado → teléfono) para el mensaje de WhatsApp.
@@ -68,8 +75,10 @@ export default async function Pedidos() {
         telefonosDomi={telefonosDomi}
         aviso={aviso}
       />
-      {/* ⟵ CAMBIO: revisa cada 8 s, suena y avisa cuando llega un pedido nuevo de la tienda */}
-      {leido && <PedidosEnVivo cantidad={filas.length} cadaSegundos={8} />}
+      {/* Cada 15 s (antes 8): menos lecturas a Google Sheets y mismo aviso con sonido */}
+      {leido && <PedidosEnVivo cantidad={filas.length} cadaSegundos={15} />}
+      {/* Si la lectura falló, vuelve a intentarlo sola a los 5 s (la key hace que se reinicie cada vez) */}
+      {!leido && <ReintentarLectura key={Date.now()} segundos={5} />}
     </>
   );
 }

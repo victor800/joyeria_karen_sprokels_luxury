@@ -4,10 +4,11 @@
 import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  getRedirectResult, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut,
+  getRedirectResult, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithRedirect, signOut,
   type AuthProvider, type User,
 } from 'firebase/auth';
 import { getClientAuth, proveedorGoogle } from '@/lib/firebase/client';
+import { signInWithPopupCentrado } from '@/lib/firebase/popup-centrado';
 import { Icono } from './iconos';
 
 /**
@@ -188,7 +189,8 @@ export default function PanelAcceso() {
     setCargando('google');
     const proveedor: AuthProvider = proveedorGoogle;
     try {
-      const r = await signInWithPopup(getClientAuth(), proveedor);
+      // Popup centrado sobre la ventana del navegador (ver src/lib/firebase/popup-centrado.ts)
+      const r = await signInWithPopupCentrado(getClientAuth(), proveedor);
       await crearSesion(r.user);
     } catch (err) {
       const code = (err as { code?: string })?.code;

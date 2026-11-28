@@ -1,9 +1,10 @@
-// 📁 RUTA: src/app/dashboard/pedidos/actions.ts
+// 📁 RUTA: src/app/dashboard/pedidos/actions.ts   (REEMPLAZA TODO EL ARCHIVO)
 'use server';
 import { revalidatePath } from 'next/cache';
 import { joyeriaActual } from '@/lib/joyeria';
 import { crearPedido, actualizarPedido, eliminarPedido, cambiarEstadoPedido, ESTADOS, PAGOS } from '@/lib/pedidos';
 import { domiciliariosAsignables } from '@/lib/domiciliarios-lista';
+import { invalidarLecturas } from '@/lib/lectura-segura'; // ⟵ NUEVO: tras cada cambio, la lista se vuelve a leer al instante
 
 type Resultado = { ok: boolean; error?: string };
 
@@ -47,6 +48,7 @@ export async function crearPedidoAction(d: Record<string, string>): Promise<Resu
     const r = await prepararDatos(joyeriaId, d);
     if ('error' in r) return { ok: false, error: r.error };
     await crearPedido(joyeriaId, r.datos);
+    invalidarLecturas(`pedidos:${joyeriaId}`);
     revalidatePath('/dashboard/pedidos');
     return { ok: true };
   } catch (e) {
@@ -63,6 +65,7 @@ export async function editarPedidoAction(numero: string, d: Record<string, strin
     if ('error' in r) return { ok: false, error: r.error };
     const ok = await actualizarPedido(joyeriaId, String(numero).trim(), r.datos);
     if (!ok) return { ok: false, error: 'No se encontró ese pedido. Actualiza la lista.' };
+    invalidarLecturas(`pedidos:${joyeriaId}`);
     revalidatePath('/dashboard/pedidos');
     return { ok: true };
   } catch (e) {
@@ -77,6 +80,7 @@ export async function eliminarPedidoAction(numero: string): Promise<Resultado> {
     const joyeriaId = await joyeriaActual();
     const ok = await eliminarPedido(joyeriaId, String(numero).trim());
     if (!ok) return { ok: false, error: 'No se encontró ese pedido. Actualiza la lista.' };
+    invalidarLecturas(`pedidos:${joyeriaId}`);
     revalidatePath('/dashboard/pedidos');
     return { ok: true };
   } catch (e) {
@@ -93,6 +97,7 @@ export async function cambiarEstadoAction(numero: string, estado: string): Promi
     const joyeriaId = await joyeriaActual();
     const ok = await cambiarEstadoPedido(joyeriaId, String(numero).trim(), estado);
     if (!ok) return { ok: false, error: 'No se encontró ese pedido. Actualiza la lista.' };
+    invalidarLecturas(`pedidos:${joyeriaId}`);
     revalidatePath('/dashboard/pedidos');
     return { ok: true };
   } catch (e) {

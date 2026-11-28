@@ -1,3 +1,4 @@
+// 📁 RUTA: src/components/dashboard/PedidosTabla.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -20,8 +21,9 @@ type Props = {
   aviso?: string;
 };
 
-// Orden de columnas que entrega leerPedidos(). Las dos últimas (tel, destino) son nuevas.
-const C = { num: 0, cliente: 1, prenda: 2, total: 3, entrega: 4, estado: 5, pago: 6, domi: 7, valorDomi: 8, nota: 9, tel: 10, destino: 11 };
+// Orden de columnas que entrega leerPedidos(). Las dos últimas (tel, destino) son nuevas;
+// `creado` es el día de creación (AAAA-MM-DD, hora de Bogotá) y se usa para la vista "Hoy".
+const C = { num: 0, cliente: 1, prenda: 2, total: 3, entrega: 4, estado: 5, pago: 6, domi: 7, valorDomi: 8, nota: 9, tel: 10, destino: 11, creado: 12 };
 
 const texto = (c?: Cel) => (c == null ? '' : typeof c === 'string' ? c : c.chip);
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -60,6 +62,27 @@ const aInputFecha = (s: string) => {
 const hoyNum = (d: Date, extra = 0) => {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + extra);
   return x.getFullYear() * 10000 + (x.getMonth() + 1) * 100 + x.getDate();
+};
+
+/** Fecha de hoy en Bogotá (AAAA-MM-DD), sin importar la zona horaria del equipo o del servidor */
+const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+/** "2026-11-28" → "sábado 28 de noviembre" */
+const fechaLarga = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+
+const ESTILO_BANDA: React.CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 10,
+  margin: '0 0 12px',
+  padding: '10px 14px',
+  border: '1px solid #e3dcc8',
+  borderLeft: '3px solid #b8923a',
+  borderRadius: 8,
+  background: '#fffaf0',
+  fontSize: 13,
 };
 
 function tono(estado: string) {
@@ -111,6 +134,11 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
   const [porPagina, setPorPagina] = useState(10);
   const [pagina, setPagina] = useState(1);
 
+  // Vista "Hoy" (por defecto): solo los pedidos creados en la fecha actual. Se sale de ella al usar
+  // cualquier filtro o al tocar "Ver todos".
+  const [hoy, setHoy] = useState(hoyBogota);
+  const [verTodos, setVerTodos] = useState(false);
+
   // Modales: detalle (por número de pedido), formulario (crear/editar) y confirmación de borrado
   const [detalle, setDetalle] = useState<string | null>(null);
   const [form, setForm] = useState<{ modo: 'crear' } | { modo: 'editar'; num: string } | null>(null);
@@ -135,6 +163,17 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
     const id = setInterval(() => router.refresh(), 30000);
     return () => clearInterval(id);
   }, [hayModal, router]);
+
+  // Cambio de día: al pasar la medianoche (hora de Bogotá) la vista "Hoy" pasa sola al día nuevo
+  useEffect(() => {
+    const actualizar = () => setHoy(hoyBogota());
+    const id = setInterval(actualizar, 30000);
+    document.addEventListener('visibilitychange', actualizar);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', actualizar);
+    };
+  }, []);
 
   // Escape cierra el modal de más arriba; además se bloquea el scroll del fondo
   useEffect(() => {
@@ -169,12 +208,17 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
     });
     return m;
   }, [filas]);
+  const nHoy = useMemo(() => filas.filter((f) => texto(f[C.creado]) === hoy).length, [filas, hoy]);
+
+  const hayFiltro = q.trim() !== '' || estado !== 'todos' || domi !== 'todos' || desde !== '' || hasta !== '';
+  const modoHoy = !hayFiltro && !verTodos;
 
   const filtradas = useMemo(() => {
     const t = norm(q.trim());
     const d = desde ? Number(desde.replace(/-/g, '')) : null;
     const h = hasta ? Number(hasta.replace(/-/g, '')) : null;
-    return filas.filter((f) => {
+    const base = modoHoy ? filas.filter((f) => texto(f[C.creado]) === hoy) : filas;
+    return base.filter((f) => {
       if (estado !== 'todos' && texto(f[C.estado]) !== estado) return false;
       if (domi !== 'todos' && texto(f[C.domi]) !== domi) return false;
       if (d || h) {
@@ -185,13 +229,12 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
       }
       return !t || f.some((c) => norm(texto(c)).includes(t));
     });
-  }, [filas, q, estado, domi, desde, hasta]);
+  }, [filas, q, estado, domi, desde, hasta, modoHoy, hoy]);
 
   const totalPag = Math.max(1, Math.ceil(filtradas.length / porPagina));
   const pag = Math.min(pagina, totalPag);
   const ini = (pag - 1) * porPagina;
   const visibles = filtradas.slice(ini, ini + porPagina);
-  const hayFiltro = q.trim() !== '' || estado !== 'todos' || domi !== 'todos' || desde !== '' || hasta !== '';
 
   // Efectivo (pedido + domicilio) que deben cobrar en mano los pedidos filtrados aún activos
   const efectivoPendiente = useMemo(
@@ -208,6 +251,17 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
     fn();
     setPagina(1);
   };
+
+  /** Vuelve a la vista "Hoy" y borra todos los filtros */
+  const volverAHoy = () =>
+    cambiar(() => {
+      setQ('');
+      setEstado('todos');
+      setDomi('todos');
+      setDesde('');
+      setHasta('');
+      setVerTodos(false);
+    });
 
   function refrescar() {
     setRefrescando(true);
@@ -402,9 +456,18 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
         </div>
       </div>
 
-      {/* Chips de estado con conteo */}
-      <div className="pt-chips" role="tablist" aria-label="Filtrar por estado">
-        <button type="button" role="tab" aria-selected={estado === 'todos'} className="pt-chipf" onClick={() => cambiar(() => setEstado('todos'))}>
+      {/* Chips: Hoy · Todos · uno por estado (con conteo) */}
+      <div className="pt-chips" role="tablist" aria-label="Filtrar pedidos">
+        <button type="button" role="tab" aria-selected={modoHoy} className="pt-chipf" onClick={volverAHoy}>
+          Hoy <b>{nHoy}</b>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!modoHoy && estado === 'todos'}
+          className="pt-chipf"
+          onClick={() => cambiar(() => { setEstado('todos'); setVerTodos(true); })}
+        >
           Todos <b>{filas.length}</b>
         </button>
         {estados.map((s) => (
@@ -413,19 +476,34 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
           </button>
         ))}
         {hayFiltro && (
-          <button
-            type="button"
-            className="pt-limpiar"
-            onClick={() => cambiar(() => { setQ(''); setEstado('todos'); setDomi('todos'); setDesde(''); setHasta(''); })}
-          >
+          <button type="button" className="pt-limpiar" onClick={volverAHoy}>
             Limpiar filtros
           </button>
         )}
       </div>
 
+      {/* Aviso de qué se está viendo */}
+      {modoHoy ? (
+        <div style={ESTILO_BANDA} role="status">
+          <span>
+            Mostrando los pedidos de <b>hoy, {fechaLarga(hoy)}</b>. Use la búsqueda o un filtro para ver otros días.
+          </span>
+          <button type="button" className="pt-btn linea" onClick={() => cambiar(() => setVerTodos(true))}>
+            Ver todos
+          </button>
+        </div>
+      ) : (
+        <div style={ESTILO_BANDA} role="status">
+          <span>{hayFiltro ? 'Buscando entre todos los pedidos (no solo los de hoy).' : 'Mostrando todos los pedidos.'}</span>
+          <button type="button" className="pt-btn linea" onClick={volverAHoy}>
+            Volver a hoy
+          </button>
+        </div>
+      )}
+
       {efectivoPendiente > 0 && (
         <p className="pt-efectivo">
-          Efectivo por cobrar en mano (pedidos activos): <b>{cop(efectivoPendiente)}</b>
+          Efectivo por cobrar en mano ({modoHoy ? 'pedidos activos de hoy' : 'pedidos activos'}): <b>{cop(efectivoPendiente)}</b>
         </p>
       )}
 
@@ -453,6 +531,8 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
                   </svg>
                   {hayFiltro ? (
                     <p>No hay pedidos con esos filtros.</p>
+                  ) : modoHoy && filas.length > 0 ? (
+                    <p>Hoy todavía no hay pedidos.<br />Los nuevos aparecerán aquí apenas lleguen.</p>
                   ) : (
                     <p>Aún no hay pedidos.<br />Cuando agregues el primero aparecerá aquí.</p>
                   )}
@@ -559,7 +639,7 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
       </div>
 
       <p className="pt-nota">
-        {ahora ? `Última actualización: ${ahora.toLocaleString('es-CO')} · ` : ''}se refresca sola cada 30 s. Exportar descarga todos los pedidos filtrados (no solo la página visible).
+        {ahora ? `Última actualización: ${ahora.toLocaleString('es-CO')} · ` : ''}se refresca sola cada 30 s. Exportar descarga todos los pedidos que ve en la lista (no solo la página visible).
       </p>
 
       {/* ───────── Modal: detalle del pedido ───────── */}
