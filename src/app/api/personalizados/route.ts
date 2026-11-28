@@ -21,7 +21,6 @@ async function esAdmin(req: NextRequest): Promise<boolean> {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return false;
   try {
-    // true = también rechaza sesiones revocadas (cerrar sesión en otro dispositivo)
     const d = await adminAuth.verifySessionCookie(token, true);
     return esAdminEmail(d.email);
   } catch {
@@ -34,56 +33,76 @@ const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
 const txt = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
 const enLista = <T extends string>(lista: readonly T[], v: string): v is T => (lista as readonly string[]).includes(v);
+const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Sube la foto a Vercel Blob. Si falla, devuelve '' y la solicitud se guarda igual. */
+async function subirFoto(file: File): Promise<string> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    console.warn('[personalizados] Falta BLOB_READ_WRITE_TOKEN: se guarda la solicitud sin foto');
+    return '';
+  }
+  try {
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const blob = await put(`personalizados/${Date.now()}-${crypto.randomUUID().slice(0, 6)}.${ext}`, file, {
+      access: 'public',
+      contentType: file.type,
+    });
+    return blob.url;
+  } catch (e) {
+    console.error('[personalizados] No se pudo subir la foto:', mensaje(e));
+    return '';
+  }
+}
 
 /* ─────────────────────────── PÚBLICO: formulario y modal de la web ─────────────────────────── */
 export async function POST(req: NextRequest) {
+  let fd: FormData;
   try {
-    const fd = await req.formData();
+    fd = await req.formData();
+  } catch {
+    return NextResponse.json({ error: 'La solicitud llegó incompleta. Intenta de nuevo.' }, { status: 400 });
+  }
 
-    const cliente = txt(fd, 'nombre', 80);
-    const telefono = txt(fd, 'telefono', 20).replace(/\D/g, '');
-    const correo = txt(fd, 'correo', 120);
-    const notas = txt(fd, 'notas', 400);
-    const ideaBase = txt(fd, 'idea', 800);
-    const idea = notas ? `${ideaBase}\n\nNotas del cliente: ${notas}`.slice(0, 1200) : ideaBase;
+  const cliente = txt(fd, 'nombre', 80);
+  const telefono = txt(fd, 'telefono', 20).replace(/\D/g, '');
+  const correo = txt(fd, 'correo', 120);
+  const notas = txt(fd, 'notas', 400);
+  const ideaBase = txt(fd, 'idea', 800);
+  const idea = notas ? `${ideaBase}\n\nNotas del cliente: ${notas}` : ideaBase;
 
-    const claseIn = txt(fd, 'clase', 20) || 'personalizado';
-    const clase = enLista(CLASES_VALIDAS, claseIn) ? claseIn : 'personalizado';
+  const claseIn = txt(fd, 'clase', 20) || 'personalizado';
+  const clase = enLista(CLASES_VALIDAS, claseIn) ? claseIn : 'personalizado';
 
-    const modoIn = txt(fd, 'modoEntrega', 20);
-    const modo_entrega = enLista(MODOS_ENTREGA, modoIn) ? modoIn : '';
-    const direccion = txt(fd, 'direccion', 160);
+  const modoIn = txt(fd, 'modoEntrega', 20);
+  const modo_entrega = enLista(MODOS_ENTREGA, modoIn) ? modoIn : '';
+  const direccion = txt(fd, 'direccion', 160);
 
-    if (cliente.length < 2 || ideaBase.length < 5) {
-      return NextResponse.json({ error: 'Faltan datos: escribe tu nombre y cuéntanos tu idea.' }, { status: 400 });
+  if (cliente.length < 2 || ideaBase.length < 5) {
+    return NextResponse.json({ error: 'Faltan datos: escribe tu nombre y cuéntanos tu idea.' }, { status: 400 });
+  }
+  if (telefono.length < 10) {
+    return NextResponse.json({ error: 'Escribe un WhatsApp válido de 10 dígitos.' }, { status: 400 });
+  }
+  if (correo && !/^\S+@\S+\.\S+$/.test(correo)) {
+    return NextResponse.json({ error: 'Revisa el correo.' }, { status: 400 });
+  }
+  if (modo_entrega && modo_entrega !== 'tienda' && !direccion) {
+    return NextResponse.json({ error: 'Indícanos la dirección.' }, { status: 400 });
+  }
+
+  let foto = '';
+  const file = fd.get('foto');
+  if (file instanceof File && file.size > 0) {
+    if (!TIPOS_FOTO.includes(file.type)) {
+      return NextResponse.json({ error: 'La foto debe ser JPG, PNG o WEBP.' }, { status: 400 });
     }
-    if (telefono.length < 10) {
-      return NextResponse.json({ error: 'Escribe un WhatsApp válido de 10 dígitos.' }, { status: 400 });
+    if (file.size > MAX_FOTO) {
+      return NextResponse.json({ error: 'La foto pesa más de 4 MB.' }, { status: 400 });
     }
-    if (correo && !/^\S+@\S+\.\S+$/.test(correo)) {
-      return NextResponse.json({ error: 'Revisa el correo.' }, { status: 400 });
-    }
-    if (modo_entrega && modo_entrega !== 'tienda' && !direccion) {
-      return NextResponse.json({ error: 'Indícanos la dirección.' }, { status: 400 });
-    }
+    foto = await subirFoto(file);
+  }
 
-    let foto = '';
-    const file = fd.get('foto');
-    if (file instanceof File && file.size > 0) {
-      if (!TIPOS_FOTO.includes(file.type)) {
-        return NextResponse.json({ error: 'La foto debe ser JPG, PNG o WEBP.' }, { status: 400 });
-      }
-      if (file.size > MAX_FOTO) {
-        return NextResponse.json({ error: 'La foto pesa más de 4 MB.' }, { status: 400 });
-      }
-      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-      const blob = await put(`personalizados/${Date.now()}-${crypto.randomUUID().slice(0, 6)}.${ext}`, file, {
-        access: 'public',
-        contentType: file.type,
-      });
-      foto = blob.url;
-    }
-
+  try {
     const fila = await crearPersonalizado({
       tienda: txt(fd, 'tienda', 60),
       cliente,
@@ -98,11 +117,13 @@ export async function POST(req: NextRequest) {
       modo_entrega,
       direccion: modo_entrega === 'tienda' ? '' : direccion,
     });
-
     return NextResponse.json({ ok: true, id: fila.id, foto });
   } catch (e) {
     console.error('POST /api/personalizados', e);
-    return NextResponse.json({ error: 'No pudimos guardar tu solicitud.' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'No pudimos guardar tu solicitud. Intenta de nuevo en un momento.', detalle: mensaje(e) },
+      { status: 500 },
+    );
   }
 }
 
@@ -116,7 +137,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (e) {
     console.error('GET /api/personalizados', e);
-    return NextResponse.json({ error: 'No se pudo leer la hoja.' }, { status: 500 });
+    return NextResponse.json({ error: 'No se pudo leer la hoja.', detalle: mensaje(e) }, { status: 500 });
   }
 }
 
@@ -127,7 +148,6 @@ export async function PATCH(req: NextRequest) {
     const body = (await req.json()) as Partial<Personalizado> & { id?: string };
     if (!body.id) return NextResponse.json({ error: 'Falta el id.' }, { status: 400 });
 
-    // Solo se pueden editar estos campos desde el panel
     const permitido: Partial<Personalizado> = {};
     if (typeof body.estado === 'string') {
       if (!enLista(ESTADOS_VALIDOS, body.estado)) {
@@ -143,6 +163,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error('PATCH /api/personalizados', e);
-    return NextResponse.json({ error: 'No se pudo actualizar.' }, { status: 500 });
+    return NextResponse.json({ error: 'No se pudo actualizar.', detalle: mensaje(e) }, { status: 500 });
   }
 }

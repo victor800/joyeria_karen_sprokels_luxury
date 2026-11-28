@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
      (opcional: data-pieza="texto para precargar la descripción")
    - O desde código:  window.dispatchEvent(new CustomEvent('abrir-cotizacion', { detail: { tipo: 'reparacion', pieza: '...' } }))
    - Al enviar, la solicitud (con su foto) se guarda en la hoja "Personalizados" vía /api/personalizados
-     y aparece en /dashboard/personalizados.
+     y aparece en el panel. No abre WhatsApp.
    ═══════════════════════════════════════════════════════════════ */
 
 export type TipoCotizacion = 'reparacion' | 'personalizado' | 'general';
@@ -50,8 +50,11 @@ async function enviarCotizacion(p: CotizacionPayload, foto: File | null, slug: s
   if (foto) fd.append('foto', foto);
 
   const r = await fetch('/api/personalizados', { method: 'POST', body: fd });
-  const j = (await r.json().catch(() => ({}))) as { id?: string; foto?: string; error?: string };
-  if (!r.ok) throw new Error(j.error || 'No se pudo enviar');
+  const j = (await r.json().catch(() => ({}))) as { id?: string; foto?: string; error?: string; detalle?: string };
+  if (!r.ok) {
+    if (j.detalle) console.error('[personalizados]', j.detalle);
+    throw new Error(j.error || 'No se pudo enviar');
+  }
   return { folio: String(j.id ?? '').toUpperCase(), fotoUrl: String(j.foto ?? '') };
 }
 
@@ -75,7 +78,7 @@ const CONFIG: Record<TipoCotizacion, Cfg> = {
   },
   general: {
     titulo: 'Solicitar cotización',
-    sub: 'Cuéntanos qué necesitas y te respondemos por WhatsApp.',
+    sub: 'Cuéntanos qué necesitas y te contactamos por WhatsApp.',
     campo: '¿Qué necesitas cotizar?',
     ph: 'Ej: Quiero cotizar la cadena tejido lazo en 18K',
     etiquetaSrv: 'Interés',
@@ -91,8 +94,9 @@ const ENTREGAS: { v: Entrega; t: string }[] = [
 
 /**
  * slug = identificador de la tienda (el [slug] de la ruta). Se guarda en la columna "tienda" de la hoja.
+ * (wa se acepta por compatibilidad con page.tsx, pero ya no se usa.)
  */
-export default function CotizacionModal({ marca, wa, slug }: { marca: string; wa: string; slug: string }) {
+export default function CotizacionModal({ marca, slug }: { marca: string; slug: string; wa?: string }) {
   const [abierto, setAbierto] = useState(false);
   const [tipo, setTipo] = useState<TipoCotizacion>('reparacion');
   const [descripcion, setDescripcion] = useState('');
@@ -239,14 +243,6 @@ export default function CotizacionModal({ marca, wa, slug }: { marca: string; wa
   if (!abierto) return null;
 
   const entregaTxt = (v: Entrega) => ENTREGAS.find((x) => x.v === v)?.t ?? v;
-  const waMsg = resumen
-    ? `${wa}${wa.includes('?') ? '&' : '?'}text=${encodeURIComponent(
-        [
-          `Hola ${marca}, acabo de enviar la solicitud ${resumen.folio}. Soy ${resumen.p.nombre}.`,
-          resumen.p.fotoUrl ? `Foto de referencia: ${resumen.p.fotoUrl}` : '',
-        ].filter(Boolean).join('\n'),
-      )}`
-    : '#';
 
   return (
     <div className="cq-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) setAbierto(false); }}>
@@ -278,13 +274,12 @@ export default function CotizacionModal({ marca, wa, slug }: { marca: string; wa
                 {resumen.p.servicios.length > 0 && <div><dt>Servicio</dt><dd>{resumen.p.servicios.join(' · ')}</dd></div>}
                 <div><dt>Cliente</dt><dd>{resumen.p.nombre}{resumen.p.correo ? ` · ${resumen.p.correo}` : ''}</dd></div>
                 <div><dt>Entrega</dt><dd>{entregaTxt(resumen.p.entrega)}{resumen.p.direccion ? ` · ${resumen.p.direccion}` : ''}</dd></div>
-                {resumen.p.foto && <div><dt>Foto</dt><dd>{resumen.p.foto.nombre}</dd></div>}
+                {resumen.p.foto && <div><dt>Foto</dt><dd>{resumen.p.fotoUrl ? resumen.p.foto.nombre : `${resumen.p.foto.nombre} (no se pudo adjuntar)`}</dd></div>}
                 {resumen.p.notas && <div><dt>Notas</dt><dd>{resumen.p.notas}</dd></div>}
               </dl>
             </div>
             <footer className="cq-foot">
               <button type="button" className="cq-btn ghost" onClick={() => abrir(tipo)}>Nueva solicitud</button>
-              {wa !== '#' && <a className="cq-btn" href={waMsg} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}
               <button type="button" className="cq-btn solid" onClick={() => setAbierto(false)}>Listo</button>
             </footer>
           </>
@@ -393,7 +388,7 @@ const CSS = `
 .cq-sec h3 i { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font: 700 11px/1 system-ui; letter-spacing: 0; color: #1a1405; background: linear-gradient(135deg, #f0d680, #e0b73f); }
 .cq-l { display: block; margin: 14px 0 7px; font-size: 12.5px; font-weight: 600; color: #b9c4be; }
 .cq-l em { font-style: normal; font-weight: 400; color: #7f8d86; }
-.cq-modal input:not([type=radio]):not([type=file]), .cq-modal textarea { width: 100%; padding: 12px 14px; font: inherit; font-size: 14px; color: #e8ede9; background: #18211d; border: 1px solid #33423b; border-radius: 12px; transition: border-color .2s, box-shadow .2s; }
+.cq-modal input:not([type=radio]):not([type=file]), .cq-modal textarea { width: 100%; padding: 12px 14px; font: inherit; font-size: 16px; color: #e8ede9; background: #18211d; border: 1px solid #33423b; border-radius: 12px; transition: border-color .2s, box-shadow .2s; }
 .cq-modal textarea { resize: vertical; min-height: 56px; }
 .cq-modal ::placeholder { color: #7f8d86; }
 .cq-modal input:focus-visible, .cq-modal textarea:focus-visible { outline: none; border-color: #e0b73f; box-shadow: 0 0 0 3px rgba(224,183,63,.2); }

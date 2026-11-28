@@ -25,21 +25,21 @@ const MAX_FOTO = 4 * 1024 * 1024; // 4 MB
 const FORM_VACIO = { nombre: '', telefono: '', tipo: 'Anillo', quilate: '18K', idea: '', presupuesto: '' };
 
 /**
- * slug = identificador de la tienda (el mismo [slug] de la ruta). Se guarda en la columna "tienda"
- * de la hoja para saber a qué joyería pertenece cada encargo.
+ * slug = identificador de la tienda (el mismo [slug] de la ruta). Se guarda en la columna "tienda".
+ * La solicitud solo se guarda en la hoja "Personalizados" y aparece en el panel; no abre WhatsApp.
+ * (wa y nombre se aceptan por compatibilidad con page.tsx, pero ya no se usan.)
  */
-export default function PersonalizacionTrabajos({ wa, slug, nombre = 'la joyería' }: { wa: string; slug: string; nombre?: string }) {
+export default function PersonalizacionTrabajos({ slug }: { slug: string; wa?: string; nombre?: string }) {
   const [f, setF] = useState(FORM_VACIO);
   const [foto, setFoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string>('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
-  const [enviado, setEnviado] = useState(false);
+  const [folio, setFolio] = useState('');
   const inputFoto = useRef<HTMLInputElement>(null);
 
   const telOk = f.telefono.replace(/\D/g, '').length >= 10;
   const listo = f.nombre.trim().length >= 2 && f.idea.trim().length >= 8 && telOk;
-  const waOk = !!wa && wa !== '#';
 
   function elegirFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null;
@@ -71,13 +71,10 @@ export default function PersonalizacionTrabajos({ wa, slug, nombre = 'la joyerí
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    if (!listo || !waOk || enviando) return;
+    if (!listo || enviando) return;
     setEnviando(true);
     setError('');
-    setEnviado(false);
-
-    // Se abre la pestaña ANTES del await: así Safari/iPhone no bloquea el popup de WhatsApp.
-    const ventana = window.open('', '_blank');
+    setFolio('');
 
     try {
       const fd = new FormData();
@@ -92,38 +89,16 @@ export default function PersonalizacionTrabajos({ wa, slug, nombre = 'la joyerí
       if (foto) fd.append('foto', foto);
 
       const r = await fetch('/api/personalizados', { method: 'POST', body: fd });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'No pudimos enviar tu solicitud.');
-
-      const msg = [
-        `Hola, *${nombre}* 👋`,
-        `Soy ${f.nombre.trim()} y quiero cotizar una *joya personalizada*:`,
-        '',
-        `💍 *Joya:* ${f.tipo}`,
-        `✨ *Oro:* ${f.quilate}`,
-        `📝 *Mi idea:* ${f.idea.trim()}`,
-        f.presupuesto.trim() ? `💰 *Presupuesto aproximado:* ${f.presupuesto.trim()}` : '',
-        j.foto ? `📷 *Foto de referencia:* ${j.foto}` : '',
-        '',
-        `🔖 *Solicitud:* ${j.id}`,
-        '¡Gracias!',
-      ].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && a[i - 1] !== undefined)).join('\n');
-
-      const sep = wa.includes('?') ? '&' : '?';
-      const url = `${wa}${sep}text=${encodeURIComponent(msg)}`;
-
-      if (ventana) {
-        ventana.opener = null;
-        ventana.location.href = url;
-      } else {
-        window.location.href = url;
+      const j = (await r.json().catch(() => ({}))) as { id?: string; error?: string; detalle?: string };
+      if (!r.ok) {
+        if (j.detalle) console.error('[personalizados]', j.detalle);
+        throw new Error(j.error || 'No pudimos enviar tu solicitud.');
       }
 
+      setFolio(String(j.id ?? '').toUpperCase());
       setF(FORM_VACIO);
       quitarFoto();
-      setEnviado(true);
     } catch (err) {
-      ventana?.close();
       setError(err instanceof Error ? err.message : 'No pudimos enviar tu solicitud. Intenta de nuevo.');
     } finally {
       setEnviando(false);
@@ -139,7 +114,6 @@ export default function PersonalizacionTrabajos({ wa, slug, nombre = 'la joyerí
           <h3>De tu idea a una joya única</h3>
           <p>Diseñamos y elaboramos piezas personalizadas en oro certificado: un regalo con significado, una alianza propia o la réplica de esa joya que no encuentras.</p>
 
-          {/* Pasos: tarjetas en 2 columnas, colapsable en móvil */}
           <div className="pz-pasos-w">
             <PasosPersonalizado pasos={PASOS} titulo="Cómo lo hacemos" />
           </div>
@@ -151,7 +125,7 @@ export default function PersonalizacionTrabajos({ wa, slug, nombre = 'la joyerí
 
         <form className="pz-form" onSubmit={enviar}>
           <h4>Cuéntanos tu idea</h4>
-          <p className="pz-sub">Te respondemos por WhatsApp con el diseño y la cotización.</p>
+          <p className="pz-sub">Te contactamos por WhatsApp con el diseño y la cotización.</p>
 
           <label className="pz-campo">
             <span>Tu nombre</span>
@@ -205,14 +179,18 @@ export default function PersonalizacionTrabajos({ wa, slug, nombre = 'la joyerí
             <input value={f.presupuesto} onChange={(e) => setF({ ...f, presupuesto: e.target.value })} inputMode="numeric" placeholder="Ej: 2.000.000" maxLength={40} />
           </label>
 
-          <button type="submit" className="pz-btn" disabled={!listo || !waOk || enviando}>
+          <button type="submit" className="pz-btn" disabled={!listo || enviando}>
             {enviando ? 'Enviando…' : 'Solicitar cotización'}
           </button>
 
           {error && <small className="pz-error" role="alert">{error}</small>}
-          {enviado && !error && <small className="pz-ok" role="status">¡Listo! Recibimos tu solicitud y te abrimos WhatsApp para continuar.</small>}
-          {!listo && !error && <small className="pz-ayuda">Escribe tu nombre, tu WhatsApp (10 dígitos) y cuéntanos tu idea para continuar.</small>}
-          {listo && !waOk && <small className="pz-ayuda">La tienda aún no tiene WhatsApp configurado.</small>}
+          {folio && !error && (
+            <div className="pz-ok" role="status">
+              <b>¡Solicitud recibida!</b>
+              <span>Tu número es <strong>{folio}</strong>. Te contactaremos por WhatsApp con el diseño y la cotización.</span>
+            </div>
+          )}
+          {!listo && !error && !folio && <small className="pz-ayuda">Escribe tu nombre, tu WhatsApp (10 dígitos) y cuéntanos tu idea para continuar.</small>}
         </form>
       </div>
     </section>
@@ -261,7 +239,9 @@ const CSS = `
   .pz-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
   .pz-ayuda { text-align: center; font-size: 12px; color: #8a7a3e; }
   .pz-error { text-align: center; font-size: 12.5px; font-weight: 600; color: #a3261c; }
-  .pz-ok { text-align: center; font-size: 12.5px; font-weight: 600; color: #0b4a2e; }
+  .pz-ok { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; text-align: center; font-size: 13px; line-height: 1.5; color: #14201a; background: #eef6f0; border: 1px solid #b9d6c3; }
+  .pz-ok b { font-family: var(--serif, Georgia, serif); font-size: 17px; font-weight: 500; color: #0b4a2e; }
+  .pz-ok strong { color: #0b4a2e; letter-spacing: .06em; }
   .pz-btn:focus-visible, .pz-chips button:focus-visible, .pz-prev button:focus-visible { outline: 2px solid #b08d3c; outline-offset: 2px; }
 
   @media (max-width: 960px) {

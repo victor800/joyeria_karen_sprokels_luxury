@@ -1,43 +1,62 @@
 // 📁 RUTA: src/lib/personalizados.ts
-// Lee y escribe la pestaña "Personalizados" de Google Sheets.
-// Si ya tienes un helper de Sheets en src/lib/hans.ts, puedes reemplazar solo la función sheets().
+// Lee y escribe la pestaña "Personalizados" de Google Sheets (columnas A..N).
+// clase, correo, modo_entrega y direccion NO tienen columna propia: se guardan dentro de
+// "tipo" e "idea" como texto legible y se recuperan al leer.
 
-import { google } from 'googleapis';
+import { google, type sheets_v4 } from 'googleapis';
 
 export const TAB = 'Personalizados';
 
-/** Orden EXACTO de las columnas A..R de la pestaña (fila 1 = encabezados) */
+/** Orden EXACTO de las columnas A..N de la pestaña (fila 1 = encabezados) */
 export const COLS = [
-  'id',            // A
-  'fecha',         // B
-  'tienda',        // C  slug de la tienda
-  'cliente',       // D
-  'telefono',      // E
-  'tipo',          // F  joya (Anillo, Cadena…) o servicio (Soldadura…)
-  'quilate',       // G
-  'idea',          // H  descripción del cliente
-  'presupuesto',   // I
-  'foto',          // J  URL de la foto (Vercel Blob)
-  'estado',        // K
-  'nota',          // L  nota INTERNA del joyero
-  'anticipo',      // M
-  'entrega',       // N  fecha estimada de entrega (la define el joyero)
-  'clase',         // O  personalizado | reparacion | general
-  'correo',        // P
-  'modo_entrega',  // Q  tienda | domicilio | envio (cómo entrega el cliente la pieza)
-  'direccion',     // R
+  'id',          // A
+  'fecha',       // B
+  'tienda',      // C  slug de la tienda
+  'cliente',     // D
+  'telefono',    // E
+  'tipo',        // F  joya o servicio (con prefijo "Reparación ·" / "Cotización general ·" si aplica)
+  'quilate',     // G
+  'idea',        // H  descripción del cliente + correo, entrega y dirección
+  'presupuesto', // I
+  'foto',        // J  URL de la foto (Vercel Blob)
+  'estado',      // K
+  'nota',        // L  nota INTERNA del joyero
+  'anticipo',    // M
+  'entrega',     // N  fecha estimada de entrega (la define el joyero)
 ] as const;
 
-const ULTIMA = 'R';
-
-export type Col = (typeof COLS)[number];
-export type Personalizado = Record<Col, string>;
+const ULTIMA = 'N';
 
 export const ESTADOS_VALIDOS = ['nuevo', 'en_diseno', 'cotizado', 'en_fabricacion', 'listo', 'entregado'] as const;
 export const CLASES_VALIDAS = ['personalizado', 'reparacion', 'general'] as const;
 export const MODOS_ENTREGA = ['tienda', 'domicilio', 'envio'] as const;
 
-function sheets() {
+export type Col = (typeof COLS)[number];
+/** Columnas de la hoja + campos derivados (se leen desde tipo/idea) */
+export type Personalizado = Record<Col, string> & {
+  clase: string;
+  correo: string;
+  modo_entrega: string;
+  direccion: string;
+};
+
+const PREFIJO_CLASE: Record<string, string> = {
+  reparacion: 'Reparación',
+  general: 'Cotización general',
+};
+
+const ETIQUETA_MODO: Record<string, string> = {
+  tienda: 'La lleva a la tienda',
+  domicilio: 'Recoger a domicilio',
+  envio: 'La envía por mensajería',
+};
+
+/* ─────────────────────────── Cliente de Sheets ─────────────────────────── */
+
+let cliente: sheets_v4.Sheets | null = null;
+
+function sheets(): sheets_v4.Sheets {
+  if (cliente) return cliente;
   const email = process.env.GOOGLE_CLIENT_EMAIL;
   const key = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
   if (!email || !key || !process.env.GOOGLE_SHEET_ID) {
@@ -48,85 +67,145 @@ function sheets() {
     key,
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
-  return google.sheets({ version: 'v4', auth });
+  cliente = google.sheets({ version: 'v4', auth });
+  return cliente;
 }
 
 const SHEET_ID = () => process.env.GOOGLE_SHEET_ID as string;
+const RANGO = (desde: string) => `'${TAB}'!${desde}:${ULTIMA}`;
 
-function filaAObjeto(v: unknown[]): Personalizado {
-  return Object.fromEntries(COLS.map((c, i) => [c, String(v[i] ?? '')])) as Personalizado;
+/** Crea la pestaña con encabezados si no existe (una sola vez por instancia). */
+let pestanaLista: Promise<void> | null = null;
+
+function asegurarPestana(s: sheets_v4.Sheets): Promise<void> {
+  if (!pestanaLista) {
+    pestanaLista = (async () => {
+      const meta = await s.spreadsheets.get({ spreadsheetId: SHEET_ID(), fields: 'sheets.properties.title' });
+      const existe = meta.data.sheets?.some((h) => h.properties?.title === TAB);
+      if (existe) return;
+      await s.spreadsheets.batchUpdate({
+        spreadsheetId: SHEET_ID(),
+        requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] },
+      });
+      await s.spreadsheets.values.update({
+        spreadsheetId: SHEET_ID(),
+        range: `'${TAB}'!A1:${ULTIMA}1`,
+        valueInputOption: 'RAW',
+        requestBody: { values: [[...COLS]] },
+      });
+    })().catch((e) => {
+      pestanaLista = null; // reintenta en la próxima petición
+      throw e;
+    });
+  }
+  return pestanaLista;
 }
 
-function objetoAFila(p: Personalizado): string[] {
+/* ─────────────────────────── Conversión fila ↔ objeto ─────────────────────────── */
+
+function claseDesdeTipo(tipo: string): string {
+  if (tipo.startsWith(PREFIJO_CLASE.reparacion)) return 'reparacion';
+  if (tipo.startsWith(PREFIJO_CLASE.general)) return 'general';
+  return 'personalizado';
+}
+
+function linea(idea: string, etiqueta: string): string {
+  const m = idea.match(new RegExp(`^${etiqueta}: (.+)$`, 'm'));
+  return m ? m[1].trim() : '';
+}
+
+function filaAObjeto(v: unknown[]): Personalizado {
+  const base = Object.fromEntries(COLS.map((c, i) => [c, String(v[i] ?? '')])) as Record<Col, string>;
+  const modoTxt = linea(base.idea, 'Entrega');
+  const modo = Object.entries(ETIQUETA_MODO).find(([, t]) => t === modoTxt)?.[0] ?? '';
+  return {
+    ...base,
+    clase: claseDesdeTipo(base.tipo),
+    correo: linea(base.idea, 'Correo'),
+    modo_entrega: modo,
+    direccion: linea(base.idea, 'Dirección'),
+  };
+}
+
+function objetoAFila(p: Record<Col, string>): string[] {
   return COLS.map((c) => p[c] ?? '');
 }
 
+/* ─────────────────────────── API pública ─────────────────────────── */
+
 export async function crearPersonalizado(p: Partial<Personalizado>): Promise<Personalizado> {
-  const fila: Personalizado = {
+  const s = sheets();
+  await asegurarPestana(s);
+
+  const clase = p.clase && (CLASES_VALIDAS as readonly string[]).includes(p.clase) ? p.clase : 'personalizado';
+  const prefijo = PREFIJO_CLASE[clase];
+  const tipoBase = (p.tipo ?? '').trim();
+  const tipo = prefijo ? (tipoBase ? `${prefijo} · ${tipoBase}` : prefijo) : tipoBase;
+
+  const extras = [
+    p.correo ? `Correo: ${p.correo}` : '',
+    p.modo_entrega ? `Entrega: ${ETIQUETA_MODO[p.modo_entrega] ?? p.modo_entrega}` : '',
+    p.direccion ? `Dirección: ${p.direccion}` : '',
+  ].filter(Boolean);
+  const idea = [(p.idea ?? '').trim(), extras.join('\n')].filter(Boolean).join('\n\n');
+
+  const fila: Record<Col, string> = {
     id: crypto.randomUUID().slice(0, 8),
     fecha: new Date().toISOString(),
-    tienda: '',
-    cliente: '',
-    telefono: '',
-    tipo: '',
-    quilate: '',
-    idea: '',
-    presupuesto: '',
-    foto: '',
+    tienda: p.tienda ?? '',
+    cliente: p.cliente ?? '',
+    telefono: p.telefono ?? '',
+    tipo,
+    quilate: p.quilate ?? '',
+    idea,
+    presupuesto: p.presupuesto ?? '',
+    foto: p.foto ?? '',
     estado: 'nuevo',
     nota: '',
     anticipo: '',
     entrega: '',
-    clase: 'personalizado',
-    correo: '',
-    modo_entrega: '',
-    direccion: '',
-    ...p,
   };
 
-  // valueInputOption 'RAW' guarda el texto tal cual: nada de lo que escriba el cliente se ejecuta como fórmula.
-  await sheets().spreadsheets.values.append({
+  // 'RAW' guarda el texto tal cual: nada de lo que escriba el cliente se ejecuta como fórmula.
+  await s.spreadsheets.values.append({
     spreadsheetId: SHEET_ID(),
-    range: `${TAB}!A:${ULTIMA}`,
+    range: RANGO('A'),
     valueInputOption: 'RAW',
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [objetoAFila(fila)] },
   });
 
-  return fila;
+  return filaAObjeto(objetoAFila(fila));
 }
 
 /** Devuelve los encargos, el más reciente primero. Si pasas "tienda" filtra por ese slug. */
 export async function listarPersonalizados(tienda?: string): Promise<Personalizado[]> {
-  const r = await sheets().spreadsheets.values.get({
-    spreadsheetId: SHEET_ID(),
-    range: `${TAB}!A2:${ULTIMA}`,
-  });
+  const s = sheets();
+  await asegurarPestana(s);
+  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
   const todas = (r.data.values ?? []).map(filaAObjeto).filter((p) => p.id);
-  // Filas viejas (de antes de agregar la columna "clase") cuentan como "personalizado"
-  const conClase = todas.map((p) => (p.clase ? p : { ...p, clase: 'personalizado' }));
-  const filtradas = tienda ? conClase.filter((p) => p.tienda === tienda) : conClase;
+  const filtradas = tienda ? todas.filter((p) => p.tienda === tienda) : todas;
   return filtradas.reverse();
 }
 
-/** Actualiza solo los campos que le pases (estado, nota, anticipo, entrega...) */
+/** Actualiza solo los campos editables (estado, nota, anticipo, entrega). */
 export async function actualizarPersonalizado(id: string, cambios: Partial<Personalizado>): Promise<void> {
   const s = sheets();
-  const r = await s.spreadsheets.values.get({
-    spreadsheetId: SHEET_ID(),
-    range: `${TAB}!A2:${ULTIMA}`,
-  });
+  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
   const filas = r.data.values ?? [];
   const idx = filas.findIndex((v) => v[0] === id);
   if (idx < 0) throw new Error('Encargo no encontrado');
 
-  const actual = filaAObjeto(filas[idx]);
-  const nuevo: Personalizado = { ...actual, ...cambios, id: actual.id, fecha: actual.fecha };
+  const actual = Object.fromEntries(COLS.map((c, i) => [c, String(filas[idx][i] ?? '')])) as Record<Col, string>;
+  const nuevo: Record<Col, string> = { ...actual };
+  for (const c of ['estado', 'nota', 'anticipo', 'entrega'] as const) {
+    if (typeof cambios[c] === 'string') nuevo[c] = cambios[c] as string;
+  }
 
   const n = idx + 2; // +1 por encabezado, +1 porque Sheets cuenta desde 1
   await s.spreadsheets.values.update({
     spreadsheetId: SHEET_ID(),
-    range: `${TAB}!A${n}:${ULTIMA}${n}`,
+    range: `'${TAB}'!A${n}:${ULTIMA}${n}`,
     valueInputOption: 'RAW',
     requestBody: { values: [objetoAFila(nuevo)] },
   });
