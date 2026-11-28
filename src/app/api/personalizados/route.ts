@@ -1,7 +1,8 @@
 // 📁 RUTA: src/app/api/personalizados/route.ts
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
-import jwt from 'jsonwebtoken';
+import { adminAuth } from '@/lib/firebase/admin';
+import { SESSION_COOKIE, esAdminEmail } from '@/lib/auth';
 import {
   crearPersonalizado,
   listarPersonalizados,
@@ -15,30 +16,14 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/* ───────────────────────── AJUSTA ESTAS 3 CONSTANTES ─────────────────────────
-   Deben coincidir con lo que ya usas en tus rutas /api/hans/* para el login del admin. */
-const COOKIE_TOKEN = 'token'; // nombre de la cookie donde guardas el JWT
-const JWT_SECRET = process.env.JWT_SECRET; // el mismo secreto con el que firmas el JWT
-const ROLES_ADMIN: string[] = []; // ej: ['admin', 'owner']. Vacío = cualquier usuario con JWT válido
-/* ─────────────────────────────────────────────────────────────────────────── */
-
-function leerToken(req: Request): string | null {
-  const auth = req.headers.get('authorization');
-  if (auth?.startsWith('Bearer ')) return auth.slice(7);
-  const cookie = req.headers.get('cookie') ?? '';
-  const m = cookie.split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE_TOKEN}=`));
-  return m ? decodeURIComponent(m.slice(COOKIE_TOKEN.length + 1)) : null;
-}
-
-/** Falla cerrado: si algo no cuadra, NO deja pasar. */
-function esAdmin(req: Request): boolean {
-  if (!JWT_SECRET) return false;
-  const token = leerToken(req);
+/** Valida la cookie de sesión de Firebase del panel. Falla cerrado. */
+async function esAdmin(req: NextRequest): Promise<boolean> {
+  const token = req.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return false;
   try {
-    const data = jwt.verify(token, JWT_SECRET) as { rol?: string; role?: string };
-    if (!ROLES_ADMIN.length) return true;
-    return ROLES_ADMIN.includes(String(data.rol ?? data.role ?? ''));
+    // true = también rechaza sesiones revocadas (cerrar sesión en otro dispositivo)
+    const d = await adminAuth.verifySessionCookie(token, true);
+    return esAdminEmail(d.email);
   } catch {
     return false;
   }
@@ -51,7 +36,7 @@ const txt = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? '').tr
 const enLista = <T extends string>(lista: readonly T[], v: string): v is T => (lista as readonly string[]).includes(v);
 
 /* ─────────────────────────── PÚBLICO: formulario y modal de la web ─────────────────────────── */
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
     const fd = await req.formData();
 
@@ -122,10 +107,10 @@ export async function POST(req: Request) {
 }
 
 /* ─────────────────────────── ADMIN: listar ─────────────────────────── */
-export async function GET(req: Request) {
-  if (!esAdmin(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+export async function GET(req: NextRequest) {
+  if (!(await esAdmin(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
-    const tienda = new URL(req.url).searchParams.get('tienda') ?? undefined;
+    const tienda = req.nextUrl.searchParams.get('tienda') ?? undefined;
     return NextResponse.json(await listarPersonalizados(tienda), {
       headers: { 'Cache-Control': 'no-store' },
     });
@@ -136,8 +121,8 @@ export async function GET(req: Request) {
 }
 
 /* ─────────────────────────── ADMIN: actualizar ─────────────────────────── */
-export async function PATCH(req: Request) {
-  if (!esAdmin(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+export async function PATCH(req: NextRequest) {
+  if (!(await esAdmin(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const body = (await req.json()) as Partial<Personalizado> & { id?: string };
     if (!body.id) return NextResponse.json({ error: 'Falta el id.' }, { status: 400 });
