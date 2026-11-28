@@ -1,4 +1,4 @@
-// 📁 RUTA: src/app/t/[slug]/TallerSeccion.tsx   (ARCHIVO NUEVO)
+// 📁 RUTA: src/app/t/[slug]/TallerSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
 import SeccionHero from './SeccionHero';
 
 const LOGO = '/logo-jks.jpeg';
@@ -17,7 +17,7 @@ type Props = { wa: string; marca: string; direccion?: string; horario?: string }
 
 export default function TallerSeccion({ wa, marca, direccion, horario }: Props) {
   const mapa = direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}` : '';
-  const msg = (t: string) => (wa === '#' ? '#' : `${wa}?text=${encodeURIComponent(t)}`);
+  const msg = (t: string) => (wa === '#' ? '#' : `${wa}${wa.includes('?') ? '&' : '?'}text=${encodeURIComponent(t)}`);
 
   return (
     <SeccionHero
@@ -45,7 +45,7 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
           border: 1px solid rgba(224,183,63,.45); background: rgba(224,183,63,.06); }
         .tl-fis h4 { margin: 0 0 6px; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 24px; color: #fbf6e6; }
         .tl-fis p { margin: 2px 0; font-size: 14px; color: #c5d0c8; }
-        .tl-fis .mw-cta { flex-shrink: 0; }
+        .tl-fis .mw-cta { flex-shrink: 0; flex-wrap: wrap; }
         @media (max-width: 860px) {
           .tl-grid { grid-template-columns: 1fr; }
           .tl-vid video { aspect-ratio: 4 / 3; }
@@ -75,7 +75,10 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
           {horario && <p>{horario}</p>}
         </div>
         <div className="mw-cta">
-          {wa !== '#' && <a className="mw-btn solid" href={msg(`Hola ${marca}, quiero una cotización para el taller.`)} target="_blank" rel="noopener noreferrer">Pedir cotización</a>}
+          {/* Estos botones abren CotizacionModal (escucha cualquier [data-cotizar]); la solicitud se guarda en la hoja "Personalizados" */}
+          <button type="button" className="mw-btn solid" data-cotizar="reparacion">Cotizar reparación</button>
+          <button type="button" className="mw-btn" data-cotizar="personalizado">Cotizar joya a medida</button>
+          {wa !== '#' && <a className="mw-btn" href={msg(`Hola ${marca}, quiero consultar por el taller.`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
           {mapa && <a className="mw-btn" href={mapa} target="_blank" rel="noopener noreferrer">Cómo llegar</a>}
         </div>
       </div>

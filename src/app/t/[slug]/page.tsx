@@ -844,7 +844,7 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
 
         <div className="mw-atelier-sep"><span>Fabricación personalizada</span></div>
-        <PersonalizacionTrabajos wa={wa} nombre={nombre} />
+       <PersonalizacionTrabajos wa={wa} slug={slug} nombre={nombre} />
 
       </section>
 
@@ -913,7 +913,7 @@ export default async function TiendaPublica({ params }: Params) {
         <div className="mw-copy">© {nombre}. Todos los derechos reservados.</div>
       </footer>
 
-      <CotizacionModal marca={nombre} wa={wa} />
+     <CotizacionModal marca={nombre} wa={wa} slug={slug} />
 
       <WhatsAppFlotante wa={wa} tienda={nombre} extra={{ nombre: 'Otra línea de atención', wa: wa2 }} />
 

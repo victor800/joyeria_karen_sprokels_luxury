@@ -1,18 +1,19 @@
 // 📁 RUTA: src/app/dashboard/personalizados/page.tsx
-import PaginaModulo from '@/components/dashboard/PaginaModulo';
+import PersonalizadosPanel from './PersonalizadosPanel';
 
 export default function Page() {
   return (
-    <PaginaModulo
-      titulo="Pedidos personalizados"
-      descripcion="Encargos a medida, grabados y estado de fabricación."
-      kpis={[
-        { t: 'En diseño', v: '0' },
-        { t: 'En fabricación', v: '0' },
-        { t: 'Listos para entrega', v: '0' },
-      ]}
-      columnas={['Cliente', 'Descripción', 'Quilataje', 'Anticipo', 'Entrega estimada', 'Estado']}
-      accion="Nuevo encargo"
-    />
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header>
+        <h1 style={{ margin: 0, fontSize: 28 }}>Pedidos personalizados</h1>
+        <p style={{ margin: '6px 0 0', opacity: 0.7, fontSize: 14 }}>
+          Encargos a medida, grabados y estado de fabricación.
+        </p>
+      </header>
+
+      {/* Sin "tienda" muestra los encargos de todas las tiendas.
+          Para una sola tienda: <PersonalizadosPanel tienda="el-slug-de-la-tienda" /> */}
+      <PersonalizadosPanel />
+    </div>
   );
 }

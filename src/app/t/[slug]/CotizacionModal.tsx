@@ -8,9 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
    - Se abre desde CUALQUIER botón/enlace con  data-cotizar="reparacion" | "personalizado" | "general"
      (opcional: data-pieza="texto para precargar la descripción")
    - O desde código:  window.dispatchEvent(new CustomEvent('abrir-cotizacion', { detail: { tipo: 'reparacion', pieza: '...' } }))
-   - POR AHORA solo es el formulario: al enviar se arma el objeto `CotizacionPayload`
-     y se muestra la confirmación. Cuando esté listo el panel de administrador, solo hay que
-     completar la función `enviarCotizacion` (más abajo).
+   - Al enviar, la solicitud (con su foto) se guarda en la hoja "Personalizados" vía /api/personalizados
+     y aparece en /dashboard/personalizados.
    ═══════════════════════════════════════════════════════════════ */
 
 export type TipoCotizacion = 'reparacion' | 'personalizado' | 'general';
@@ -27,19 +26,33 @@ export type CotizacionPayload = {
   direccion: string;
   notas: string;
   foto: { nombre: string; tamano: number } | null;
+  fotoUrl?: string;
   origen: string;
   creadaEn: string;
 };
 
-/** 👇 AQUÍ SE ENLAZA CON EL PANEL DE ADMINISTRADOR (pendiente) */
-async function enviarCotizacion(p: CotizacionPayload): Promise<{ folio: string }> {
-  // TODO(panel-admin): reemplazar este bloque por la llamada real, por ejemplo:
-  //   const r = await fetch('/api/cotizaciones', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
-  //   if (!r.ok) throw new Error('No se pudo enviar');
-  //   return await r.json(); // { folio }
-  await new Promise((r) => setTimeout(r, 700));
-  console.info('[cotización · pendiente de enlazar al panel]', p);
-  return { folio: `COT-${Date.now().toString(36).toUpperCase().slice(-6)}` };
+const MAX_FOTO = 4 * 1024 * 1024; // 4 MB
+const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
+
+/** Guarda la solicitud en la hoja "Personalizados" (con la foto en Vercel Blob) y devuelve el folio. */
+async function enviarCotizacion(p: CotizacionPayload, foto: File | null, slug: string): Promise<{ folio: string; fotoUrl: string }> {
+  const fd = new FormData();
+  fd.append('tienda', slug);
+  fd.append('clase', p.tipo);
+  fd.append('nombre', p.nombre);
+  fd.append('telefono', p.celular);
+  fd.append('correo', p.correo);
+  fd.append('tipo', p.servicios.join(' · '));
+  fd.append('idea', p.descripcion);
+  fd.append('notas', p.notas);
+  fd.append('modoEntrega', p.entrega);
+  fd.append('direccion', p.direccion);
+  if (foto) fd.append('foto', foto);
+
+  const r = await fetch('/api/personalizados', { method: 'POST', body: fd });
+  const j = (await r.json().catch(() => ({}))) as { id?: string; foto?: string; error?: string };
+  if (!r.ok) throw new Error(j.error || 'No se pudo enviar');
+  return { folio: String(j.id ?? '').toUpperCase(), fotoUrl: String(j.foto ?? '') };
 }
 
 type Cfg = { titulo: string; sub: string; campo: string; ph: string; etiquetaSrv: string; servicios: string[] };
@@ -76,7 +89,10 @@ const ENTREGAS: { v: Entrega; t: string }[] = [
   { v: 'envio', t: 'La envío por mensajería' },
 ];
 
-export default function CotizacionModal({ marca, wa }: { marca: string; wa: string }) {
+/**
+ * slug = identificador de la tienda (el [slug] de la ruta). Se guarda en la columna "tienda" de la hoja.
+ */
+export default function CotizacionModal({ marca, wa, slug }: { marca: string; wa: string; slug: string }) {
   const [abierto, setAbierto] = useState(false);
   const [tipo, setTipo] = useState<TipoCotizacion>('reparacion');
   const [descripcion, setDescripcion] = useState('');
@@ -158,8 +174,28 @@ export default function CotizacionModal({ marca, wa }: { marca: string; wa: stri
   const alternar = (s: string) =>
     setServicios((a) => (a.includes(s) ? a.filter((x) => x !== s) : [...a, s]));
 
+  const elegirFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    setErrores((er) => { const n = { ...er }; delete n.foto; return n; });
+    if (!file) { setFoto(null); return; }
+    if (!TIPOS_FOTO.includes(file.type)) {
+      setErrores((er) => ({ ...er, foto: 'La foto debe ser JPG, PNG o WEBP.' }));
+      e.target.value = '';
+      setFoto(null);
+      return;
+    }
+    if (file.size > MAX_FOTO) {
+      setErrores((er) => ({ ...er, foto: 'La foto pesa más de 4 MB. Elige una más liviana.' }));
+      e.target.value = '';
+      setFoto(null);
+      return;
+    }
+    setFoto(file);
+  };
+
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (enviando) return;
     const er: Record<string, string> = {};
     if (descripcion.trim().length < 5) er.descripcion = 'Cuéntanos un poco más para poder cotizar.';
     if (!nombre.trim()) er.nombre = 'Escribe tu nombre.';
@@ -188,11 +224,13 @@ export default function CotizacionModal({ marca, wa }: { marca: string; wa: stri
     setEnviando(true);
     setFalla('');
     try {
-      const { folio } = await enviarCotizacion(payload);
-      setResumen({ folio, p: payload });
+      const { folio, fotoUrl: urlSubida } = await enviarCotizacion(payload, foto, slug);
+      setResumen({ folio, p: { ...payload, fotoUrl: urlSubida } });
       cuerpo.current?.scrollTo({ top: 0 });
-    } catch {
-      setFalla('No pudimos enviar tu solicitud. Inténtalo de nuevo en un momento.');
+    } catch (err) {
+      setFalla(err instanceof Error && err.message !== 'No se pudo enviar'
+        ? err.message
+        : 'No pudimos enviar tu solicitud. Inténtalo de nuevo en un momento.');
     } finally {
       setEnviando(false);
     }
@@ -202,7 +240,12 @@ export default function CotizacionModal({ marca, wa }: { marca: string; wa: stri
 
   const entregaTxt = (v: Entrega) => ENTREGAS.find((x) => x.v === v)?.t ?? v;
   const waMsg = resumen
-    ? `${wa}?text=${encodeURIComponent(`Hola ${marca}, acabo de enviar la cotización ${resumen.folio}. Soy ${resumen.p.nombre}.`)}`
+    ? `${wa}${wa.includes('?') ? '&' : '?'}text=${encodeURIComponent(
+        [
+          `Hola ${marca}, acabo de enviar la solicitud ${resumen.folio}. Soy ${resumen.p.nombre}.`,
+          resumen.p.fotoUrl ? `Foto de referencia: ${resumen.p.fotoUrl}` : '',
+        ].filter(Boolean).join('\n'),
+      )}`
     : '#';
 
   return (
@@ -252,7 +295,7 @@ export default function CotizacionModal({ marca, wa }: { marca: string; wa: stri
               <section className="cq-sec">
                 <h3><i>1</i> Tu pieza</h3>
                 <label className="cq-l" htmlFor="cq-desc">{cfg.campo}</label>
-                <textarea id="cq-desc" ref={primero} rows={4} value={descripcion} placeholder={cfg.ph}
+                <textarea id="cq-desc" ref={primero} rows={4} value={descripcion} placeholder={cfg.ph} maxLength={800}
                   onChange={(e) => setDescripcion(e.target.value)} aria-invalid={!!errores.descripcion} />
                 {errores.descripcion && <p className="cq-err">{errores.descripcion}</p>}
 
@@ -265,12 +308,13 @@ export default function CotizacionModal({ marca, wa }: { marca: string; wa: stri
 
                 <span className="cq-l">Foto de referencia <em>(opcional)</em></span>
                 <label className="cq-foto">
-                  <input type="file" accept="image/*" onChange={(e) => setFoto(e.target.files?.[0] ?? null)} />
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={elegirFoto} />
                   {fotoUrl
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <><img src={fotoUrl} alt="Vista previa" /><span>{foto?.name}<small>Toca para cambiarla</small></span></>
-                    : <span>Adjuntar una foto<small>Nos ayuda a cotizar más rápido</small></span>}
+                    : <span>Adjuntar una foto<small>JPG, PNG o WEBP · máx. 4 MB</small></span>}
                 </label>
+                {errores.foto && <p className="cq-err">{errores.foto}</p>}
               </section>
 
               {/* 2 · Datos */}
@@ -279,18 +323,18 @@ export default function CotizacionModal({ marca, wa }: { marca: string; wa: stri
                 <div className="cq-dos">
                   <div>
                     <label className="cq-l" htmlFor="cq-nom">Nombre</label>
-                    <input id="cq-nom" value={nombre} autoComplete="name" onChange={(e) => setNombre(e.target.value)} aria-invalid={!!errores.nombre} />
+                    <input id="cq-nom" value={nombre} autoComplete="name" maxLength={80} onChange={(e) => setNombre(e.target.value)} aria-invalid={!!errores.nombre} />
                     {errores.nombre && <p className="cq-err">{errores.nombre}</p>}
                   </div>
                   <div>
                     <label className="cq-l" htmlFor="cq-cel">Celular / WhatsApp</label>
-                    <input id="cq-cel" inputMode="tel" autoComplete="tel" value={celular} placeholder="300 000 0000"
+                    <input id="cq-cel" inputMode="tel" autoComplete="tel" value={celular} placeholder="300 000 0000" maxLength={20}
                       onChange={(e) => setCelular(e.target.value)} aria-invalid={!!errores.celular} />
                     {errores.celular && <p className="cq-err">{errores.celular}</p>}
                   </div>
                 </div>
                 <label className="cq-l" htmlFor="cq-mail">Correo <em>(opcional)</em></label>
-                <input id="cq-mail" type="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} aria-invalid={!!errores.correo} />
+                <input id="cq-mail" type="email" autoComplete="email" value={correo} maxLength={120} onChange={(e) => setCorreo(e.target.value)} aria-invalid={!!errores.correo} />
                 {errores.correo && <p className="cq-err">{errores.correo}</p>}
               </section>
 
@@ -308,12 +352,12 @@ export default function CotizacionModal({ marca, wa }: { marca: string; wa: stri
                 {entrega !== 'tienda' && (
                   <>
                     <label className="cq-l" htmlFor="cq-dir">Dirección y ciudad</label>
-                    <input id="cq-dir" value={direccion} autoComplete="street-address" onChange={(e) => setDireccion(e.target.value)} aria-invalid={!!errores.direccion} />
+                    <input id="cq-dir" value={direccion} autoComplete="street-address" maxLength={160} onChange={(e) => setDireccion(e.target.value)} aria-invalid={!!errores.direccion} />
                     {errores.direccion && <p className="cq-err">{errores.direccion}</p>}
                   </>
                 )}
                 <label className="cq-l" htmlFor="cq-not">Notas <em>(opcional)</em></label>
-                <textarea id="cq-not" rows={2} value={notas} placeholder="Fecha que la necesitas, presupuesto, detalles…" onChange={(e) => setNotas(e.target.value)} />
+                <textarea id="cq-not" rows={2} value={notas} maxLength={400} placeholder="Fecha que la necesitas, presupuesto, detalles…" onChange={(e) => setNotas(e.target.value)} />
               </section>
               {falla && <p className="cq-err cq-falla" role="alert">{falla}</p>}
             </div>
