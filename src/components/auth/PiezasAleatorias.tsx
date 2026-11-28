@@ -19,12 +19,22 @@ function mezclar<T>(lista: T[]): T[] {
  * así no depende de cuándo se construyó la página).
  * `maximo`: cuántas piezas se muestran a la vez. Súbalo (por ejemplo 99) para mostrar todas.
  */
-export default function PiezasAleatorias({ piezas, maximo = 12 }: { piezas: string[]; maximo?: number }) {
+export default function PiezasAleatorias({
+  piezas,
+  fijas = [],
+  maximo = 12,
+}: {
+  piezas: string[];
+  /** Imágenes que SIEMPRE aparecen (por ejemplo los logos); se mezclan con el resto. */
+  fijas?: string[];
+  maximo?: number;
+}) {
   const [orden, setOrden] = useState<string[] | null>(null);
-  const clave = piezas.join('|');
+  const clave = `${fijas.join('|')}#${piezas.join('|')}`;
 
   useEffect(() => {
-    setOrden(mezclar(piezas).slice(0, maximo));
+    const cupo = Math.max(0, maximo - fijas.length);
+    setOrden(mezclar([...fijas, ...mezclar(piezas).slice(0, cupo)]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, maximo]);
 

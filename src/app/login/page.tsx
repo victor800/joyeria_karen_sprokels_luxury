@@ -68,6 +68,9 @@ const NUEVAS = [
   'tamano_manilla.jpeg',
 ];
 
+// Logos que SIEMPRE aparecen en la exhibición (en la raíz de public/).
+const LOGOS = ['hans.jpeg', 'logo-jks.jpeg'];
+
 /** Convierte carpeta + nombre en una URL válida (codifica espacios, "+", etc.). */
 const url = (carpeta: string, nombre: string) =>
   '/' + [carpeta, nombre].filter(Boolean).map(encodeURIComponent).join('/');
@@ -78,7 +81,7 @@ const url = (carpeta: string, nombre: string) =>
  *  2) las de la lista NUEVAS (en la raíz)
  *  3) cualquier imagen dentro de public/piezas/  ← lo más cómodo para agregar más en el futuro
  */
-function buscarPiezas(): string[] {
+function buscarPiezas(): { piezas: string[]; logos: string[] } {
   try {
     const pub = path.join(process.cwd(), 'public');
     const raiz = fs.readdirSync(pub);
@@ -102,9 +105,11 @@ function buscarPiezas(): string[] {
       /* la carpeta public/piezas no existe: no pasa nada */
     }
 
-    return Array.from(new Set([...numeradas, ...nuevas, ...enCarpeta]));
+    const logos = LOGOS.filter((n) => raiz.includes(n)).map((n) => url('', n));
+    const piezas = Array.from(new Set([...numeradas, ...nuevas, ...enCarpeta])).filter((p) => !logos.includes(p));
+    return { piezas, logos };
   } catch {
-    return [];
+    return { piezas: [], logos: [] };
   }
 }
 
@@ -115,7 +120,7 @@ async function AnioActual() {
 }
 
 export default function LoginPage() {
-  const piezas = buscarPiezas();
+  const { piezas, logos } = buscarPiezas();
 
   return (
     <main className={`jks ${sans.variable} ${serif.variable}`}>
@@ -151,7 +156,9 @@ export default function LoginPage() {
 
           <div className="jks-vitrina">
             {/* Orden distinto en cada visita */}
-            {piezas.length > 0 && <PiezasAleatorias piezas={piezas} maximo={MAXIMO_PIEZAS} />}
+            {(piezas.length > 0 || logos.length > 0) && (
+              <PiezasAleatorias piezas={piezas} fijas={logos} maximo={MAXIMO_PIEZAS} />
+            )}
           </div>
         </section>
 
