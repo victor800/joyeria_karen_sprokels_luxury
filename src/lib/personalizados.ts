@@ -51,17 +51,37 @@ const ETIQUETA_MODO: Record<string, string> = {
   envio: 'La envía por mensajería',
 };
 
+/* ─────────────────────────── Credenciales ─────────────────────────── */
+
+/** Acepta los nombres de variable que usa este proyecto en Vercel y los alternativos. */
+function credenciales() {
+  const email = (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? process.env.GOOGLE_CLIENT_EMAIL ?? '').trim();
+  const sheetId = (process.env.GOOGLE_SHEET_ID ?? '').trim();
+  // Limpia la llave: quita comillas sobrantes y convierte "\n" escritos como texto en saltos reales
+  const key = (process.env.GOOGLE_PRIVATE_KEY ?? '')
+    .trim()
+    .replace(/^"|"$/g, '')
+    .replace(/\\n/g, '\n');
+
+  const faltan = [
+    !email && 'GOOGLE_SERVICE_ACCOUNT_EMAIL',
+    !key && 'GOOGLE_PRIVATE_KEY',
+    !sheetId && 'GOOGLE_SHEET_ID',
+  ].filter(Boolean);
+  if (faltan.length) throw new Error(`Faltan variables de entorno: ${faltan.join(', ')}`);
+  if (!key.includes('BEGIN PRIVATE KEY')) {
+    throw new Error('GOOGLE_PRIVATE_KEY no tiene el formato correcto (debe incluir -----BEGIN PRIVATE KEY-----)');
+  }
+  return { email, key, sheetId };
+}
+
 /* ─────────────────────────── Cliente de Sheets ─────────────────────────── */
 
 let cliente: sheets_v4.Sheets | null = null;
 
 function sheets(): sheets_v4.Sheets {
   if (cliente) return cliente;
-  const email = process.env.GOOGLE_CLIENT_EMAIL;
-  const key = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
-  if (!email || !key || !process.env.GOOGLE_SHEET_ID) {
-    throw new Error('Faltan variables GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY o GOOGLE_SHEET_ID');
-  }
+  const { email, key } = credenciales();
   const auth = new google.auth.JWT({
     email,
     key,
@@ -71,7 +91,7 @@ function sheets(): sheets_v4.Sheets {
   return cliente;
 }
 
-const SHEET_ID = () => process.env.GOOGLE_SHEET_ID as string;
+const SHEET_ID = () => credenciales().sheetId;
 const RANGO = (desde: string) => `'${TAB}'!${desde}:${ULTIMA}`;
 
 /** Crea la pestaña con encabezados si no existe (una sola vez por instancia). */
