@@ -14,6 +14,7 @@ const ACCIONES = [
   { t: 'Nueva venta', href: '/dashboard/pedidos', principal: true },
   { t: 'Nueva prenda', href: '/dashboard/prendas' },
   { t: 'Registrar custodia', href: '/dashboard/boveda' },
+  { t: 'Reporte mensual', href: '/dashboard/reporte' },
 ];
 
 const dinero = (n: number) => (n > 0 ? cop(n) : '$0');

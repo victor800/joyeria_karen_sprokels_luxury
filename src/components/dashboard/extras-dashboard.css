@@ -216,3 +216,9 @@
   .gr-stats dd { font-size: 13px; }
   .gr-modos button { padding: 6px 14px; font-size: 12px; }
 }
+
+/* Botones de acción del inicio: rejilla de 2 columnas y toque cómodo en celular */
+@media (max-width: 640px) {
+  .dash .d-hero .d-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .dash .d-hero .d-acciones .d-btn { display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 0; text-align: center; }
+}
