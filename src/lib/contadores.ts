@@ -1,3 +1,4 @@
+// 📁 RUTA: src/lib/contadores.ts   (REEMPLAZA TODO EL ARCHIVO)
 import 'server-only';
 import { listarPrendas } from './prendas';
 import { listarInventario } from './inventario';
@@ -6,6 +7,12 @@ import { listar as listarClientes } from './clientes-store';
 import { listarHans } from './hans';
 import { joyeriaActual } from './joyeria';
 import { leerPedidos } from './pedidos';
+import { listarPersonalizados } from './personalizados';
+import { listarApartados } from './apartados';
+import { listar as listarPromociones } from './promociones-store';
+
+/** Fecha de hoy en Colombia (AAAA-MM-DD), para comparar con desde/hasta */
+const hoyBogota = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 
 /**
  * Números que aparecen en los círculos del menú lateral.
@@ -31,6 +38,27 @@ const FUENTES: Record<string, () => Promise<number>> = {
         .toLowerCase();
       return !/entregad|complet|cancel|anulad/.test(e);
     }).length;
+  },
+
+  // Personalizados + taller: todo lo que no se ha entregado.
+  // Para contar solo los que nadie ha revisado: p.estado === 'nuevo'
+  personalizados: async () =>
+    (await listarPersonalizados()).filter((p) => (p.estado || 'nuevo') !== 'entregado').length,
+
+  // Apartados vigentes: solicitados (sin abono aún) + activos (ya separados).
+  apartados: async () =>
+    (await listarApartados()).filter((a) => a.estado === 'solicitado' || a.estado === 'activo').length,
+
+  // Promociones vigentes hoy: activas, dentro de las fechas y con usos disponibles (usosMax 0 = ilimitado).
+  promociones: async () => {
+    const hoy = hoyBogota();
+    return (await listarPromociones()).filter(
+      (p) =>
+        p.activa &&
+        (!p.desde || p.desde <= hoy) &&
+        (!p.hasta || p.hasta >= hoy) &&
+        (p.usosMax === 0 || p.usos < p.usosMax),
+    ).length;
   },
 };
 

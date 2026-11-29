@@ -35,6 +35,7 @@ const ICONOS: Record<string, string> = {
 };
 
 // contador: clave del número que se muestra en el círculo (se define en src/lib/contadores.ts)
+// Pon la clave SOLO cuando ya exista en FUENTES; si no, el círculo no tiene de dónde leer.
 type Item = { href: string; t: string; i: string; contador?: string };
 type Grupo = { titulo: string; items: Item[] };
 
@@ -62,16 +63,15 @@ const GRUPOS: Grupo[] = [
     titulo: 'Clientes y ventas',
     items: [
       { href: '/dashboard/clientes', t: 'Clientes VIP', i: 'clientes', contador: 'clientes' },
-      { href: '/dashboard/apartados', t: 'Apartados', i: 'apartados' },
-      { href: '/dashboard/personalizados', t: 'Personalizados', i: 'personalizados' },
+      { href: '/dashboard/apartados', t: 'Apartados', i: 'apartados', contador: 'apartados' },
+      { href: '/dashboard/personalizados', t: 'Personalizados', i: 'personalizados', contador: 'personalizados' },
       { href: '/dashboard/garantias', t: 'Garantías', i: 'garantias' },
     ],
   },
   {
     titulo: 'Marketing',
     items: [
-      { href: '/dashboard/promociones', t: 'Promociones', i: 'promos' }
-     
+      { href: '/dashboard/promociones', t: 'Promociones', i: 'promos', contador: 'promociones' },
     ],
   },
   {
@@ -235,7 +235,7 @@ export default function Sidebar() {
                   </svg>
                 </button>
                 {g.items.map((e) => {
-                  const n = e.contador ? contadores[e.contador] : 0;
+                  const n = e.contador ? contadores[e.contador] ?? 0 : 0;
                   return (
                     <Link
                       key={e.href}

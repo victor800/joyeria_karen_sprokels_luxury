@@ -249,7 +249,7 @@ function useEscape(onCerrar: () => void) {
   }, [onCerrar]);
 }
 
-/** Resumen corto de la solicitud para la tabla y las tarjetas */
+/** Resumen corto de la solicitud (solo para las notificaciones del navegador) */
 function resumenDe(p: Personalizado): string {
   const { texto, campos } = parsearIdea(p.idea);
   return texto || campos[0]?.v || 'Sin descripción';
@@ -618,12 +618,11 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
     </div>
   );
 
-  /** Resumen de la solicitud + botón para abrir el mensaje completo */
+  /** Solo el botón: el texto de la solicitud se ve dentro del popup "Ver mensaje" */
   const Resumen = ({ p }: { p: Personalizado }) => (
-    <div className="pzd-resumen">
-      <p>{resumenDe(p)}</p>
-      <button type="button" className="pzd-vermsg" onClick={() => abrir(p, 'mensaje')}><IcMensaje /> Ver mensaje</button>
-    </div>
+    <button type="button" className="pzd-vermsg" onClick={() => abrir(p, 'mensaje')} aria-label={`Ver mensaje de ${p.cliente}`}>
+      <IcMensaje /> Ver mensaje
+    </button>
   );
 
   /** Bloque de cobro: precio, estado de pago, anticipo y saldo */
@@ -1017,10 +1016,7 @@ function Detalle({
               <img src={p.foto} alt={`Referencia de ${p.cliente}`} className="pzd-big" />
             </a>
           )}
-          <div className="pzd-resumen">
-            <p>{resumenDe(p)}</p>
-            <button type="button" className="pzd-vermsg" onClick={onMensaje}><IcMensaje /> Ver mensaje completo</button>
-          </div>
+          <button type="button" className="pzd-vermsg" onClick={onMensaje}><IcMensaje /> Ver mensaje completo</button>
         </Seccion>
 
         <Seccion titulo="Precio y pago">
@@ -1259,7 +1255,7 @@ const CSS = `
 .pzd .pzd-chk { width: 34px; padding-right: 0; }
 .pzd input[type="checkbox"] { width: 17px; height: 17px; padding: 0; accent-color: #b08d3c; cursor: pointer; }
 .pzd .pzd-cli { min-width: 170px; }
-.pzd .pzd-desc { min-width: 220px; max-width: 280px; }
+.pzd .pzd-desc { white-space: nowrap; }
 .pzd .pzd-est { min-width: 190px; display: table-cell; }
 .pzd .pzd-est > * { margin-bottom: 8px; }
 .pzd .pzd-est > *:last-child { margin-bottom: 0; }
@@ -1269,10 +1265,8 @@ const CSS = `
 .pzd-nofoto { opacity: .4; }
 .pzd-vacio { text-align: center; padding: 32px !important; opacity: .65; margin: 0; }
 
-/* Resumen de la solicitud */
-.pzd-resumen { display: grid; gap: 8px; justify-items: start; }
-.pzd-resumen p { margin: 0; font-size: 13.5px; line-height: 1.45; font-weight: 500; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.pzd .pzd-vermsg { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; border: 1px solid rgba(176,141,60,.6); background: rgba(224,183,63,.12); color: inherit; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: background .15s; }
+/* Botón "Ver mensaje" */
+.pzd .pzd-vermsg { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 6px 13px; border-radius: 99px; border: 1px solid rgba(176,141,60,.6); background: rgba(224,183,63,.12); color: inherit; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s; }
 .pzd .pzd-vermsg:hover { background: rgba(224,183,63,.28); }
 .pzd-card .pzd-vermsg { color: #6b520f; }
 
@@ -1375,7 +1369,6 @@ const CSS = `
 .pzd-cab-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pzd-cab-meta small { color: #6b7a72; font-size: 12px; }
 .pzd-estado-box { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: #f6f2e4; }
-.pzd-card .pzd-resumen p { font-size: 14.5px; }
 .pzd-sec { border: 1px solid #ece4cc; border-radius: 14px; background: #fff; }
 .pzd-sec > summary { cursor: pointer; list-style: none; padding: 12px 14px; font-size: 13px; font-weight: 700; color: #4f6159; display: flex; justify-content: space-between; align-items: center; }
 .pzd-sec > summary::-webkit-details-marker { display: none; }
