@@ -455,6 +455,7 @@ function Separar({ p, idxIni, tienda, slug, wa, onCerrar }: {
           telefono: soloCelular(telefono),
           correo: correo.trim(),
           piezaId: p.id,
+          foto: srcFoto(v.fotos[0]),
           pieza: p.nombre,
           tamano: v.tamano,
           total: v.precio,
