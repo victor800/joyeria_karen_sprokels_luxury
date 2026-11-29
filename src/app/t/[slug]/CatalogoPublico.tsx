@@ -29,6 +29,10 @@ const ID_MALLA = 'malla-personalizada';
 const DIAS_MIN = 20;
 const DIAS_MAX = 30;
 
+/** Carrusel automático: cada cuánto avanza y cuánto espera tras una interacción manual */
+const AUTO_MS = 4500;
+const PAUSA_MANUAL_MS = 8000;
+
 /** Cupón aplicado desde la sección de Promociones */
 type Cupon = { codigo: string; nombre: string; tipo: 'porcentaje' | 'monto'; valor: number; hasta: string };
 
@@ -254,10 +258,10 @@ function Variantes({ p, idx, setIdx }: { p: PrendaP; idx: number; setIdx: (i: nu
   );
 }
 
-/* ═════════════ Tarjeta (compacta: el detalle y la compra están en la ficha) ═════════════ */
+/* ═════════════ Tarjeta compacta: nombre, precio, carrito, "Ver detalle" y "Separar" ═════════════
+   (SKU, stock y demás datos están en la ficha completa) */
 function Tarjeta({ p, liked, conteo, onLike, onAdd, onFicha, onSeparar }: PropsPieza) {
   const v = p.variantes.find((x) => x.stock > 0) ?? p.variantes[0];
-  const est = estadoStock(v.stock);
   const agotado = v.stock <= 0;
 
   return (
@@ -266,11 +270,7 @@ function Tarjeta({ p, liked, conteo, onLike, onAdd, onFicha, onSeparar }: PropsP
         extra={<BotonLike liked={liked} conteo={conteo} onLike={onLike} />} onClick={onFicha} />
 
       <div className="mc-cuerpo">
-        <div className="mc-top">
-          <span className="mc-sku">{p.codigo ? `SKU: ${p.codigo}` : `Oro ${p.quilate}K`}</span>
-          <span className={`mc-est ${est.c}`}><i />{est.t}</span>
-        </div>
-
+        {agotado && <span className="mc-agot">Agotado</span>}
         <h4 className="mc-nom">{p.nombre}</h4>
 
         <div className="mc-fila">
@@ -282,28 +282,48 @@ function Tarjeta({ p, liked, conteo, onLike, onAdd, onFicha, onSeparar }: PropsP
           </button>
         </div>
 
-        {/* ⟵ NUEVO: separar la pieza 20–30 días */}
-        <button type="button" className="mc-sep" disabled={agotado || v.precio <= 0}
-          onClick={(e) => { e.stopPropagation(); onSeparar(v); }}>
-          <Bookmark s={15} /> Separar
-        </button>
+        <div className="mc-acc">
+          <button type="button" className="mc-ver" onClick={(e) => { e.stopPropagation(); onFicha(); }}>
+            Ver detalle
+          </button>
+          <button type="button" className="mc-sep" disabled={agotado || v.precio <= 0}
+            onClick={(e) => { e.stopPropagation(); onSeparar(v); }}>
+            <Bookmark s={13} /> Separar
+          </button>
+        </div>
       </div>
     </article>
   );
 }
 
-/* ═════════════ Carrusel por categoría: se ve ~80 % de la tarjeta y asoma ~20 % de la siguiente ═════════════ */
+/* ═════════════ Carrusel por categoría ═════════════
+   · Avanza solo cada pocos segundos (una "página" = las tarjetas visibles: 2 en celular).
+   · Indicadores (puntos) abajo y flechas arriba a la derecha para ir atrás / adelante a mano.
+   · Se pausa al tocar, pasar el mouse o usar las flechas; se reanuda solo.
+   · "Ver todo" muestra todas las piezas en cuadrícula (2 columnas en celular). */
 function GrupoCarrusel({ id, nombre, cuenta, children }: { id: string; nombre: string; cuenta: number; children: ReactNode }) {
   const pista = useRef<HTMLDivElement>(null);
-  const [ant, setAnt] = useState(false);
-  const [sig, setSig] = useState(false);
+  const [todo, setTodo] = useState(false);
+  const [pag, setPag] = useState(0);
+  const [paginas, setPaginas] = useState(1);
+  const paso = useRef(0);               // ancho de una página (px)
+  const pausaHasta = useRef(0);
+  const encima = useRef(false);
 
   const medir = useCallback(() => {
     const el = pista.current;
     if (!el) return;
-    setAnt(el.scrollLeft > 4);
-    setSig(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }, []);
+    const tarjeta = el.firstElementChild as HTMLElement | null;
+    if (!tarjeta) return;
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 12;
+    const ancho = tarjeta.offsetWidth + gap;
+    const por = Math.max(1, Math.round((el.clientWidth + gap) / ancho));   // tarjetas visibles a la vez
+    const n = Math.max(1, Math.ceil(cuenta / por));
+    paso.current = ancho * por;
+    setPaginas(n);
+    const alFinal = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    setPag(alFinal ? n - 1 : Math.min(n - 1, Math.round(el.scrollLeft / (ancho * por))));
+  }, [cuenta]);
 
   useEffect(() => {
     const el = pista.current;
@@ -313,33 +333,78 @@ function GrupoCarrusel({ id, nombre, cuenta, children }: { id: string; nombre: s
     ro.observe(el);
     el.addEventListener('scroll', medir, { passive: true });
     return () => { ro.disconnect(); el.removeEventListener('scroll', medir); };
-  }, [medir, cuenta]);
+  }, [medir]);
 
-  const mover = (dir: 1 | -1) => {
+  useEffect(() => { medir(); }, [todo, medir]);
+
+  const irA = (p: number, manual = true) => {
     const el = pista.current;
     if (!el) return;
-    const tarjeta = el.firstElementChild as HTMLElement | null;
-    const gap = parseFloat(getComputedStyle(el).columnGap) || 14;
-    const paso = tarjeta ? tarjeta.offsetWidth + gap : el.clientWidth * 0.8;
-    el.scrollBy({ left: dir * paso, behavior: 'smooth' });
+    if (manual) pausaHasta.current = Date.now() + PAUSA_MANUAL_MS;
+    el.scrollTo({ left: p * paso.current, behavior: 'smooth' });
+  };
+  const mover = (dir: 1 | -1) => irA((pag + dir + paginas) % paginas);
+
+  /* Avance automático */
+  useEffect(() => {
+    if (todo || paginas < 2) return;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setInterval(() => {
+      const el = pista.current;
+      if (!el || document.hidden || encima.current || Date.now() < pausaHasta.current) return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) return;               // fuera de pantalla: no avanza
+      const alFinal = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      const actual = Math.round(el.scrollLeft / (paso.current || 1));
+      const sig = alFinal ? 0 : Math.min(paginas - 1, actual + 1);
+      el.scrollTo({ left: sig * paso.current, behavior: 'smooth' });
+    }, AUTO_MS);
+    return () => window.clearInterval(t);
+  }, [todo, paginas]);
+
+  const alternarTodo = () => {
+    const el = pista.current;
+    if (todo && el) el.scrollLeft = 0;
+    setTodo((t) => !t);
   };
 
+  const pausar = () => { pausaHasta.current = Date.now() + PAUSA_MANUAL_MS; };
+
   return (
-    <section className="mc-grupo" id={`cat-${id}`}>
+    <section className="mc-grupo" id={`cat-${id}`}
+      onPointerDown={pausar} onWheel={pausar}
+      onMouseEnter={() => { encima.current = true; }} onMouseLeave={() => { encima.current = false; }}>
       <div className="mc-grupo-tit">
         <h4>{nombre}</h4>
         <span>{cuenta} {cuenta === 1 ? 'pieza' : 'piezas'}</span>
         <i aria-hidden="true" />
-        {(ant || sig) && (
+        {!todo && paginas > 1 && (
           <div className="mc-nav">
-            <button type="button" aria-label={`${nombre}: anteriores`} disabled={!ant} onClick={() => mover(-1)}><Chev dir="l" /></button>
-            <button type="button" aria-label={`${nombre}: siguientes`} disabled={!sig} onClick={() => mover(1)}><Chev dir="r" /></button>
+            <button type="button" aria-label={`${nombre}: anteriores`} onClick={() => mover(-1)}><Chev dir="l" /></button>
+            <button type="button" aria-label={`${nombre}: siguientes`} onClick={() => mover(1)}><Chev dir="r" /></button>
           </div>
         )}
       </div>
-      <div className="mc-track" ref={pista} tabIndex={0} role="group" aria-label={`Carrusel de ${nombre}`}>
+
+      <div className={`mc-track${todo ? ' todo' : ''}`} ref={pista} tabIndex={0} role="group" aria-label={`Carrusel de ${nombre}`}>
         {children}
       </div>
+
+      {paginas > 1 && (
+        <div className="mc-pie-car">
+          {!todo && (
+            <div className="mc-dots" role="tablist" aria-label={`Páginas de ${nombre}`}>
+              {Array.from({ length: paginas }, (_, i) => (
+                <button key={i} type="button" role="tab" aria-selected={i === pag} aria-label={`Página ${i + 1} de ${paginas}`}
+                  data-on={i === pag} onClick={() => irA(i)} />
+              ))}
+            </div>
+          )}
+          <button type="button" className="mc-vertodo" aria-expanded={todo} onClick={alternarTodo}>
+            {todo ? 'Ver menos' : `Ver todo (${cuenta})`}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -387,7 +452,7 @@ function Ficha({ p, liked, conteo, onLike, onAdd, onSeparar, onCerrar }: Omit<Pr
             </button>
           </div>
 
-          {/* ⟵ NUEVO: separar la pieza 20–30 días */}
+          {/* separar la pieza 20–30 días */}
           <button type="button" className="mc-sep grande" disabled={agotado || v.precio <= 0} onClick={() => onSeparar(v)}>
             <Bookmark s={16} /> Separar esta pieza ({DIAS_MIN}–{DIAS_MAX} días)
           </button>
@@ -571,7 +636,7 @@ function Separar({ p, idxIni, tienda, slug, wa, onCerrar }: {
 /* ═════════════ Catálogo + carrito ═════════════ */
 export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel's", slug, zonas = [], domicilio = 0 }: {
   prendas: PrendaP[]; wa: string; logo?: string; tienda?: string;
-  slug?: string;        // ⟵ NUEVO (opcional): slug de la tienda para guardar el apartado; si no llega se usa "tienda"
+  slug?: string;        // slug de la tienda para guardar el apartado; si no llega se usa "tienda"
   zonas?: string[];     // fila "cobertura" de Configuración
   domicilio?: number;   // fila "domicilio" de Configuración
 }) {
@@ -580,7 +645,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   const [conteos, setConteos] = useState<Record<string, number>>({});
   const [abierto, setAbierto] = useState(false);
   const [ficha, setFicha] = useState<string | null>(null);
-  const [separando, setSeparando] = useState<{ p: PrendaP; idx: number } | null>(null);   // ⟵ NUEVO
+  const [separando, setSeparando] = useState<{ p: PrendaP; idx: number } | null>(null);
   const [vista, setVista] = useState<Vista>('catalogo');
   const [cat, setCat] = useState('todas'); // clave de categoría ('todas' = sin filtro)
   const [aviso, setAviso] = useState('');
@@ -874,54 +939,40 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
 
         .mc-grupo { scroll-margin-top: 80px; }
         .mc-grupo + .mc-grupo { margin-top: 30px; }
-        .mc-grupo-tit { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .mc-grupo-tit { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
         .mc-grupo-tit h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 26px; color: var(--tx); }
         .mc-grupo-tit span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--o); white-space: nowrap; }
         .mc-grupo-tit i { flex: 1; height: 1px; align-self: center; background: linear-gradient(90deg, #cfc7ae, transparent); }
 
-        .mc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
-
-        /* ── Carrusel por categoría: ~80 % de la tarjeta + ~20 % de la siguiente ── */
+        /* ── Carrusel por categoría: siempre tarjetas completas (4 en PC, 3 en tablet, 2 en celular) ── */
         .mc-nav { display: flex; gap: 8px; flex: 0 0 auto; }
-        .mc-nav button { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #e0b73f; background: rgba(4,23,15,.75); border: 1px solid rgba(224,183,63,.55); transition: background .2s, color .2s, opacity .2s; -webkit-tap-highlight-color: transparent; }
-        .mc-nav button:hover:not(:disabled) { background: #e0b73f; color: #1a1405; }
-        .mc-nav button:disabled { opacity: .28; cursor: default; }
-        .mc-nav button svg { width: 18px; height: 18px; }
+        .mc-nav button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #e0b73f; background: rgba(4,23,15,.8); border: 1px solid rgba(224,183,63,.55); transition: background .2s, color .2s; -webkit-tap-highlight-color: transparent; }
+        .mc-nav button:hover { background: #e0b73f; color: #1a1405; }
+        .mc-nav button svg { width: 17px; height: 17px; }
 
-        .mc-track { --g: 12px; --w: calc((100% - 5 * var(--g)) / 5.2);
+        .mc-track { --g: 12px; --cols: 4; --w: calc((100% - (var(--cols) - 1) * var(--g)) / var(--cols));
           display: flex; gap: var(--g); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-left: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-          padding: 6px 2px 26px; margin: -6px -2px -12px; outline: none; }
+          padding: 6px 2px 14px; margin: -6px -2px 0; outline: none; }
         .mc-track::-webkit-scrollbar { display: none; }
         .mc-track:focus-visible { outline: 2px solid #e0b73f; outline-offset: 2px; border-radius: 12px; }
         .mc-track > .mc-card { flex: 0 0 var(--w); min-width: 0; scroll-snap-align: start; }
-        @media (max-width: 1100px) { .mc-track { --w: calc((100% - 4 * var(--g)) / 4.2); } }
-        @media (max-width: 860px) { .mc-track { --w: calc((100% - 3 * var(--g)) / 3.2); } }
-        @media (max-width: 600px) {
-          /* 2 tarjetas por fila (en vez de carrusel) */
-          .mc-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow: visible; scroll-snap-type: none; margin: 0; padding: 4px 0 8px; }
-          .mc-track > .mc-card { flex: none; width: auto; min-width: 0; }
-          .mc-nav { display: none; }              /* ya no hacen falta las flechas */
+        @media (max-width: 900px) { .mc-track { --cols: 3; } }
+        @media (max-width: 600px) { .mc-track { --cols: 2; --g: 10px; } }
 
-          /* Tarjeta más compacta para que quepa en media pantalla */
-          .mc-card .mc-cuerpo { padding: 9px 10px 10px; gap: 5px; }
-          .mc-card .mc-top { flex-wrap: wrap; gap: 4px; }
-          .mc-card .mc-sku { font-size: 9px; letter-spacing: .06em; }
-          .mc-card .mc-est { font-size: 9.5px; padding: 2px 7px; }
-          .mc-card .mc-nom { font-size: 14px !important; line-height: 1.2; }
-          .mc-card .mc-precio b { font-size: 16px; }
-          .mc-card .mc-pie-foto span { display: none; }   /* oculta "Fotografía real", deja el peso */
-          .mc-card .mc-sep { font-size: 11.5px; padding: 7px 8px; }
-          .mc-card .mc-puntos { bottom: 28px; }
-          .mc-card .mc-flecha { display: none; }          /* en celular se desliza con el dedo */
+        /* "Ver todo": todas las piezas en cuadrícula (2 columnas en celular) */
+        .mc-track.todo { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); overflow: visible; scroll-snap-type: none; padding-bottom: 6px; }
 
-          .mc-grupo-tit { gap: 8px; }
-          .mc-grupo-tit span { font-size: 10px; letter-spacing: .12em; }
-          .mc-grupo-tit i { display: none; }
-          .mc-grupo-tit h4 { flex: 1; min-width: 0; }
-        }
+        /* Indicadores + "Ver todo" */
+        .mc-pie-car { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; min-height: 36px; }
+        .mc-dots { display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+        .mc-dots button { min-width: 16px; height: 22px; padding: 0 2px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+        .mc-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #cfc7ae; transition: width .25s, background .25s; }
+        .mc-dots button[data-on="true"]::before { width: 22px; border-radius: 4px; background: linear-gradient(90deg, #b08d3c, #e0b73f); }
+        .mc-vertodo { margin-left: auto; border: 1px solid var(--v); background: transparent; color: var(--v); border-radius: 999px; padding: 7px 15px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
+        .mc-vertodo:hover { background: var(--v); color: #f3e2a6; }
 
         /* ── Tarjeta oscura ── */
-        .mc-card { background: #0c1511; color: #ece7d4; border: 1px solid rgba(224,183,63,.18); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+        .mc-card { background: #0c1511; color: #ece7d4; border: 1px solid rgba(224,183,63,.18); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
 
         .mc-foto { position: relative; aspect-ratio: 1 / 1; background: #000; overflow: hidden; cursor: zoom-in; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
         .mc-foto.grande { aspect-ratio: auto; height: 100%; min-height: 360px; cursor: default; }
@@ -959,8 +1010,6 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-nom.grande { font-size: 27px !important; }
         .mc-desc { margin: 0; font-size: 13px; line-height: 1.5; color: #b9b9aa; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .mc-desc.completa { -webkit-line-clamp: unset; display: block; font-size: 14px; }
-        .mc-ficha-link { align-self: flex-start; border: 0; background: none; padding: 0; color: #e0b73f; font-size: 13px; cursor: pointer; }
-        .mc-ficha-link:hover { text-decoration: underline; }
         .mc-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
         .mc-datos.tres { grid-template-columns: repeat(3, 1fr); }
         .mc-datos div { background: #101c16; border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 10px 12px; min-width: 0; }
@@ -980,8 +1029,8 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-add:active:not(:disabled) { transform: translateY(1px); }
         .mc-add:disabled { opacity: .4; cursor: not-allowed; }
 
-        /* Botón del carrito en la tarjeta (antes no tenía estilos) */
-        .mc-bolsa { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; background: #f0c24a; color: #1a1405; cursor: pointer; }
+        /* Botón del carrito en la tarjeta */
+        .mc-bolsa { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: #f0c24a; color: #1a1405; cursor: pointer; }
         .mc-bolsa:disabled { opacity: .4; cursor: not-allowed; }
 
         /* Botón "Separar" (apartado 20–30 días) */
@@ -990,16 +1039,18 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-sep:disabled { opacity: .35; cursor: not-allowed; }
         .mc-sep.grande { margin-top: 2px; padding: 12px 14px; font-size: 13.5px; }
 
-        /* Tarjeta del catálogo más compacta (la ficha completa no cambia) */
-        .mc-card { border-radius: 16px; }
-        .mc-card .mc-cuerpo { padding: 10px 12px 12px; gap: 6px; }
-        .mc-card .mc-nom { font-size: 16.5px !important; }
-        .mc-card .mc-precio b { font-size: 19px; }
-        .mc-card .mc-fila { padding-top: 9px; }
-        .mc-card .mc-sku { font-size: 9.5px; letter-spacing: .1em; }
-        .mc-card .mc-est { font-size: 10px; padding: 3px 8px; }
-        .mc-card .mc-sep { margin-top: 8px; padding: 8px 10px; font-size: 12px; }
+        /* ── Tarjeta del catálogo: compacta (la ficha completa no cambia) ── */
+        .mc-card .mc-cuerpo { padding: 9px 10px 10px; gap: 6px; }
+        .mc-card .mc-nom { font-size: 15px !important; line-height: 1.2; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .mc-card .mc-fila { padding-top: 8px; gap: 8px; }
+        .mc-card .mc-precio b { font-size: 17px; }
         .mc-card .mc-pie-foto { font-size: 10px; }
+        .mc-agot { align-self: flex-start; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,138,128,.4); color: #ff8a80; background: rgba(255,138,128,.07); }
+        .mc-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .mc-card .mc-acc .mc-sep, .mc-ver { width: 100%; margin: 0; padding: 7px 6px; border-radius: 9px; font: inherit; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+        .mc-card .mc-acc .mc-sep { gap: 5px; }
+        .mc-ver { display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #d6d1bd; cursor: pointer; transition: background .2s; }
+        .mc-ver:hover { background: rgba(255,255,255,.08); }
 
         /* ── Ficha completa ── */
         .mc-modal { position: fixed; z-index: 52; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(920px, calc(100% - 24px)); max-height: calc(100dvh - 24px); background: #0c1511; color: #ece7d4; border: 1px solid rgba(224,183,63,.25); border-radius: 20px; overflow: hidden; display: grid; grid-template-columns: 1.05fr 1fr; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
@@ -1119,10 +1170,32 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
           .mc-cuerpo-modal { max-height: none; overflow: visible; }
         }
         @media (max-width: 600px) {
-          .mc-grupo-tit h4 { font-size: 22px; }
-          .mc-grupo + .mc-grupo { margin-top: 26px; }
-          .mc-card .mc-nom { font-size: 14px !important; }
-          .mc-card .mc-precio b { font-size: 16px; }
+          /* Título de sección: nombre + cantidad + flechas arriba a la derecha */
+          .mc-grupo-tit { gap: 8px; }
+          .mc-grupo-tit h4 { flex: 1; min-width: 0; font-size: 22px; }
+          .mc-grupo-tit span { font-size: 10px; letter-spacing: .12em; }
+          .mc-grupo-tit i { display: none; }
+          .mc-nav { gap: 6px; }
+          .mc-nav button { width: 32px; height: 32px; }
+          .mc-grupo + .mc-grupo { margin-top: 24px; }
+
+          /* Tarjeta más corta y con letra más pequeña */
+          .mc-card { border-radius: 14px; }
+          .mc-card .mc-cuerpo { padding: 8px 9px 9px; gap: 5px; }
+          .mc-card .mc-nom { font-size: 13px !important; }
+          .mc-card .mc-fila { padding-top: 7px; }
+          .mc-card .mc-precio b { font-size: 15px; }
+          .mc-bolsa { width: 30px; height: 30px; border-radius: 9px; }
+          .mc-card .mc-pie-foto span { display: none; }       /* oculta "Fotografía real", deja el peso */
+          .mc-card .mc-pie-foto { left: 9px; right: 9px; bottom: 7px; }
+          .mc-card .mc-puntos { bottom: 26px; }
+          .mc-card .mc-flecha { display: none; }              /* las fotos se deslizan con el dedo */
+          .mc-card .mc-like { top: 7px; right: 7px; height: 26px; padding: 0 8px; }
+          .mc-card .mc-cont { top: 7px; left: 7px; }
+          .mc-card .mc-acc { gap: 5px; }
+          .mc-card .mc-acc .mc-sep, .mc-ver { padding: 6px 4px; font-size: 11px; }
+          .mc-card .mc-acc .mc-sep svg { display: none; }
+
           .mc-datos.tres { grid-template-columns: 1fr 1fr; }
           .mc-dos { grid-template-columns: 1fr; }
           .mc-pasos span { font-size: 10.5px; gap: 5px; }

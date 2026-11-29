@@ -3,27 +3,35 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-type Props = { src: string; poster?: string };
+/** Usa `srcs` para varios videos (se reproducen uno tras otro en bucle) o `src` para uno solo. */
+type Props = { src?: string; srcs?: string[]; poster?: string };
 
 /**
  * Video de fondo del hero, en bucle continuo.
+ * - Varios videos: al terminar uno pasa al siguiente y, tras el último, vuelve al primero.
  * - iOS: muted + playsinline como ATRIBUTOS antes de play().
  * - Solo se muestra cuando REALMENTE reproduce (no queda un fotograma congelado).
  * - Ahorro de batería / autoplay bloqueado: arranca con el primer toque o clic (scroll NO cuenta en iOS).
  * - Vigilante: si se pausa o el tiempo deja de avanzar (buffer o loop trabado), lo reanuda.
  * - Solo insiste mientras el hero está en pantalla y la pestaña visible.
  */
-export default function HeroVideo({ src, poster }: Props) {
+export default function HeroVideo({ src, srcs, poster }: Props) {
   const ref = useRef<HTMLVideoElement>(null);
   const [on, setOn] = useState(false);
 
+  const lista = (srcs && srcs.length ? srcs : src ? [src] : []).filter(Boolean);
+  const clave = lista.join('|');
+
   useEffect(() => {
     const v = ref.current;
-    if (!v) return;
+    if (!v || lista.length === 0) return;
+
+    const varios = lista.length > 1;
+    let i = 0;
 
     v.muted = true;
     v.defaultMuted = true;
-    v.loop = true;
+    v.loop = !varios;            // con varios videos el "loop" lo hace la lista
     v.controls = false;
     v.playsInline = true;
     v.setAttribute('muted', '');
@@ -36,6 +44,17 @@ export default function HeroVideo({ src, poster }: Props) {
     let ultimo = -1;
     let trabado = 0;
 
+    /** Calienta en caché el siguiente video para que el cambio sea casi instantáneo */
+    const precargar = (n: number) => {
+      if (!varios) return;
+      try {
+        const pre = document.createElement('video');
+        pre.preload = 'auto';
+        pre.muted = true;
+        pre.src = lista[n];
+      } catch { /* sin precarga */ }
+    };
+
     const reproducir = () => {
       if (!vivo || document.hidden || !visible) return;
       if (!v.paused && !v.ended) return;
@@ -45,6 +64,18 @@ export default function HeroVideo({ src, poster }: Props) {
       if (p && typeof p.catch === 'function') p.catch(() => { /* bloqueado: reintenta el toque o el vigilante */ });
     };
 
+    /** Pasa al siguiente video de la lista (y vuelve al primero tras el último) */
+    const siguiente = () => {
+      if (!varios) { v.currentTime = 0; reproducir(); return; }
+      i = (i + 1) % lista.length;
+      ultimo = -1;
+      trabado = 0;
+      v.src = lista[i];
+      v.load();
+      reproducir();
+      precargar((i + 1) % lista.length);
+    };
+
     /* Gestos válidos para iOS (scroll NO desbloquea la reproducción) */
     const gestos: (keyof DocumentEventMap)[] = ['touchend', 'click', 'keydown'];
     const alGesto = () => reproducir();
@@ -52,13 +83,15 @@ export default function HeroVideo({ src, poster }: Props) {
     gestos.forEach((g) => document.addEventListener(g, alGesto, { passive: true }));
 
     const alReproducir = () => { setOn(true); trabado = 0; quitarGestos(); };
-    const alTerminar = () => { v.currentTime = 0; reproducir(); };
-    const alPausar = () => { if (!document.hidden && visible) window.setTimeout(reproducir, 120); };
+    const alTerminar = () => siguiente();
+    const alPausar = () => { if (!document.hidden && visible && !v.ended) window.setTimeout(reproducir, 120); };
     const alVolver = () => { if (!document.hidden) reproducir(); };
+    const alFallar = () => { if (varios) siguiente(); };   // si un archivo no carga, salta al siguiente
 
     v.addEventListener('playing', alReproducir);
     v.addEventListener('ended', alTerminar);
     v.addEventListener('pause', alPausar);
+    v.addEventListener('error', alFallar);
     v.addEventListener('canplay', reproducir);
     v.addEventListener('loadedmetadata', reproducir);
     document.addEventListener('visibilitychange', alVolver);
@@ -81,7 +114,9 @@ export default function HeroVideo({ src, poster }: Props) {
         if (++trabado >= 2) {
           trabado = 0;
           const d = v.duration;
-          v.currentTime = Number.isFinite(d) && d - v.currentTime < 0.3 ? 0 : v.currentTime + 0.01;
+          const alFinal = Number.isFinite(d) && d - v.currentTime < 0.3;
+          if (alFinal) { siguiente(); return; }
+          v.currentTime = v.currentTime + 0.01;
           reproducir();
         }
       } else {
@@ -91,6 +126,7 @@ export default function HeroVideo({ src, poster }: Props) {
     }, 1500);
 
     reproducir();
+    precargar(1 % lista.length);
 
     return () => {
       vivo = false;
@@ -100,13 +136,17 @@ export default function HeroVideo({ src, poster }: Props) {
       v.removeEventListener('playing', alReproducir);
       v.removeEventListener('ended', alTerminar);
       v.removeEventListener('pause', alPausar);
+      v.removeEventListener('error', alFallar);
       v.removeEventListener('canplay', reproducir);
       v.removeEventListener('loadedmetadata', reproducir);
       document.removeEventListener('visibilitychange', alVolver);
       window.removeEventListener('pageshow', alVolver);
       window.removeEventListener('focus', alVolver);
     };
-  }, [src]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave]);
+
+  if (lista.length === 0) return null;
 
   return (
     <>
@@ -123,10 +163,11 @@ export default function HeroVideo({ src, poster }: Props) {
       <video
         ref={ref}
         className={`hv${on ? ' on' : ''}`}
+        src={lista[0]}
         poster={poster}
         autoPlay
         muted
-        loop
+        loop={lista.length === 1}
         playsInline
         preload="auto"
         controls={false}
@@ -135,9 +176,7 @@ export default function HeroVideo({ src, poster }: Props) {
         controlsList="nodownload nofullscreen noremoteplayback"
         aria-hidden="true"
         tabIndex={-1}
-      >
-        <source src={src} type="video/mp4" />
-      </video>
+      />
     </>
   );
 }
