@@ -43,6 +43,7 @@ const VIDEOS_HERO = ['/sprokel.mp4', '/sprokel2.mp4', '/sprokel3.mp4'];
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
 const FOTO_BANNER = '/pieza13.jpeg';
 const LOGO_JKS = '/logo-jks.jpeg';
+const LOGO_HANS = '/hans.jpeg';
 const VIDEO_BIENVENIDA = '/exhibicion41.mp4';
 
 /* WhatsApp de cada marca (10 dígitos; waLink agrega el 57) */
@@ -235,7 +236,7 @@ body { margin: 0; background: #030c08; }
 
 /* ───────── 2. HERO (compartido por Inicio, Taller y Hans) ───────── */
 .mw-hero { position: relative; display: flex; flex-direction: column; min-height: min(90vh, 820px); overflow: hidden; color: #f4efdc; scroll-margin-top: 68px;
-  background: radial-gradient(ellipse 70% 80% at 25% 55%, rgba(24,130,80,.75), transparent 72%), linear-gradient(120deg, #06241a, #0b4a2e 55%, #0f5f3b); }
+  background: radial-gradient(ellipse 60% 70% at 20% 60%, rgba(15,95,59,.45), transparent 72%), linear-gradient(120deg, #030c08, #06241a 60%, #0a3a25); }
 /* Base (es la que usa el MÓVIL, no se toca): video vertical 9:16 mostrado completo (contain) */
 .mw .hv { position: absolute !important; top: 22px !important; bottom: auto !important; left: auto !important; right: clamp(24px, 8vw, 150px) !important;
   height: calc(100% - 150px) !important; width: auto !important; aspect-ratio: 478 / 850; object-fit: contain !important; object-position: center top; opacity: 0; transition: opacity 1.8s ease; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
@@ -249,7 +250,7 @@ body { margin: 0; background: #030c08; }
 /* ESCRITORIO (601px en adelante): el video llena el hero como fondo, fundido hacia el texto y hacia abajo */
 @media (min-width: 601px) {
   .mw .hv { top: 0 !important; bottom: 0 !important; left: auto !important; right: clamp(0px, 4vw, 70px) !important;
-    width: 40% !important; height: 100% !important; aspect-ratio: auto !important;
+    width: 58% !important; height: 100% !important; aspect-ratio: auto !important;
     object-fit: cover !important; object-position: 50% 22%;
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
@@ -559,22 +560,27 @@ body { margin: 0; background: #030c08; }
   .mw-wrap { padding: 0 16px; } .mw-head .mw-wrap { height: 58px; }
   .mw-head .mw-nombre { font-size: 16px; letter-spacing: .08em; max-width: 52vw; }
   .mw-head .mw-logo { width: 36px; height: 36px; }
-  .mw-hero { min-height: max(72svh, 640px); }
-  .mw .mw-hero-in { padding-top: 32px; padding-bottom: 28px; }
+  .mw-hero { min-height: max(72svh, 640px); justify-content: center; }
+  .mw .mw-hero-in { flex: 0 0 auto; justify-content: center; padding: 32px 16px 8px; }
   .mw-hero-logo { display: none; }
-  .mw-hero p { font-size: 13.5px; margin-bottom: 22px; }
-  .mw .hv { position: absolute !important; inset: auto !important; top: 30px !important; right: 0 !important; width: 64% !important; height: auto !important; aspect-ratio: 478 / 850; object-fit: contain !important; opacity: 0; transition: opacity 1.8s ease; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%), linear-gradient(180deg, transparent 0%, #000 14%, #000 78%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%), linear-gradient(180deg, transparent 0%, #000 14%, #000 78%, transparent 100%);
+  .mw-hero-txt { width: 100%; max-width: 420px; text-align: center; }
+  .mw-tag::after { content: ""; width: 36px; height: 1px; background: var(--o2); }
+  .mw-hero p { font-size: 13.5px; margin: 0 auto 22px; padding: 0; border-left: 0; max-width: 300px; text-align: center; }
+  .mw-cta { justify-content: center; }
+  /* Video a pantalla completa: se ve detrás de todo, un poco más suave a la izquierda */
+  .mw .hv { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; object-fit: cover !important; object-position: 62% 30%; opacity: 0; transition: opacity 1.8s ease; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+    -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,.45) 0%, #000 50%, #000 100%), linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(90deg, rgba(0,0,0,.45) 0%, #000 50%, #000 100%), linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
   .mw .hv.on { opacity: 1; }
+  .mw-shade { background: linear-gradient(180deg, rgba(3,12,8,.3) 0%, rgba(3,12,8,.42) 45%, rgba(3,12,8,.7) 100%), linear-gradient(90deg, rgba(3,12,8,.35), transparent 70%); }
   .mw-btn { flex: 1; padding: 15px 16px; }
-  .mw-oro-bar { padding: 0 16px 56px; }
-  .mw-oro-in { padding: 12px 14px; } .mw-oro-in > span { width: 100%; }
+  .mw-oro-bar { padding: 8px 16px 40px; }
+  .mw-oro-in { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; text-align: center; }
+  .mw-oro-in > span { width: 100%; justify-content: center; }
   .mw-oro-in div { width: 100%; }
-  .mw-oro-in div p { flex: 1; padding: 0 10px; }
-  .mw-oro-in div p:first-child { padding-left: 0; }
-  .mw-oro-in div p:last-child { padding-right: 0; }
+  .mw-oro-in div p { flex: 1; padding: 0 8px; text-align: center; }
+  .mw-oro-in div p:last-child { padding-right: 8px; }
   .mw-oro-in b { font-size: 15px; }
 
   .mw-ben .mw-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 16px; padding-bottom: 16px; }
@@ -935,8 +941,11 @@ export default async function TiendaPublica({ params }: Params) {
       />
 
       {/* Pantalla de bienvenida: video de fondo + logos + mensaje + barra de progreso, y luego entra a la tienda.
-          Para agregar otro logo (ej. Hans), suma otro objeto { src, alt } a la lista. */}
-      <Bienvenida logos={[{ src: LOGO_JKS, alt: nombre }]} video={VIDEO_BIENVENIDA} />
+          Los logos se muestran de a uno en el mismo lugar, turnándose. */}
+      <Bienvenida
+        logos={[{ src: LOGO_JKS, alt: nombre }, { src: LOGO_HANS, alt: 'Joyería Hans' }]}
+        video={VIDEO_BIENVENIDA}
+      />
     </div>
   );
 }
