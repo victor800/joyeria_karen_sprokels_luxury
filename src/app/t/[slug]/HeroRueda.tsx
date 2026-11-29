@@ -1,13 +1,21 @@
-// 📁 RUTA: src/app/t/[slug]/HeroRueda.tsx   (ARCHIVO NUEVO)
+// 📁 RUTA: src/app/t/[slug]/HeroRueda.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import HeroVideo from './HeroVideo';
 
-/* Geometría del anillo (coordenadas virtuales; el canvas se escala solo) */
-const G = { w: 900, h: 700, cx: 170, cy: 350, r1: 230, r2: 620, paso: 40, hueco: 10 };
+/** Texto que aparece dentro del círculo (uno por video, se repite si hay más videos) */
+type Texto = { a: string; b: string; s: string };
+const TEXTOS: Texto[] = [
+  { a: 'Alta', b: 'joyería', s: 'Oro certificado' },
+  { a: 'Hecha', b: 'a tu medida', s: 'Diseño y fabricación' },
+  { a: 'Brillo', b: 'para siempre', s: 'Garantía de por vida' },
+];
+
+/* Anillo completo (coordenadas virtuales; el canvas se escala solo) */
+const G = { w: 700, h: 700, cx: 350, cy: 350, r1: 160, r2: 335, paso: 60, hueco: 10 };
 const RAD = Math.PI / 180;
-const AUTO_MS = 7000;        // cada cuánto avanza solo
+const AUTO_MS = 6500;        // cada cuánto pasa al siguiente video
 const PAUSA_MS = 9000;       // espera tras tocar o arrastrar
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const pt = (r: number, deg: number): [number, number] => [G.cx + r * Math.cos(deg * RAD), G.cy + r * Math.sin(deg * RAD)];
@@ -31,11 +39,14 @@ function trazo(a: number) {
   return { p, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
-function Anillo({ srcs }: { srcs: string[] }) {
+type Ctx = CanvasRenderingContext2D & { letterSpacing?: string };
+
+function Anillo({ srcs, textos = TEXTOS }: { srcs: string[]; textos?: Texto[] }) {
   const n = srcs.length;
   const caja = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const vids = useRef<(HTMLVideoElement | null)[]>([]);
+  const fuente = useRef('Georgia, serif');
   const pos = useRef(0);
   const destino = useRef(0);
   const anim = useRef(0);
@@ -54,7 +65,7 @@ function Anillo({ srcs }: { srcs: string[] }) {
     if (sinMov()) { pos.current = meta; return; }
     const t0 = performance.now();
     const f = (t: number) => {
-      const k = Math.max(0, Math.min(1, (t - t0) / 800));
+      const k = Math.max(0, Math.min(1, (t - t0) / 900));
       pos.current = de + (meta - de) * (1 - Math.pow(1 - k, 3));
       if (k < 1) anim.current = requestAnimationFrame(f);
     };
@@ -71,6 +82,18 @@ function Anillo({ srcs }: { srcs: string[] }) {
     vids.current.forEach((v) => { if (v) { v.muted = true; v.play().catch(() => {}); } });
   }, [srcs]);
 
+  /* Tipografía serif de la tienda para el texto del círculo */
+  useEffect(() => {
+    const f = () => {
+      const c = cv.current;
+      if (!c) return;
+      const v = getComputedStyle(c).getPropertyValue('--serif').trim();
+      fuente.current = `${v ? v + ', ' : ''}Georgia, serif`;
+    };
+    f();
+    document.fonts?.ready.then(f).catch(() => {});
+  }, []);
+
   /* Solo dibuja cuando el hero se ve */
   useEffect(() => {
     const el = caja.current;
@@ -80,7 +103,7 @@ function Anillo({ srcs }: { srcs: string[] }) {
     return () => io.disconnect();
   }, []);
 
-  /* Giro automático */
+  /* Giro automático: un video tras otro */
   useEffect(() => {
     if (n < 2 || sinMov()) return;
     const t = window.setInterval(() => {
@@ -90,13 +113,13 @@ function Anillo({ srcs }: { srcs: string[] }) {
     return () => window.clearInterval(t);
   }, [n, girarA]);
 
-  /* Dibujo: el anillo con los videos recortados en cada segmento */
+  /* Dibujo: anillo completo, solo el video activo se ilumina */
   useEffect(() => {
     const dibujar = () => {
       loop.current = requestAnimationFrame(dibujar);
       const c = cv.current;
       if (!c || !visible.current) return;
-      const ctx = c.getContext('2d');
+      const ctx = c.getContext('2d') as Ctx | null;
       if (!ctx) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const W = c.clientWidth, H = c.clientHeight;
@@ -109,51 +132,104 @@ function Anillo({ srcs }: { srcs: string[] }) {
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
 
       const p = pos.current;
-      // aros decorativos
-      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(224,183,63,.28)';
-      ctx.beginPath(); ctx.arc(G.cx, G.cy, G.r1 - 12, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([2, 13]); ctx.lineDashOffset = -p * 60; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(224,183,63,.45)';
-      ctx.beginPath(); ctx.arc(G.cx, G.cy, G.r1 - 24, 0, Math.PI * 2); ctx.stroke();
+      const fam = fuente.current;
+
+      /* Disco central */
+      const gr = ctx.createRadialGradient(G.cx, G.cy, 10, G.cx, G.cy, G.r1);
+      gr.addColorStop(0, 'rgba(15,95,59,.6)');
+      gr.addColorStop(1, 'rgba(3,12,8,.9)');
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(G.cx, G.cy, G.r1 - 6, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(224,183,63,.5)';
+      ctx.beginPath(); ctx.arc(G.cx, G.cy, G.r1 - 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([2, 12]); ctx.lineDashOffset = -p * 60; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(224,183,63,.5)';
+      ctx.beginPath(); ctx.arc(G.cx, G.cy, G.r1 - 18, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
 
+      /* Anillo completo: 6 marcos; solo el activo muestra video */
       const centro = Math.round(p);
-      for (let k = centro - 4; k <= centro + 4; k++) {
+      for (let k = centro - 3; k <= centro + 3; k++) {
         const a = (k - p) * G.paso;
-        if (Math.abs(a) > 110) continue;
+        if (a <= -180 || a > 180) continue;
         const lejos = Math.min(1, Math.abs(k - p));
+        const luz = Math.max(0, 1 - lejos * 1.25);          // 1 = protagonista, 0 = marco vacío
         const sg = trazo(a);
         const v = vids.current[mod(k, n)];
         ctx.save();
         ctx.clip(sg.p);
-        ctx.fillStyle = '#0c1812';
+        ctx.fillStyle = 'rgba(8,26,18,.6)';
         ctx.fillRect(sg.x, sg.y, sg.w, sg.h);
-        if (v && v.readyState >= 2 && v.videoWidth) {
+        if (luz > 0 && v && v.readyState >= 2 && v.videoWidth) {
           const sc = Math.max(sg.w / v.videoWidth, sg.h / v.videoHeight);
           const dw = v.videoWidth * sc, dh = v.videoHeight * sc;
+          ctx.globalAlpha = luz;
           ctx.drawImage(v, sg.x + (sg.w - dw) / 2, sg.y + (sg.h - dh) / 2, dw, dh);
+          ctx.globalAlpha = 1;
         }
-        ctx.fillStyle = `rgba(3,10,7,${lejos * 0.5})`;
-        ctx.fillRect(sg.x, sg.y, sg.w, sg.h);
         ctx.restore();
         ctx.save();
-        ctx.globalAlpha = 1 - lejos * 0.75;
         ctx.strokeStyle = '#e0b73f';
-        ctx.lineWidth = 2.5;
-        if (lejos < 0.3) { ctx.shadowColor = 'rgba(240,214,128,.7)'; ctx.shadowBlur = 22; }
+        ctx.globalAlpha = 0.3 + luz * 0.7;
+        ctx.lineWidth = 1.4 + luz * 1.6;
+        if (luz > 0.3) { ctx.shadowColor = 'rgba(240,214,128,.75)'; ctx.shadowBlur = 24 * luz; }
         ctx.stroke(sg.p);
         ctx.restore();
       }
 
-      const cur = mod(Math.round(p), n);
-      if (cur !== ultimo.current) { ultimo.current = cur; setActivo(cur); }
+      /* Texto dentro del círculo (cambia con cada video) */
+      const idx = mod(Math.round(p), n);
+      const tx = textos[idx % textos.length];
+      const ta = Math.max(0, 1 - Math.abs(p - Math.round(p)) * 3.2);
+      if (ta > 0 && tx) {
+        const dy = (1 - ta) * 10;
+        ctx.save();
+        ctx.globalAlpha = ta;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const ajustar = (txt: string, est: string, tam: number, ancho: number) => {
+          let z = tam;
+          ctx.font = `${est} ${z}px ${fam}`;
+          while (ctx.measureText(txt).width > ancho && z > 14) { z -= 2; ctx.font = `${est} ${z}px ${fam}`; }
+        };
+        const espaciado = (px: number) => { if ('letterSpacing' in ctx) ctx.letterSpacing = `${px}px`; };
+
+        ctx.fillStyle = '#e0b73f';
+        ctx.font = '600 11px system-ui, sans-serif';
+        espaciado(4);
+        ctx.fillText(`0${idx + 1} / 0${n}`, G.cx, G.cy - 82 + dy);
+
+        espaciado(3);
+        ctx.fillStyle = '#fbf6e6';
+        ajustar(tx.a.toUpperCase(), '500', 38, 230);
+        ctx.fillText(tx.a.toUpperCase(), G.cx, G.cy - 38 + dy);
+
+        espaciado(0);
+        const oro = ctx.createLinearGradient(G.cx - 110, 0, G.cx + 110, 0);
+        oro.addColorStop(0, '#b08d3c'); oro.addColorStop(0.5, '#fff4c7'); oro.addColorStop(1, '#e0b73f');
+        ctx.fillStyle = oro;
+        ajustar(tx.b, 'italic 500', 40, 230);
+        ctx.fillText(tx.b, G.cx, G.cy + 8 + dy);
+
+        ctx.fillStyle = '#e0b73f';
+        ctx.fillRect(G.cx - 26, G.cy + 46 + dy, 52, 1.5);
+
+        ctx.fillStyle = '#b9c8be';
+        ctx.font = '500 11px system-ui, sans-serif';
+        espaciado(3);
+        ctx.fillText(tx.s.toUpperCase(), G.cx, G.cy + 70 + dy);
+        espaciado(0);
+        ctx.restore();
+      }
+
+      if (idx !== ultimo.current) { ultimo.current = idx; setActivo(idx); }
     };
     loop.current = requestAnimationFrame(dibujar);
     return () => cancelAnimationFrame(loop.current);
-  }, [n]);
+  }, [n, textos]);
 
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
 
-  /* Convierte el puntero a coordenadas del anillo y devuelve el segmento tocado */
+  /* Convierte el puntero a coordenadas del anillo y devuelve el marco tocado */
   const segmentoEn = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const c = cv.current;
     if (!c) return null;
@@ -182,7 +258,7 @@ function Anillo({ srcs }: { srcs: string[] }) {
     <div className="hr-web" ref={caja}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') encima.current = true; }}
       onPointerLeave={() => { encima.current = false; }}>
-      <canvas ref={cv} role="group" tabIndex={0} aria-label="Videos de la joyería. Usa las flechas del teclado para girar."
+      <canvas ref={cv} role="group" tabIndex={0} aria-label="Videos de la joyería. Usa las flechas del teclado para cambiar de video."
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); mover(1); }
           if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); mover(-1); }
@@ -203,7 +279,7 @@ function Anillo({ srcs }: { srcs: string[] }) {
             a.movio = true;
             e.currentTarget.setPointerCapture(e.pointerId);
           }
-          const v = a.pos - d / 190;
+          const v = a.pos - d / 170;
           destino.current = v;
           pos.current = v;
         }}

@@ -721,7 +721,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 
 /* ───────── 11b. HERO WEB: videos en anillo giratorio ───────── */
 .hr-movil { display: contents; }
-.hr-web { position: absolute; z-index: 1; top: 10px; bottom: 128px; right: max(1.5vw, 16px); aspect-ratio: 900 / 700; max-width: 66%; }
+.hr-web { position: absolute; z-index: 1; top: 10px; bottom: 128px; right: max(1.5vw, 16px); aspect-ratio: 1 / 1; max-width: 66%; }
 .hr-web canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; outline: none; -webkit-user-select: none; user-select: none; }
 .hr-web canvas:active { cursor: grabbing; }
 .hr-web canvas:focus-visible { outline: 2px solid var(--o2); outline-offset: -3px; border-radius: 20px; }
