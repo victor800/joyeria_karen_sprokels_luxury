@@ -230,7 +230,7 @@ function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLik
   const inicio = circular ? 0 : Math.floor((n - 1) / 2);
 
   const [pos, setPos] = useState(inicio);
-  const [auto, setAuto] = useState(true);
+  const auto = true; 
   const posRef = useRef(inicio);
   const destino = useRef(inicio);
   const raf = useRef(0);
@@ -318,15 +318,7 @@ function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLik
           <Heart on={likes.includes(pieza.id)} s={18} />{(conteos[pieza.id] ?? 0) > 0 && <i>{conteos[pieza.id]}</i>}
         </button>
       </div>
-      {n > 1 && (
-        <div className="rd-giro">
-          <button type="button" aria-label="Pieza anterior" onClick={() => mover(-1)}><Chev dir="l" /></button>
-          <button type="button" className="rd-pausa" aria-pressed={!auto} onClick={() => setAuto((x) => !x)}>
-            {auto ? 'Pausar giro' : 'Girar solo'}
-          </button>
-          <button type="button" aria-label="Pieza siguiente" onClick={() => mover(1)}><Chev dir="r" /></button>
-        </div>
-      )}
+     
     </div>
   );
 

@@ -7,7 +7,7 @@ import { leerPrendasPublicas } from '@/lib/prendas';
 import CatalogoPublico, { CarritoHeader } from './CatalogoPublico';
 import { normalizarPrendas } from '@/lib/prendas-publicas';   // la misma lógica de precios la usa /api/pedido-web
 import { parseZonas, valorDomicilio } from '@/lib/zonas';      // zonas y domicilio de la hoja Configuración
-import HeroVideo from './HeroVideo';
+import HeroRueda from './HeroRueda';
 import Bienvenida from './Bienvenida';
 import PromocionesPublicas, { type PromoP } from './PromocionesPublicas';
 import CotizacionModal from './CotizacionModal';
@@ -719,6 +719,29 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw .hv { right: 3vw !important; }
 }
 
+/* ───────── 11b. HERO WEB: videos en anillo giratorio ───────── */
+.hr-movil { display: contents; }
+.hr-web { position: absolute; z-index: 1; top: 10px; bottom: 128px; right: max(1.5vw, 16px); aspect-ratio: 900 / 700; max-width: 66%; }
+.hr-web canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; outline: none; -webkit-user-select: none; user-select: none; }
+.hr-web canvas:active { cursor: grabbing; }
+.hr-web canvas:focus-visible { outline: 2px solid var(--o2); outline-offset: -3px; border-radius: 20px; }
+.hr-fuente { position: absolute; width: 2px; height: 2px; overflow: hidden; opacity: 0; pointer-events: none; }
+.hr-fuente video { width: 2px; height: 2px; }
+.hr-ctl { position: absolute; right: 4%; bottom: 3%; display: flex; align-items: center; gap: 12px; }
+.hr-ctl button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; color: var(--o3); background: rgba(3,12,8,.6); border: 1px solid rgba(224,183,63,.5); backdrop-filter: blur(6px); transition: .2s; }
+.hr-ctl button:hover { background: var(--o2); color: #1a1405; }
+.hr-pts { display: flex; gap: 8px; }
+.hr-pts i { width: 8px; height: 8px; border-radius: 50%; background: rgba(224,183,63,.3); transition: .3s; }
+.hr-pts i[data-on="true"] { width: 24px; border-radius: 4px; background: var(--o2); }
+@media (min-width: 601px) {
+  .hr-movil { display: none; }
+  /* el texto no tapa el anillo: solo el texto recibe clics */
+  .mw .mw-hero-in { pointer-events: none; }
+  .mw .mw-hero-txt { pointer-events: auto; }
+}
+@media (min-width: 601px) and (max-width: 1060px) { .hr-web { max-width: 58%; } }
+@media (max-width: 600px) { .hr-web { display: none; } }
+
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
@@ -839,7 +862,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero ───── */}
       <section className="mw-hero" id="inicio">
-        <HeroVideo srcs={videos} />
+       <HeroRueda srcs={videos} />
         <div className="mw-shade" />
         <Chispas />
         <div className="mw-wrap mw-hero-in">
