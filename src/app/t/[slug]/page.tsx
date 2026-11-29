@@ -1,14 +1,14 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// Rápida: los datos salen de la caché (src/lib/tienda-datos.ts) y se leen en paralelo; la página se sirve estática y se refresca sola cada 60 s.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Playfair_Display } from 'next/font/google';
-import { leerConfigPublica } from '@/lib/configuracion';
-import { leerPrendasPublicas } from '@/lib/prendas';
+import { configTienda, prendasTienda, hansTienda, promosTienda, slugTienda } from '@/lib/tienda-datos';
 import CatalogoPublico, { CarritoHeader } from './CatalogoPublico';
 import { normalizarPrendas } from '@/lib/prendas-publicas';   // la misma lógica de precios la usa /api/pedido-web
 import { parseZonas, valorDomicilio } from '@/lib/zonas';      // zonas y domicilio de la hoja Configuración
 import HeroRueda from './HeroRueda';
-import Bienvenida from './Bienvenida';
+import BienvenidaUnaVez from './BienvenidaUnaVez';   // la bienvenida solo sale en la primera visita (cookie)
 import PromocionesPublicas, { type PromoP } from './PromocionesPublicas';
 import CotizacionModal from './CotizacionModal';
 import TallerSeccion from './TallerSeccion';
@@ -18,10 +18,8 @@ import PersonalizacionTrabajos from './PersonalizacionTrabajos';
 import MenuInferior from './MenuInferior';
 import WhatsAppFlotante from './WhatsAppFlotante';
 import HansSeccion from './HansSeccion';
-import { leerHansPublico } from '@/lib/hans-publico';
 import { estadoPromo, type Promocion } from '@/types/promocion';
 import { rutaFoto } from '@/lib/foto-url';
-import { listar as leerPromociones } from '@/lib/promociones-store';
 
 const serif = Playfair_Display({
   subsets: ['latin'],
@@ -31,6 +29,14 @@ const serif = Playfair_Display({
 });
 
 export const revalidate = 60;
+// Se sirve desde la caché del CDN: el visitante nunca espera a Google Sheets
+export const dynamic = 'force-static';
+
+/** Pre-genera la tienda al desplegar, así la primera visita también es instantánea */
+export async function generateStaticParams() {
+  const slug = await slugTienda();
+  return slug ? [{ slug }] : [];
+}
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -89,7 +95,7 @@ const hoyBogota = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Amer
 
 async function promosActivas(): Promise<PromoP[]> {
   const hoy = hoyBogota();
-  const filas = (await leerPromociones().catch(() => [])) as Promocion[];
+  const filas = (await promosTienda()) as Promocion[];
   return filas
     .filter((p) => estadoPromo(p, hoy) === 'activa')
     .map((p) => ({
@@ -108,7 +114,7 @@ async function promosActivas(): Promise<PromoP[]> {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const f = await leerConfigPublica(slug).catch(() => null);
+  const f = await configTienda(slug);
   if (!f) return { title: 'Tienda no encontrada' };
   return {
     title: MARCA,
@@ -799,12 +805,15 @@ const PASOS: { i: keyof typeof P; t: string; d: string }[] = [
 
 export default async function TiendaPublica({ params }: Params) {
   const { slug } = await params;
-  const f = await leerConfigPublica(slug).catch(() => null);
+  // Todo en paralelo y desde caché (antes eran 4 lecturas seguidas a Google Sheets)
+  const [f, crudas, PROMOS, HANS] = await Promise.all([
+    configTienda(slug),
+    prendasTienda(),
+    promosActivas(),
+    hansTienda(),
+  ]);
   if (!f) notFound();
-  const crudas = (await leerPrendasPublicas().catch(() => [])) as unknown[];
   const PRENDAS = normalizarPrendas(crudas, f as unknown as Record<string, unknown>);
-  const PROMOS = await promosActivas();
-  const HANS = await leerHansPublico().catch(() => []);
 
   const nombre = MARCA;
   const lema = f.encabezado || 'Joyas en oro certificado, creadas para celebrar tus momentos más preciosos.';
@@ -1058,7 +1067,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* Pantalla de bienvenida: video de fondo + logos + mensaje + barra de progreso, y luego entra a la tienda.
           Los logos se muestran de a uno en el mismo lugar, turnándose. */}
-      <Bienvenida
+      <BienvenidaUnaVez
         logos={[{ src: LOGO_JKS, alt: nombre }, { src: LOGO_HANS, alt: 'Joyería Hans' }]}
         video={VIDEO_BIENVENIDA}
       />

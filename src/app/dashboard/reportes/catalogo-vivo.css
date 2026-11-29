@@ -1,0 +1,105 @@
+/* 📁 RUTA: src/app/dashboard/reportes/catalogo-vivo.css   (ARCHIVO NUEVO) */
+/* Catálogo en vivo — verde oscuro + dorado, hereda variables de reportes.css cuando existen */
+
+.cv {
+  --cv-verde: #0f5f3b;
+  --cv-oro: #e0b43a;
+  --cv-oro-osc: var(--an-oro-osc, #a8832a);
+  --cv-borde: rgba(15, 95, 59, 0.14);
+  --cv-suave: rgba(15, 95, 59, 0.05);
+  --cv-texto2: #5d6b63;
+}
+
+.cv-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.cv-cab h3 { margin: 0; }
+.cv-cab p { margin: 2px 0 0; color: var(--cv-texto2); font-size: 13px; }
+
+.cv-vivo {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--cv-borde); background: #fff; color: var(--cv-verde);
+  border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.cv-vivo:disabled { opacity: 0.7; cursor: progress; }
+.cv-off { background: #c0392b !important; animation: none !important; }
+
+.cv-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.cv-kpis > div { border: 1px solid var(--cv-borde); border-radius: 12px; padding: 10px 12px; background: var(--cv-suave); }
+.cv-kpis small { display: block; color: var(--cv-texto2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.cv-kpis b { display: block; font-size: 22px; color: var(--cv-verde); margin: 2px 0; font-variant-numeric: tabular-nums; }
+.cv-kpis em { font-style: normal; font-size: 11px; color: var(--cv-texto2); }
+.cv-kpis .alerta { background: #fff8e6; border-color: #f0d48a; }
+.cv-kpis .alerta b { color: #a06d00; }
+.cv-kpis .mal { background: #fdeeee; border-color: #f2c2c2; }
+.cv-kpis .mal b { color: #b03030; }
+
+.cv-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: thin; }
+.cv-chips button {
+  flex: none; border: 1px solid var(--cv-borde); background: #fff; color: #1d2b24;
+  border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.cv-chips button span { color: var(--cv-texto2); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.cv-chips button.on { background: var(--cv-verde); border-color: var(--cv-verde); color: #fff; }
+.cv-chips button.on span { color: var(--cv-oro); }
+
+.cv-barra { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.cv-barra input, .cv-barra select {
+  border: 1px solid var(--cv-borde); border-radius: 10px; padding: 8px 10px; font-size: 13px; background: #fff; color: #1d2b24;
+}
+.cv-barra input { flex: 1 1 220px; min-width: 0; }
+.cv-barra select { flex: 0 1 auto; }
+.cv-toggle { display: inline-flex; border: 1px solid var(--cv-borde); border-radius: 10px; overflow: hidden; }
+.cv-toggle button { border: 0; background: #fff; padding: 8px 12px; font-size: 13px; cursor: pointer; color: #1d2b24; }
+.cv-toggle button.on { background: var(--cv-verde); color: #fff; }
+
+.cv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.cv-card {
+  border: 1px solid var(--cv-borde); border-radius: 14px; overflow: hidden; background: #fff;
+  display: flex; flex-direction: column; transition: box-shadow 0.15s, transform 0.15s;
+}
+.cv-card:hover { box-shadow: 0 6px 18px rgba(15, 95, 59, 0.12); transform: translateY(-1px); }
+.cv-card.inactiva { opacity: 0.55; }
+.cv-skel { min-height: 280px; background: linear-gradient(90deg, #f2f4f3 0%, #e7ebe9 50%, #f2f4f3 100%); background-size: 200% 100%; animation: cv-brillo 1.2s infinite linear; }
+@keyframes cv-brillo { to { background-position: -200% 0; } }
+
+.cv-foto { position: relative; aspect-ratio: 1 / 1; background: #f4f1ea; display: grid; place-items: center; }
+.cv-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cv-foto > span { color: var(--cv-texto2); font-size: 12px; }
+.cv-tienda, .cv-oculta {
+  position: absolute; top: 8px; font-style: normal; font-size: 10px; font-weight: 700;
+  padding: 3px 8px; border-radius: 999px; letter-spacing: 0.03em;
+}
+.cv-tienda { left: 8px; background: var(--cv-verde); color: var(--cv-oro); }
+.cv-tienda.hans { background: var(--cv-oro); color: var(--cv-verde); }
+.cv-oculta { right: 8px; background: #333; color: #fff; }
+
+.cv-info { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
+.cv-info > b { font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cv-info > small { color: var(--cv-texto2); font-size: 11px; }
+.cv-precio { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.cv-precio strong { color: var(--cv-verde); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.cv-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+.cv-badge.ok { background: #e6f4ec; color: var(--cv-verde); }
+.cv-badge.bajo { background: #fff3d6; color: #9a6a00; }
+.cv-badge.agotado { background: #fde3e3; color: #b03030; }
+
+.cv-bar { height: 4px; background: var(--cv-suave); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.cv-bar > div { height: 100%; background: linear-gradient(90deg, var(--cv-oro-osc), var(--cv-oro)); border-radius: 4px; transition: width 0.4s; }
+
+.cv-stats { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.cv-stats li { font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; color: #1d2b24; }
+.cv-stats li span { display: block; font-size: 11px; color: var(--cv-texto2); font-weight: 400; }
+
+.cv-tr-off { opacity: 0.55; }
+.cv-mini { color: var(--cv-texto2); }
+.cv-txt-mal { color: #b03030; font-weight: 700; }
+.cv-txt-alerta { color: #a06d00; font-weight: 700; }
+.cv-pie { margin: 12px 0 0; font-size: 11px; color: var(--cv-texto2); text-align: center; }
+
+@media (max-width: 520px) {
+  .cv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cv-info { padding: 8px; }
+  .cv-barra select { flex: 1 1 45%; }
+  .cv-kpis { grid-template-columns: repeat(2, 1fr); }
+  .cv-kpis b { font-size: 18px; }
+}

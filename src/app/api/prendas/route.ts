@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { listarPrendas, crearPrenda } from '@/lib/prendas';
 import { autorizada } from '@/lib/admin';
+import { invalidarTienda } from '@/lib/tienda-datos';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,9 @@ export async function POST(req: Request) {
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const cuerpo = await req.json();
-    return NextResponse.json(await crearPrenda(cuerpo), { status: 201 });
+    const creada = await crearPrenda(cuerpo);
+    await invalidarTienda(); // la tienda pública muestra la prenda nueva al instante
+    return NextResponse.json(creada, { status: 201 });
   } catch (e) {
     console.error('[prendas POST]', e);
     return NextResponse.json({ error: e instanceof Error ? e.message : 'No se pudo crear' }, { status: 400 });

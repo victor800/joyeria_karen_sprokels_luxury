@@ -1,10 +1,11 @@
-// 📁 RUTA: src/app/dashboard/reportes/ReportesPanel.tsx   (ARCHIVO NUEVO)
+// 📁 RUTA: src/app/dashboard/reportes/ReportesPanel.tsx
 'use client';
 
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import './reportes.css';
+import CatalogoEnVivo from './CatalogoEnVivo';
 import { AreaLinea, Barras, COLOR_CAL, Columnas, Dona, Embudo, Gauge, MapaCalor, Medidor, Reparto, Sparkline } from './Graficos';
 import {
   ORDEN_VITALES, RANGOS, VITALES, calificar, fmtCop, fmtCorto, fmtN, fmtSeg, fmtVital,
@@ -238,6 +239,9 @@ function Catalogo({ a, nombres }: { a: Analitica; nombres: Record<string, string
         </Panel>
         <Panel t="Colecciones" sub="Vistas de joyas y toques en cada colección"><Barras items={a.categorias.map((c) => ({ k: c.k, n: c.vistas + c.clics }))} /></Panel>
         <Panel t="Promociones" sub="Veces que abrieron cada promoción"><Barras items={a.promos} vacio="Sin interacción con promociones en este período." /></Panel>
+      </div>
+      <div className="an-grid">
+        <CatalogoEnVivo a={a} historico={historico} />
       </div>
     </>
   );
@@ -502,7 +506,7 @@ export default function ReportesPanel({ a, nombres, ventas, almacen, demo }: Pro
     return () => clearInterval(id);
   }, [tab, router]);
 
-  const sinDatos = !a.hayDatos && tab !== 'ventas' && tab !== 'vivo';
+  const sinDatos = !a.hayDatos && tab !== 'ventas' && tab !== 'vivo' && tab !== 'catalogo';
 
   return (
     <div className={`an ${cargando ? 'cargando' : ''}`}>
