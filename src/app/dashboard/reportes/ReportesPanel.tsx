@@ -1,0 +1,566 @@
+// 📁 RUTA: src/app/dashboard/reportes/ReportesPanel.tsx   (ARCHIVO NUEVO)
+'use client';
+
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import './reportes.css';
+import { AreaLinea, Barras, COLOR_CAL, Columnas, Dona, Embudo, Gauge, MapaCalor, Medidor, Reparto, Sparkline } from './Graficos';
+import {
+  ORDEN_VITALES, RANGOS, VITALES, calificar, fmtCop, fmtCorto, fmtN, fmtSeg, fmtVital,
+  type Analitica, type Calificacion, type Evento, type Rango, type VentasDatos,
+} from '@/lib/analitica-tipos';
+
+type Tab = 'resumen' | 'audiencia' | 'catalogo' | 'conversion' | 'rendimiento' | 'ventas' | 'vivo';
+const TABS: { id: Tab; t: string }[] = [
+  { id: 'resumen', t: 'Resumen' },
+  { id: 'audiencia', t: 'Audiencia' },
+  { id: 'catalogo', t: 'Joyas y catálogo' },
+  { id: 'conversion', t: 'Conversión' },
+  { id: 'rendimiento', t: 'Velocidad' },
+  { id: 'ventas', t: 'Ventas' },
+  { id: 'vivo', t: 'En vivo' },
+];
+
+type Props = {
+  a: Analitica;
+  ventas: VentasDatos | null;
+  almacen: { tipo: 'redis' | 'archivo'; persistente: boolean };
+  demo: boolean;
+};
+
+const SECC: Record<string, string> = {
+  promociones: 'Promociones', categorias: 'Colecciones', catalogo: 'Catálogo', hans: 'Joyería Hans',
+  'tallas-bloque': 'Guía de tallas', atelier: 'Fabricación a medida', taller: 'Reparación', contacto: 'Pie de página',
+};
+const DONDE: Record<string, string> = {
+  flotante: 'Botón flotante', catalogo: 'Catálogo', contacto: 'Pie de página', atelier: 'Fabricación', taller: 'Reparación',
+  inicio: 'Inicio', hans: 'Joyería Hans', promociones: 'Promociones', 'tallas-bloque': 'Guía de tallas', otro: 'Otro',
+};
+const DISP: Record<string, string> = { movil: 'Celular', tablet: 'Tablet', escritorio: 'Computador' };
+const NET: Record<string, string> = { '4g': 'Buena (4G / Wi-Fi)', '3g': 'Media (3G)', '2g': 'Lenta (2G)', 'slow-2g': 'Muy lenta' };
+const CAL: Record<Calificacion, string> = { bueno: 'Buena', mejorable: 'Mejorable', malo: 'Lenta' };
+const TIPO_COT: Record<string, string> = { personalizado: 'Joya a medida', reparacion: 'Reparación', general: 'General' };
+const ESTADO: Record<string, string> = { nuevo: 'Nuevo', recibido: 'Recibido', en_camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
+
+const nombrePais = (c: string) => {
+  try { return new Intl.DisplayNames(['es'], { type: 'region' }).of(c) ?? c; } catch { return c; }
+};
+const etiquetar = (xs: { k: string; n: number }[], mapa: Record<string, string>) => xs.map((x) => ({ k: mapa[x.k] ?? x.k, n: x.n }));
+
+/* ───────── Piezas reutilizables ───────── */
+
+function Delta({ a, b, invertir }: { a: number; b: number; invertir?: boolean }) {
+  if (!b) return a ? <span className="an-dl igual">nuevo</span> : null;
+  const p = ((a - b) / b) * 100;
+  if (Math.abs(p) < 0.5) return <span className="an-dl igual">igual</span>;
+  const sube = p > 0;
+  const bueno = invertir ? !sube : sube;
+  return <span className={`an-dl ${bueno ? 'sube' : 'baja'}`}>{sube ? '▲' : '▼'} {Math.abs(p).toFixed(0)}%</span>;
+}
+
+function Kpi({ t, v, sub, delta, spark }: { t: string; v: string; sub?: string; delta?: ReactNode; spark?: number[] }) {
+  return (
+    <div className="an-kpi">
+      <small>{t}</small>
+      <b>{v}</b>
+      <div className="an-kpi-f">{delta}{sub && <em>{sub}</em>}</div>
+      {spark && <Sparkline datos={spark} />}
+    </div>
+  );
+}
+
+function Panel({ t, sub, ancho, children }: { t: string; sub?: string; ancho?: boolean; children: ReactNode }) {
+  return (
+    <section className={`an-panel ${ancho ? 'ancho' : ''}`}>
+      <header><h3>{t}</h3>{sub && <p>{sub}</p>}</header>
+      {children}
+    </section>
+  );
+}
+
+const Vacio = ({ children }: { children: ReactNode }) => <p className="an-vacio">{children}</p>;
+
+/* ───────── Pestaña: Resumen ───────── */
+
+function Resumen({ a, ventas }: { a: Analitica; ventas: VentasDatos | null }) {
+  const t = a.t, p = a.prev;
+  const conv = new Map(a.fuentes.map((f) => [f.k, f.conv]));
+  const dias = a.rango === 'hoy' ? 'por hora' : 'por día';
+  return (
+    <>
+      <div className="an-kpis">
+        <Kpi t="Visitantes" v={fmtN(t.visitantes)} sub="personas distintas" delta={<Delta a={t.visitantes} b={p.visitantes} />} spark={a.serie.visitantes} />
+        <Kpi t="Visitas" v={fmtN(t.sesiones)} sub="veces que entraron" delta={<Delta a={t.sesiones} b={p.sesiones} />} spark={a.serie.sesiones} />
+        <Kpi t="Páginas vistas" v={fmtN(t.vistas)} delta={<Delta a={t.vistas} b={p.vistas} />} spark={a.serie.vistas} />
+        <Kpi t="Clics a WhatsApp" v={fmtN(t.wa)} delta={<Delta a={t.wa} b={p.wa} />} spark={a.serie.wa} />
+        <Kpi t="Conversión" v={`${t.conversion.toFixed(1)}%`} sub="pidieron o escribieron" delta={<Delta a={t.conversion} b={p.conversion} />} />
+        <Kpi t="Tiempo en la tienda" v={fmtSeg(t.duracion)} sub={`${t.rebote.toFixed(0)}% se fue enseguida`} delta={<Delta a={t.duracion} b={p.duracion} />} />
+      </div>
+      <div className="an-grid">
+        <Panel t="Visitas a la tienda" sub={`Visitantes y visitas ${dias}`} ancho>
+          <AreaLinea etiquetas={a.etq} series={[
+            { nombre: 'Visitas', color: '#e0b43a', datos: a.serie.sesiones },
+            { nombre: 'Visitantes', color: '#0f5f3b', datos: a.serie.visitantes },
+          ]} />
+        </Panel>
+        <Panel t="De dónde llegan" sub="Y qué porcentaje termina escribiéndote">
+          <Barras items={a.fuentes} extra={(it) => `${(conv.get(it.k) ?? 0).toFixed(0)}% contacto`} />
+        </Panel>
+        <Panel t="Con qué entran">
+          <Dona items={etiquetar(a.dispositivos, DISP)} />
+        </Panel>
+        <Panel t="Joyas más vistas">
+          {a.prendas.length
+            ? <Barras items={a.prendas.slice(0, 6).map((x) => ({ k: x.nombre, n: x.vistas }))} color="var(--an-oro-osc)" />
+            : <Vacio>Aún no se registran vistas de joyas. En la pestaña “Joyas y catálogo” está cómo activarlo.</Vacio>}
+        </Panel>
+        <Panel t="Velocidad de la tienda" sub="Medida en los celulares y computadores de tus clientes">
+          <div className="an-vel-mini">
+            <Gauge valor={a.vitales.score} etiqueta={a.vitales.score === null ? 'Sin mediciones' : a.vitales.score >= 80 ? 'Rápida' : a.vitales.score >= 50 ? 'Se puede mejorar' : 'Lenta'} />
+            <ul>
+              {(['lcp', 'inp', 'cls'] as const).map((m) => {
+                const r = a.vitales.metricas[m];
+                const c = r.n ? calificar(m, r.p75) : null;
+                return <li key={m}><span>{VITALES[m].titulo}</span><b style={{ color: c ? COLOR_CAL[c] : undefined }}>{r.n ? fmtVital(m, r.p75) : '—'}</b></li>;
+              })}
+            </ul>
+          </div>
+        </Panel>
+        {ventas && (
+          <Panel t="Ventas de los últimos días" sub={`Total mes: ${fmtCop(ventas.kpis.ventasMes)}`}>
+            <Columnas items={ventas.semana.map((s) => ({ k: s.f, n: s.total }))} fmt={fmtCorto} />
+          </Panel>
+        )}
+      </div>
+    </>
+  );
+}
+
+/* ───────── Pestaña: Audiencia ───────── */
+
+function Audiencia({ a }: { a: Analitica }) {
+  const t = a.t;
+  return (
+    <>
+      <div className="an-kpis">
+        <Kpi t="Visitantes nuevos" v={fmtN(t.nuevos)} sub="primera vez en la tienda" />
+        <Kpi t="Visitantes que vuelven" v={fmtN(t.recurrentes)} sub="ya la conocían" />
+        <Kpi t="Se fueron enseguida" v={`${t.rebote.toFixed(0)}%`} sub="menos de 15 s sin tocar nada" delta={<Delta a={t.rebote} b={a.prev.rebote} invertir />} />
+        <Kpi t="Páginas por visita" v={t.ppses.toFixed(1)} />
+      </div>
+      <div className="an-grid">
+        <Panel t="Cuándo te visitan" sub="Hora de Colombia · más oscuro = más visitas" ancho><MapaCalor horas={a.horas} /></Panel>
+        <Panel t="Nuevos y recurrentes"><Dona items={[{ k: 'Nuevos', n: t.nuevos }, { k: 'Recurrentes', n: t.recurrentes }]} /></Panel>
+        <Panel t="Ciudades"><Barras items={a.ciudades} vacio="Las ciudades aparecen cuando la tienda está publicada en Vercel." /></Panel>
+        <Panel t="Países"><Barras items={a.paises.map((x) => ({ k: nombrePais(x.k), n: x.n }))} vacio="Sin datos de ubicación todavía." /></Panel>
+        <Panel t="Navegador"><Dona items={a.navegadores} /></Panel>
+        <Panel t="Sistema"><Dona items={a.sistemas} /></Panel>
+        <Panel t="Qué tanto bajan" sub="Visitas que llegaron a cada punto de la página">
+          <Barras items={a.scroll.map((s) => ({ k: `${s.m}% de la página`, n: s.n }))} color="var(--an-oro-osc)" />
+        </Panel>
+        <Panel t="Secciones que se ven" sub="Visitas que llegaron hasta cada sección">
+          <Barras items={a.secciones.map((s) => ({ k: SECC[s.k] ?? s.k, n: s.n })).sort((x, y) => y.n - x.n)} />
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+/* ───────── Pestaña: Joyas y catálogo ───────── */
+
+const SNIPPET = `// En cada tarjeta de joya de CatalogoPublico.tsx:
+<article data-track="ver_prenda" data-id={p.id} data-nombre={p.nombre} data-cat={p.categoria}>
+
+// En el botón del corazón:
+<button data-track="like" data-id={p.id} data-nombre={p.nombre} data-cat={p.categoria}>
+
+// En el botón de la bolsa / carrito:
+<button data-track="carrito" data-id={p.id} data-nombre={p.nombre} data-cat={p.categoria}>
+
+// Al confirmar un pedido (cualquier componente cliente):
+import { track } from '@/components/analitica/AnalyticsTracker';
+track('pedido', { total: 250000 });`;
+
+function Catalogo({ a }: { a: Analitica }) {
+  const [orden, setOrden] = useState<'vistas' | 'likes' | 'carrito'>('vistas');
+  const t = a.t;
+  const lista = useMemo(() => [...a.prendas].sort((x, y) => y[orden] - x[orden]).slice(0, 12), [a.prendas, orden]);
+  const maxV = Math.max(1, ...lista.map((x) => x[orden]));
+  return (
+    <>
+      <div className="an-kpis">
+        <Kpi t="Vistas de joyas" v={fmtN(t.verPrenda)} sub="veces que abrieron una pieza" delta={<Delta a={t.verPrenda} b={a.prev.verPrenda} />} />
+        <Kpi t="Me gusta" v={fmtN(t.likes)} delta={<Delta a={t.likes} b={a.prev.likes} />} />
+        <Kpi t="Agregadas al carrito" v={fmtN(t.carrito)} delta={<Delta a={t.carrito} b={a.prev.carrito} />} />
+        <Kpi t="Interés en comprar" v={`${t.verPrenda ? ((t.carrito / t.verPrenda) * 100).toFixed(1) : '0.0'}%`} sub="de las vistas llegan al carrito" />
+      </div>
+      <div className="an-grid">
+        <Panel t="Ranking de joyas" sub="Las piezas que más mueven a tus clientes" ancho>
+          {lista.length ? (
+            <>
+              <div className="an-sub">
+                {([['vistas', 'Más vistas'], ['likes', 'Más me gusta'], ['carrito', 'Más al carrito']] as const).map(([id, tx]) => (
+                  <button key={id} className={orden === id ? 'on' : ''} onClick={() => setOrden(id)}>{tx}</button>
+                ))}
+              </div>
+              <div className="an-scroll">
+                <table className="an-tabla">
+                  <thead><tr><th>Joya</th><th>Categoría</th><th className="n">Vistas</th><th className="n">Me gusta</th><th className="n">Al carrito</th><th className="n">Interés</th></tr></thead>
+                  <tbody>
+                    {lista.map((x, i) => (
+                      <tr key={x.id}>
+                        <td>
+                          <span className="an-pos">{i + 1}</span><b>{x.nombre}</b>
+                          <div className="an-bar-mini"><div style={{ width: `${(x[orden] / maxV) * 100}%` }} /></div>
+                        </td>
+                        <td>{x.cat || '—'}</td>
+                        <td className="n">{fmtN(x.vistas)}</td>
+                        <td className="n">{fmtN(x.likes)}</td>
+                        <td className="n">{fmtN(x.carrito)}</td>
+                        <td className="n">{x.vistas ? `${((x.carrito / x.vistas) * 100).toFixed(0)}%` : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <div className="an-guia">
+              <p>Todavía no hay datos de joyas. La tienda ya mide visitas, secciones y clics a WhatsApp por sí sola; para saber qué joya ve, guarda o agrega cada cliente, marca los elementos del catálogo con <code>data-track</code>:</p>
+              <pre>{SNIPPET}</pre>
+              <p>Si me pasas <code>CatalogoPublico.tsx</code> lo dejo conectado, incluido un corazón de “me gusta” si aún no lo tiene.</p>
+            </div>
+          )}
+        </Panel>
+        <Panel t="Colecciones" sub="Vistas de joyas y toques en cada colección"><Barras items={a.categorias.map((c) => ({ k: c.k, n: c.vistas + c.clics }))} /></Panel>
+        <Panel t="Promociones" sub="Veces que abrieron cada promoción"><Barras items={a.promos} vacio="Sin interacción con promociones en este período." /></Panel>
+      </div>
+    </>
+  );
+}
+
+/* ───────── Pestaña: Conversión ───────── */
+
+function Conversion({ a }: { a: Analitica }) {
+  const t = a.t;
+  return (
+    <>
+      <div className="an-kpis">
+        <Kpi t="Conversión" v={`${t.conversion.toFixed(1)}%`} sub="visitas que pidieron o escribieron" delta={<Delta a={t.conversion} b={a.prev.conversion} />} />
+        <Kpi t="Clics a WhatsApp" v={fmtN(t.wa)} delta={<Delta a={t.wa} b={a.prev.wa} />} />
+        <Kpi t="Cotizaciones" v={fmtN(t.cotizar)} sub="a medida o reparación" delta={<Delta a={t.cotizar} b={a.prev.cotizar} />} />
+        <Kpi t="Pedidos desde la web" v={fmtN(t.pedidos)} delta={<Delta a={t.pedidos} b={a.prev.pedidos} />} />
+        <Kpi t="Clics a Instagram" v={fmtN(t.ig)} delta={<Delta a={t.ig} b={a.prev.ig} />} />
+      </div>
+      <div className="an-grid">
+        <Panel t="Del primer clic al pedido" sub="Cuántas visitas avanzan en cada paso"><Embudo pasos={a.embudo} /></Panel>
+        <Panel t="Qué origen convierte mejor" sub="Visitas y porcentaje que termina contactándote">
+          {a.fuentes.length ? (
+            <table className="an-tabla">
+              <thead><tr><th>Origen</th><th className="n">Visitas</th><th className="n">Contacto</th></tr></thead>
+              <tbody>{a.fuentes.map((f) => <tr key={f.k}><td><b>{f.k}</b></td><td className="n">{fmtN(f.n)}</td><td className="n">{f.conv.toFixed(1)}%</td></tr>)}</tbody>
+            </table>
+          ) : <Vacio>Sin datos todavía.</Vacio>}
+        </Panel>
+        <Panel t="Desde dónde te escriben" sub="Ubicación del botón de WhatsApp"><Barras items={etiquetar(a.waDonde, DONDE)} color="#25a05a" /></Panel>
+        <Panel t="Qué cotizan"><Barras items={etiquetar(a.cotizaciones, TIPO_COT)} color="var(--an-oro-osc)" /></Panel>
+      </div>
+    </>
+  );
+}
+
+/* ───────── Pestaña: Velocidad ───────── */
+
+function diagnostico(a: Analitica): string[] {
+  const v = a.vitales, m = v.metricas;
+  const out: string[] = [];
+  const c = (k: 'lcp' | 'inp' | 'cls' | 'fcp' | 'ttfb') => (m[k].n ? calificar(k, m[k].p75) : null);
+  if (c('lcp') === 'malo') out.push('La foto o el video principal tarda demasiado en aparecer. Comprime el video del inicio (sprokel.mp4) y las fotos del catálogo, y sírvelas en WebP o AVIF.');
+  else if (c('lcp') === 'mejorable') out.push('El contenido principal carga algo lento. Revisa el peso del video del inicio y de las primeras fotos.');
+  if (c('ttfb') !== 'bueno' && c('ttfb')) out.push('El servidor tarda en responder. Revisa las lecturas a Google Sheets en cada visita y apóyate en caché (revalidate) para las partes que cambian poco.');
+  if (c('cls') !== 'bueno' && c('cls')) out.push('La página “salta” mientras carga. Define ancho y alto fijos a imágenes y video, y reserva espacio para el precio del oro y los banners.');
+  if (c('inp') !== 'bueno' && c('inp')) out.push('Algunos toques tardan en responder. Reduce animaciones pesadas y JavaScript que corre al abrir el catálogo.');
+  if (c('fcp') === 'malo') out.push('La pantalla tarda en mostrar lo primero. Carga las tipografías con display swap y evita bloquear con scripts externos.');
+  const mov = v.porDispositivo.find((d) => d.k === 'movil'), esc = v.porDispositivo.find((d) => d.k === 'escritorio');
+  if (mov && esc && mov.lcp && esc.lcp && mov.lcp > esc.lcp * 1.6) out.push('En celular la tienda carga bastante más lento que en computador, y de ahí viene la mayoría de tus visitas. Prioriza optimizar para móvil.');
+  const totalNet = v.conexiones.reduce((s, x) => s + x.n, 0);
+  const lentas = v.conexiones.filter((x) => x.k !== '4g').reduce((s, x) => s + x.n, 0);
+  if (totalNet > 10 && lentas / totalNet > 0.25) out.push('Más de una cuarta parte de tus visitantes tiene conexión lenta. Reduce el peso total de la página de inicio.');
+  if (!out.length && v.score !== null) out.push('Todo en verde: tu tienda carga rápido para la mayoría de visitantes. Vuelve a revisar después de subir videos o fotos nuevas.');
+  return out;
+}
+
+function Rendimiento({ a }: { a: Analitica }) {
+  const v = a.vitales;
+  if (!v.muestras) {
+    return (
+      <Panel t="Aún no hay mediciones de velocidad">
+        <Vacio>La velocidad se mide en los celulares y computadores reales de tus visitantes, apenas cierran o salen de la página. Cuando entren las primeras visitas verás aquí los resultados.</Vacio>
+      </Panel>
+    );
+  }
+  const tips = diagnostico(a);
+  const hayLcp = v.lcpSerie.some((x) => x > 0);
+  return (
+    <>
+      <div className="an-vel-top">
+        <Panel t="Puntaje de velocidad" sub={`${fmtN(v.muestras)} mediciones`}>
+          <Gauge valor={v.score} etiqueta={v.score === null ? 'Sin datos' : v.score >= 80 ? 'Tu tienda es rápida' : v.score >= 50 ? 'Se puede mejorar' : 'Carga lenta'} />
+        </Panel>
+        <Panel t="Qué mejorar primero" sub="Según lo que viven tus visitantes">
+          {tips.length ? <ul className="an-tips">{tips.map((x) => <li key={x}>{x}</li>)}</ul> : <Vacio>Faltan mediciones para un diagnóstico.</Vacio>}
+        </Panel>
+      </div>
+      <div className="an-vitales">
+        {ORDEN_VITALES.map((m) => {
+          const r = v.metricas[m], u = VITALES[m];
+          const cal = r.n ? calificar(m, r.p75) : null;
+          return (
+            <div key={m} className="an-vital">
+              <header><b>{u.nombre}</b><span>{u.titulo}</span>{cal && <em className={`an-cal ${cal}`}>{CAL[cal]}</em>}</header>
+              <strong style={{ color: cal ? COLOR_CAL[cal] : undefined }}>{r.n ? fmtVital(m, r.p75) : '—'}</strong>
+              <p>{u.desc}</p>
+              {r.n ? (
+                <>
+                  <Medidor valor={r.p75} bueno={u.bueno} malo={u.malo} color={cal ? COLOR_CAL[cal] : '#999'} />
+                  <Reparto bueno={r.bueno} mejorable={r.mejorable} malo={r.malo} />
+                  <small>{r.bueno.toFixed(0)}% de las visitas con buena experiencia · {fmtN(r.n)} mediciones</small>
+                </>
+              ) : <small>Sin mediciones todavía</small>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="an-grid">
+        {hayLcp && (
+          <Panel t="Tiempo de carga a lo largo del período" sub="Contenido principal (LCP), valor que cubre al 75% de las visitas" ancho>
+            <AreaLinea etiquetas={a.etq} series={[{ nombre: 'LCP', color: '#0f5f3b', datos: v.lcpSerie }]} fmt={(n) => `${(n / 1000).toFixed(1)} s`} />
+          </Panel>
+        )}
+        <Panel t="Por dispositivo">
+          <table className="an-tabla">
+            <thead><tr><th>Dispositivo</th><th className="n">Medidas</th><th className="n">Carga</th><th className="n">Respuesta</th><th className="n">Servidor</th></tr></thead>
+            <tbody>
+              {v.porDispositivo.map((d) => (
+                <tr key={d.k}>
+                  <td><b>{DISP[d.k] ?? d.k}</b></td><td className="n">{fmtN(d.n)}</td>
+                  <td className="n">{fmtVital('lcp', d.lcp)}</td><td className="n">{fmtVital('inp', d.inp)}</td><td className="n">{fmtVital('ttfb', d.ttfb)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+        <Panel t="Calidad de la conexión de tus visitantes"><Dona items={etiquetar(v.conexiones, NET)} /></Panel>
+      </div>
+    </>
+  );
+}
+
+/* ───────── Pestaña: Ventas ───────── */
+
+function Ventas({ v }: { v: VentasDatos | null }) {
+  if (!v) return <Panel t="Ventas"><Vacio>No se pudo leer el resumen de ventas en este momento. Intenta actualizar en unos segundos.</Vacio></Panel>;
+  const k = v.kpis;
+  return (
+    <>
+      <div className="an-kpis">
+        <Kpi t="Ventas del mes" v={fmtCop(k.ventasMes)} />
+        <Kpi t="Pedidos del mes" v={fmtN(k.pedidosMes)} />
+        <Kpi t="Ticket promedio" v={fmtCop(k.ticket)} />
+        <Kpi t="Ventas de hoy" v={fmtCop(k.ventasHoy)} sub={`${k.pedidosHoy} ${k.pedidosHoy === 1 ? 'pedido' : 'pedidos'}`} />
+      </div>
+      <div className="an-grid">
+        <Panel t={`Ventas de los últimos ${v.semana.length} días`} sub={`Total: ${fmtCop(v.semana.reduce((s, x) => s + x.total, 0))}`} ancho>
+          <Columnas items={v.semana.map((s) => ({ k: s.f, n: s.total }))} fmt={fmtCorto} alto={230} />
+        </Panel>
+        <Panel t="Operación ahora">
+          <ul className="an-lista">
+            <li><span>Pedidos activos</span><b>{k.activos}</b></li>
+            <li><span>Por despachar</span><b>{k.porDespachar}</b></li>
+            <li><span>Domicilios en ruta</span><b>{k.enRuta}</b></li>
+            <li><span>Sin asignar</span><b>{k.sinAsignar}</b></li>
+            <li><span>Artículos con stock bajo</span><b>{k.stockBajo}</b></li>
+          </ul>
+        </Panel>
+        <Panel t="Catálogo por categoría" sub="Participación de cada una">
+          <Barras items={v.categorias.map((c) => ({ k: c.nombre, n: c.n }))} extra={(it) => `${v.categorias.find((c) => c.nombre === it.k)?.pct ?? 0}%`} />
+        </Panel>
+        {v.oro && (
+          <Panel t="Precio del gramo de oro hoy">
+            <ul className="an-lista">
+              <li><span>Oro 24K</span><b>{v.oro.k24 ? fmtCop(v.oro.k24) : '—'}</b></li>
+              <li><span>Oro 18K</span><b>{v.oro.k18 ? fmtCop(v.oro.k18) : '—'}</b></li>
+            </ul>
+          </Panel>
+        )}
+        <Panel t="Pedidos recientes" ancho>
+          {v.recientes.length ? (
+            <div className="an-scroll">
+              <table className="an-tabla">
+                <thead><tr><th>Código</th><th>Cliente</th><th>Fecha</th><th>Estado</th><th className="n">Total</th></tr></thead>
+                <tbody>
+                  {v.recientes.map((p) => (
+                    <tr key={p.id}><td><b>{p.codigo}</b></td><td>{p.cliente || 'Cliente'}</td><td>{p.cuando}</td><td><span className={`an-est ${p.estado}`}>{ESTADO[p.estado] ?? p.estado}</span></td><td className="n">{fmtCop(p.total)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <Vacio>No hay pedidos registrados.</Vacio>}
+        </Panel>
+      </div>
+      {v.fallos.length > 0 && <p className="an-aviso">No se pudo leer {v.fallos.join(', ')}; las cifras pueden estar incompletas.</p>}
+    </>
+  );
+}
+
+/* ───────── Pestaña: En vivo ───────── */
+
+function textoEvento(x: Evento): string {
+  const n = String(x.d?.nombre ?? '');
+  switch (x.e) {
+    case 'pv': return `Entró a la tienda${x.d?.fuente && x.d.fuente !== 'Directo' ? ` desde ${x.d.fuente}` : ''}`;
+    case 'ver_prenda': return `Vio ${n || 'una joya'}`;
+    case 'like': return `Le dio me gusta a ${n || 'una joya'}`;
+    case 'unlike': return `Quitó el me gusta de ${n || 'una joya'}`;
+    case 'carrito': return `Agregó ${n || 'una joya'} al carrito`;
+    case 'wa': return 'Abrió WhatsApp';
+    case 'ig': return 'Abrió tu Instagram';
+    case 'cotizar': return `Pidió cotización (${TIPO_COT[String(x.d?.tipo ?? 'general')] ?? 'general'})`;
+    case 'pedido': return `Hizo un pedido${x.d?.total ? ` por ${fmtCop(Number(x.d.total))}` : ''}`;
+    case 'categoria': return `Abrió la colección ${n}`;
+    case 'promo': return 'Vio una promoción';
+    default: return x.e;
+  }
+}
+const hace = (desde: number, t: number) => {
+  const s = Math.max(0, Math.round((desde - t) / 1000));
+  return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
+};
+
+function Vivo({ a }: { a: Analitica }) {
+  const vv = a.vivo;
+  return (
+    <>
+      <div className="an-kpis an-kpis-3">
+        <div className="an-kpi an-vivo-n"><small>Activos ahora (últimos 5 min)</small><b><i className="an-punto" />{fmtN(vv.activos5)}</b><div className="an-kpi-f"><em>personas en la tienda</em></div></div>
+        <Kpi t="Últimos 30 minutos" v={fmtN(vv.activos30)} sub="visitantes distintos" />
+        <Kpi t="Entradas por minuto" v={fmtN(vv.porMinuto.reduce((s, x) => s + x, 0))} sub="en los últimos 30 min" spark={vv.porMinuto} />
+      </div>
+      <Panel t="Lo que está pasando" sub="Se actualiza solo cada 20 segundos">
+        {vv.ultimos.length ? (
+          <ul className="an-feed">
+            {vv.ultimos.map((x, i) => (
+              <li key={`${x.t}-${i}`}>
+                <i className={`an-ev an-ev-${x.e}`} />
+                <span><b>{textoEvento(x)}</b><small>{[DISP[x.dev ?? ''], x.ciudad, x.nav].filter(Boolean).join(' · ')}</small></span>
+                <em>{hace(a.hasta, x.t)}</em>
+              </li>
+            ))}
+          </ul>
+        ) : <Vacio>Todavía no hay actividad. Abre tu tienda en otra pestaña (sin ?notrack=1) y la verás aparecer aquí.</Vacio>}
+      </Panel>
+    </>
+  );
+}
+
+/* ───────── Exportar ───────── */
+
+function exportarCSV(a: Analitica) {
+  const filas = [
+    ['Fecha', 'Visitantes', 'Visitas', 'Páginas vistas', 'Clics WhatsApp'],
+    ...a.etq.map((e, i) => [e, a.serie.visitantes[i], a.serie.sesiones[i], a.serie.vistas[i], a.serie.wa[i]]),
+  ];
+  const csv = '\ufeff' + filas.map((f) => f.join(';')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const l = document.createElement('a');
+  l.href = url;
+  l.download = `analitica_${a.rango}.csv`;
+  l.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ───────── Panel principal ───────── */
+
+export default function ReportesPanel({ a, ventas, almacen, demo }: Props) {
+  const [tab, setTab] = useState<Tab>('resumen');
+  const [cargando, ir] = useTransition();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const cambiarRango = (r: Rango) =>
+    ir(() => router.replace(`${pathname}?r=${r}${demo ? '&demo=1' : ''}`, { scroll: false }));
+
+  useEffect(() => {
+    if (tab !== 'vivo') return;
+    const id = setInterval(() => router.refresh(), 20000);
+    return () => clearInterval(id);
+  }, [tab, router]);
+
+  const sinDatos = !a.hayDatos && tab !== 'ventas' && tab !== 'vivo';
+
+  return (
+    <div className={`an ${cargando ? 'cargando' : ''}`}>
+      <div className="an-cab">
+        <div>
+          <h1>Reportes y analítica</h1>
+          <p>Visitas, joyas más vistas, velocidad de carga y ventas de tu tienda, en un solo lugar.</p>
+        </div>
+        <div className="an-cab-acc">
+          <button className="an-vivo-btn" onClick={() => setTab('vivo')}><i className="an-punto" />{fmtN(a.vivo.activos5)} en la tienda ahora</button>
+          <Link className="an-btn" href="/dashboard/reporte">Informe mensual (PDF)</Link>
+          <button className="an-btn" onClick={() => exportarCSV(a)} disabled={!a.hayDatos}>Exportar CSV</button>
+          <button className="an-btn" onClick={() => ir(() => router.refresh())} aria-label="Actualizar datos">Actualizar</button>
+        </div>
+      </div>
+
+      <div className="an-barra">
+        <nav className="an-tabs" aria-label="Secciones del reporte">
+          {TABS.map((x) => (
+            <button key={x.id} className={`an-tab ${tab === x.id ? 'on' : ''}`} onClick={() => setTab(x.id)} aria-current={tab === x.id ? 'page' : undefined}>{x.t}</button>
+          ))}
+        </nav>
+        {tab !== 'vivo' && tab !== 'ventas' && (
+          <div className="an-rangos" role="group" aria-label="Período">
+            {RANGOS.map((r) => (
+              <button key={r.id} className={a.rango === r.id ? 'on' : ''} onClick={() => cambiarRango(r.id)}>{r.t}</button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {demo && (
+        <div className="an-aviso demo">
+          Estás viendo <b>datos de ejemplo</b> para que conozcas el reporte. <a href={`?r=${a.rango}`}>Ver mis datos reales</a>
+        </div>
+      )}
+      {!almacen.persistente && !demo && (
+        <div className="an-aviso">
+          Las métricas se están guardando en un archivo temporal y se borrarán cuando el servidor se reinicie. Para que sean permanentes conecta una base Upstash Redis (Vercel → Storage), que agrega solas las variables <code>KV_REST_API_URL</code> y <code>KV_REST_API_TOKEN</code>.
+        </div>
+      )}
+
+      {sinDatos ? (
+        <div className="an-vacio-grande">
+          <h2>Aún no hay visitas registradas en este período</h2>
+          <p>Cuando alguien entre a tu tienda pública, aquí aparecerán sus visitas, de dónde llegaron y cómo carga la página. Si recién instalaste la analítica, abre tu tienda desde un celular o en una ventana privada para generar la primera visita.</p>
+          <div className="an-cab-acc">
+            <a className="an-btn pri" href={`?r=${a.rango}&demo=1`}>Ver el reporte con datos de ejemplo</a>
+          </div>
+          <small>Tus propias visitas no cuentan si abriste la tienda con <code>?notrack=1</code> en ese navegador.</small>
+        </div>
+      ) : (
+        <div className="an-cuerpo">
+          {tab === 'resumen' && <Resumen a={a} ventas={ventas} />}
+          {tab === 'audiencia' && <Audiencia a={a} />}
+          {tab === 'catalogo' && <Catalogo a={a} />}
+          {tab === 'conversion' && <Conversion a={a} />}
+          {tab === 'rendimiento' && <Rendimiento a={a} />}
+          {tab === 'ventas' && <Ventas v={ventas} />}
+          {tab === 'vivo' && <Vivo a={a} />}
+        </div>
+      )}
+      <p className="an-pie">Datos de tu tienda en tiempo casi real · Zona horaria de Colombia · Sin cookies ni datos personales</p>
+    </div>
+  );
+}
