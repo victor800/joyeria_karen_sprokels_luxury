@@ -897,12 +897,27 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         @media (max-width: 1100px) { .mc-track { --w: calc((100% - 4 * var(--g)) / 4.2); } }
         @media (max-width: 860px) { .mc-track { --w: calc((100% - 3 * var(--g)) / 3.2); } }
         @media (max-width: 600px) {
-          .mc-track { --g: 10px; --w: 64%; margin: -6px -16px -12px; padding: 6px 16px 26px; scroll-padding-left: 16px; }
+          /* 2 tarjetas por fila (en vez de carrusel) */
+          .mc-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow: visible; scroll-snap-type: none; margin: 0; padding: 4px 0 8px; }
+          .mc-track > .mc-card { flex: none; width: auto; min-width: 0; }
+          .mc-nav { display: none; }              /* ya no hacen falta las flechas */
+
+          /* Tarjeta más compacta para que quepa en media pantalla */
+          .mc-card .mc-cuerpo { padding: 9px 10px 10px; gap: 5px; }
+          .mc-card .mc-top { flex-wrap: wrap; gap: 4px; }
+          .mc-card .mc-sku { font-size: 9px; letter-spacing: .06em; }
+          .mc-card .mc-est { font-size: 9.5px; padding: 2px 7px; }
+          .mc-card .mc-nom { font-size: 14px !important; line-height: 1.2; }
+          .mc-card .mc-precio b { font-size: 16px; }
+          .mc-card .mc-pie-foto span { display: none; }   /* oculta "Fotografía real", deja el peso */
+          .mc-card .mc-sep { font-size: 11.5px; padding: 7px 8px; }
+          .mc-card .mc-puntos { bottom: 28px; }
+          .mc-card .mc-flecha { display: none; }          /* en celular se desliza con el dedo */
+
           .mc-grupo-tit { gap: 8px; }
           .mc-grupo-tit span { font-size: 10px; letter-spacing: .12em; }
           .mc-grupo-tit i { display: none; }
           .mc-grupo-tit h4 { flex: 1; min-width: 0; }
-          .mc-nav button { width: 36px; height: 36px; }
         }
 
         /* ── Tarjeta oscura ── */
@@ -964,6 +979,10 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-add:hover:not(:disabled) { filter: brightness(1.07); }
         .mc-add:active:not(:disabled) { transform: translateY(1px); }
         .mc-add:disabled { opacity: .4; cursor: not-allowed; }
+
+        /* Botón del carrito en la tarjeta (antes no tenía estilos) */
+        .mc-bolsa { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; background: #f0c24a; color: #1a1405; cursor: pointer; }
+        .mc-bolsa:disabled { opacity: .4; cursor: not-allowed; }
 
         /* Botón "Separar" (apartado 20–30 días) */
         .mc-sep { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(224,183,63,.55); background: transparent; color: #e0b73f; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
@@ -1102,8 +1121,8 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         @media (max-width: 600px) {
           .mc-grupo-tit h4 { font-size: 22px; }
           .mc-grupo + .mc-grupo { margin-top: 26px; }
-          .mc-card .mc-nom { font-size: 15.5px !important; }
-          .mc-card .mc-precio b { font-size: 18px; }
+          .mc-card .mc-nom { font-size: 14px !important; }
+          .mc-card .mc-precio b { font-size: 16px; }
           .mc-datos.tres { grid-template-columns: 1fr 1fr; }
           .mc-dos { grid-template-columns: 1fr; }
           .mc-pasos span { font-size: 10.5px; gap: 5px; }
