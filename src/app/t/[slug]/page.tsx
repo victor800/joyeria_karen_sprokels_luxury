@@ -719,9 +719,9 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw .hv { right: 3vw !important; }
 }
 
-/* ───────── 11b. HERO WEB: videos en anillo giratorio ───────── */
+/* ───────── 11b. HERO WEB: videos en anillo giratorio (un solo video grande) ───────── */
 .hr-movil { display: contents; }
-.hr-web { position: absolute; z-index: 1; top: 10px; bottom: 128px; right: max(1.5vw, 16px); aspect-ratio: 1 / 1; max-width: 66%; }
+.hr-web { position: absolute; z-index: 1; top: -10px; bottom: 96px; right: -3vw; aspect-ratio: 1 / 1; max-width: none; }
 .hr-web canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; outline: none; -webkit-user-select: none; user-select: none; }
 .hr-web canvas:active { cursor: grabbing; }
 .hr-web canvas:focus-visible { outline: 2px solid var(--o2); outline-offset: -3px; border-radius: 20px; }
@@ -739,7 +739,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw .mw-hero-in { pointer-events: none; }
   .mw .mw-hero-txt { pointer-events: auto; }
 }
-@media (min-width: 601px) and (max-width: 1060px) { .hr-web { max-width: 58%; } }
+@media (min-width: 601px) and (max-width: 1060px) { .hr-web { right: -8vw; } .mw .mw-hero-txt { max-width: 46vw; } }
 @media (max-width: 600px) { .hr-web { display: none; } }
 
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
@@ -862,7 +862,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero ───── */}
       <section className="mw-hero" id="inicio">
-       <HeroRueda srcs={videos} />
+        <HeroRueda srcs={videos} />
         <div className="mw-shade" />
         <Chispas />
         <div className="mw-wrap mw-hero-in">
@@ -965,7 +965,7 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
 
         <div className="mw-atelier-sep"><span>Fabricación personalizada</span></div>
-       <PersonalizacionTrabajos wa={wa} slug={slug} nombre={nombre} />
+        <PersonalizacionTrabajos wa={wa} slug={slug} nombre={nombre} />
 
       </section>
 
@@ -1040,7 +1040,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       <PoliticaDatos direccion={f.direccion} />
 
-     <CotizacionModal marca={nombre} wa={wa} slug={slug} />
+      <CotizacionModal marca={nombre} wa={wa} slug={slug} />
 
       <WhatsAppFlotante wa={wa} tienda={nombre} extra={{ nombre: 'Otra línea de atención', wa: wa2 }} />
 

@@ -27,7 +27,12 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
       tag="Taller de joyería"
       titulo={<>Reparación,<br />fabricación<br />y elaboración</>}
       texto="Trabajamos el oro en nuestro propio taller. Repara, crea o transforma tu joya con quien la hace."
-      video={VIDEO_HERO}
+           video={VIDEO_HERO}
+      videos={[VIDEO_HERO, VIDEO_FUNDIDO]}
+      textos={[
+        { a: 'Taller', b: 'de joyería', s: 'Hecho a mano' },
+        { a: 'Del oro', b: 'fundido', s: 'Proceso en vivo' },
+      ]}
       wa={wa}
       msgWa={`Hola ${marca}, quiero consultar por el taller.`}
     >

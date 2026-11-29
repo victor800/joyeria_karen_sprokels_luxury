@@ -1,8 +1,10 @@
-// 📁 RUTA: src/app/t/[slug]/SeccionHero.tsx   (ARCHIVO NUEVO)
+// 📁 RUTA: src/app/t/[slug]/SeccionHero.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import HeroVideo from './HeroVideo';
+import HeroRueda from './HeroRueda';
+
+type Texto = { a: string; b: string; s: string };
 
 type Props = {
   id: string;
@@ -11,14 +13,17 @@ type Props = {
   tag: string;
   titulo: ReactNode;
   texto: string;
-  video: string;
+  video: string;                 // video principal (en móvil se ve solo este, como siempre)
+  videos?: string[];             // WEB: videos del anillo (si no llega, usa solo "video")
+  textos?: Texto[];              // WEB: texto dentro del círculo, uno por video
   wa: string;
   msgWa: string;
   children: ReactNode;
 };
 
-/** Hero con video (mismo look del inicio) + botón "Ver más" que despliega el contenido debajo. */
-export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, wa, msgWa, children }: Props) {
+/** Hero con video (mismo look del inicio) + botón "Ver más" que despliega el contenido debajo.
+    Web (≥601px): anillo giratorio con un video grande a la vez. Móvil: igual que antes. */
+export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, videos, textos, wa, msgWa, children }: Props) {
   const [abierto, setAbierto] = useState(false);
 
   const alternar = () => {
@@ -31,6 +36,7 @@ export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, 
     <>
       <style>{`
         .hs-hero { min-height: min(86vh, 760px); }
+        .hs-hero .hr-web { bottom: 24px; }
         .hs-logo { margin: 0 0 22px 7px; }
         .hs-logo img { display: block; width: clamp(88px, 9vw, 124px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--vd); border: 2px solid var(--o2);
           box-shadow: 0 0 0 6px rgba(224,183,63,.14), 0 0 0 7px rgba(224,183,63,.38), 0 14px 34px rgba(0,0,0,.5); }
@@ -56,7 +62,7 @@ export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, 
       `}</style>
 
       <section className="mw-hero hs-hero" id={id}>
-        <HeroVideo src={video} />
+        <HeroRueda srcs={videos && videos.length ? videos : [video]} srcsMovil={[video]} textos={textos} />
         <div className="mw-shade" />
         <div className="mw-wrap mw-hero-in">
           <div className="mw-hero-txt">
