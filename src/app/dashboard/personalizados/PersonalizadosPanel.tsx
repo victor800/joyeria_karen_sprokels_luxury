@@ -14,10 +14,11 @@ import {
 
 /** Cada cuánto se consulta la hoja */
 const INTERVALO_MS = 25_000;
-/** Tiempo que se protege un cambio de estado local mientras la hoja lo refleja */
+/** Tiempo que se protege un cambio local mientras la hoja lo refleja */
 const PROTEGER_MS = 90_000;
 
 type Est = { v: string; l: string };
+type TipoModal = 'mensaje' | 'detalle' | 'editar' | 'eliminar';
 
 /** Flujo de joyas a medida / cotización general */
 const ESTADOS_GENERAL: Est[] = [
@@ -49,6 +50,13 @@ const TODOS_ESTADOS: Est[] = [
   { v: 'entregado', l: 'Entregado' },
 ];
 
+/** Estado de pago */
+const PAGOS: Est[] = [
+  { v: 'sin_pago', l: 'Sin pago' },
+  { v: 'anticipo', l: 'Anticipo' },
+  { v: 'pagado', l: 'Pagado' },
+];
+
 const CLASES: { v: string; l: string }[] = [
   { v: 'personalizado', l: 'Joya a medida' },
   { v: 'taller', l: 'Taller' },
@@ -76,7 +84,11 @@ const progreso = (p: Personalizado) => {
   return i < 0 ? 0 : Math.round(((i + 1) / lista.length) * 100);
 };
 
-const cop = (n: string) => (n ? `$${Number(n).toLocaleString('es-CO')}` : '—');
+const num = (s?: string) => Number(s) || 0;
+const copN = (n: number) => `$${Math.round(n).toLocaleString('es-CO')}`;
+const cop = (n: string) => (n ? copN(Number(n)) : '—');
+const pagoDe = (p: Personalizado) => (PAGOS.some((x) => x.v === p.pago) ? p.pago : 'sin_pago');
+const saldoDe = (p: Personalizado) => Math.max(0, num(p.precio) - num(p.anticipo));
 
 const fechaCorta = (iso: string) => {
   const d = new Date(iso);
@@ -93,15 +105,24 @@ const horaCorta = (d: Date) => d.toLocaleTimeString('es-CO', { hour: '2-digit', 
 /** Quita el prefijo "Taller · " / "Reparación · " para mostrar solo el servicio */
 const sinPrefijo = (tipo: string) => tipo.replace(/^(Taller|Reparación|Cotización general)( · )?/, '');
 
+/** Líneas que se guardan aparte en la hoja (no son parte del mensaje del cliente) */
+const ES_EXTRA = /^(Correo|Entrega|Dirección): /;
+const ideaLimpia = (idea: string) =>
+  (idea || '')
+    .split('\n')
+    .filter((l) => !ES_EXTRA.test(l))
+    .join('\n')
+    .trim();
+
 /**
  * Ordena el texto libre de la solicitud:
- * "descripción\n\nNotas del cliente: x\nValor de referencia: y\n\nEntrega: z"
+ * "descripción\n\nNotas del cliente: x\nValor de referencia: y"
  * → { texto, campos: [{k:'Notas del cliente', v:'x'}, ...] }
  */
 function parsearIdea(idea: string): { texto: string; campos: { k: string; v: string }[] } {
   const texto: string[] = [];
   const campos: { k: string; v: string }[] = [];
-  for (const crudo of (idea || '').split('\n')) {
+  for (const crudo of ideaLimpia(idea).split('\n')) {
     const linea = crudo.trim();
     if (!linea) continue;
     const m = linea.match(/^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{3,28}):\s*(.*)$/);
@@ -128,15 +149,35 @@ function waCliente(p: Personalizado) {
         : p.clase === 'general'
           ? 'cotización'
           : `${p.tipo || 'joya'}${p.quilate ? ` en oro ${p.quilate}` : ''}`;
-  const msg = [
+  const lineas = [
     `Hola ${p.cliente} 👋`,
     `Te escribimos por tu solicitud de *${que}* (ref. ${p.id.toUpperCase()}).`,
-    p.clase === 'taller' || p.clase === 'reparacion'
+    esClaseTaller(p.clase)
       ? 'Ya revisamos tu pieza y te compartimos el diagnóstico y la cotización:'
       : 'Ya revisamos tu pedido y te compartimos la cotización:',
-  ].join('\n');
-  return `https://wa.me/${t}?text=${encodeURIComponent(msg)}`;
+  ];
+  if (num(p.precio) > 0) {
+    lineas.push(`Valor: ${copN(num(p.precio))}`);
+    if (num(p.anticipo) > 0) lineas.push(`Anticipo recibido: ${copN(num(p.anticipo))} · Saldo: ${copN(saldoDe(p))}`);
+  }
+  return `https://wa.me/${t}?text=${encodeURIComponent(lineas.join('\n'))}`;
 }
+
+/* ───────────────────────── Iconos ───────────────────────── */
+const Ico = ({ children, size = 16 }: { children: ReactNode; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {children}
+  </svg>
+);
+const IcWhatsApp = () => (
+  <Ico size={18}>
+    <path d="M3 21l1.65-4.9A9 9 0 1 1 8 19.4L3 21z" />
+    <path d="M9.2 8.6c-.5.6-.5 1.5 0 2.5 1 2 2.6 3.2 4.6 3.8.8.2 1.5-.1 1.9-.8l-1.6-.9-.9.6c-1.1-.5-2-1.4-2.5-2.5l.6-.9-.9-1.6c-.4 0-.9.3-1.2.8z" />
+  </Ico>
+);
+const IcEditar = () => (<Ico><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="m13.5 6.5 4 4" /></Ico>);
+const IcBorrar = () => (<Ico><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" /></Ico>);
+const IcMensaje = () => (<Ico size={14}><path d="M4 5h16v11H9l-5 4V5z" /></Ico>);
 
 /* ───────────────────────── Piezas pequeñas reutilizables ───────────────────────── */
 
@@ -185,29 +226,9 @@ function SelectorEstado({
   );
 }
 
-/** Texto de la solicitud ordenado: descripción + campos etiquetados */
-function Solicitud({ p, compacto = false }: { p: Personalizado; compacto?: boolean }) {
-  const { texto, campos } = useMemo(() => parsearIdea(p.idea), [p.idea]);
-  return (
-    <div className={`pzd-sol ${compacto ? 'compacto' : ''}`}>
-      {texto && <p className="pzd-sol-tx">{texto}</p>}
-      {campos.length > 0 && (
-        <dl className="pzd-campos">
-          {campos.map((c, i) => (
-            <div key={i}>
-              <dt>{c.k}</dt>
-              <dd>{c.v || '—'}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {p.nota && (
-        <p className="pzd-nota">
-          <b>Nota interna:</b> {p.nota}
-        </p>
-      )}
-    </div>
-  );
+function ChipPago({ p }: { p: Personalizado }) {
+  const v = pagoDe(p);
+  return <span className={`pzd-pago p-${v}`}>{PAGOS.find((x) => x.v === v)?.l}</span>;
 }
 
 function Seccion({ titulo, abierto = true, children }: { titulo: string; abierto?: boolean; children: ReactNode }) {
@@ -217,6 +238,21 @@ function Seccion({ titulo, abierto = true, children }: { titulo: string; abierto
       <div className="pzd-sec-body">{children}</div>
     </details>
   );
+}
+
+/** Cierra el popup con Escape */
+function useEscape(onCerrar: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCerrar]);
+}
+
+/** Resumen corto de la solicitud para la tabla y las tarjetas */
+function resumenDe(p: Personalizado): string {
+  const { texto, campos } = parsearIdea(p.idea);
+  return texto || campos[0]?.v || 'Sin descripción';
 }
 
 /* ───────────────────────── Panel principal ───────────────────────── */
@@ -229,7 +265,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
   const [filtro, setFiltro] = useState('todos');
   const [clase, setClase] = useState('todas');
   const [busca, setBusca] = useState('');
-  const [sel, setSel] = useState<Personalizado | null>(null);
+  const [modal, setModal] = useState<{ tipo: TipoModal; id: string } | null>(null);
   const [ocupados, setOcupados] = useState<Set<string>>(new Set()); // ids que se están guardando
   const [nuevos, setNuevos] = useState<Set<string>>(new Set());
   const [aviso, setAviso] = useState<{ n: number; texto: string } | null>(null);
@@ -252,8 +288,10 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
   ocupado.current = ocupados.size > 0;
   const rowsRef = useRef<Personalizado[]>([]);
   rowsRef.current = rows;
-  /** Cambios de estado hechos aquí que la hoja aún puede no reflejar (evita que "regresen") */
-  const pendientes = useRef<Map<string, { estado: string; t: number }>>(new Map());
+  /** Cambios hechos aquí que la hoja aún puede no reflejar (evita que "regresen") */
+  const pendientes = useRef<Map<string, { cambios: Partial<Personalizado>; t: number }>>(new Map());
+  /** Encargos eliminados aquí: no reaparecen si una lectura vieja llega tarde */
+  const eliminados = useRef<Set<string>>(new Set());
 
   /* Estado del permiso + desbloquear audio en el primer clic */
   useEffect(() => {
@@ -278,7 +316,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
     sonarCampana();
     notificar(
       n === 1 ? (p.clase === 'taller' ? '🔧 Nueva solicitud del taller' : '💍 Nueva cotización') : `💍 ${n} nuevas cotizaciones`,
-      n === 1 ? `${p.cliente}${que}\n${p.idea.split('\n')[0].slice(0, 90)}` : texto,
+      n === 1 ? `${p.cliente}${que}\n${resumenDe(p).slice(0, 90)}` : texto,
     );
   }, []);
 
@@ -293,24 +331,26 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
         throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
       }
       if (!r.ok) throw new Error('No se pudieron cargar los encargos.');
-      const crudo = (await r.json()) as Personalizado[];
+      const todos = (await r.json()) as Personalizado[];
 
-      // Mantener los cambios de estado recientes hasta que la hoja los refleje
+      // Lo eliminado aquí no reaparece si una lectura vieja llega tarde
+      const idsHoja = new Set(todos.map((p) => p.id));
+      for (const id of [...eliminados.current]) if (!idsHoja.has(id)) eliminados.current.delete(id);
+      const crudo = todos.filter((p) => !eliminados.current.has(p.id));
+
+      // Mantener los cambios recientes hasta que la hoja los refleje
       const ahora = Date.now();
       let vencido = false;
       const data = crudo.map((p) => {
         const pe = pendientes.current.get(p.id);
         if (!pe) return p;
-        if (p.estado === pe.estado) {
+        const igual = Object.entries(pe.cambios).every(([k, v]) => p[k as keyof Personalizado] === v);
+        if (igual || ahora - pe.t > PROTEGER_MS) {
           pendientes.current.delete(p.id);
+          if (!igual) vencido = true;
           return p;
         }
-        if (ahora - pe.t > PROTEGER_MS) {
-          pendientes.current.delete(p.id);
-          vencido = true;
-          return p;
-        }
-        return { ...p, estado: pe.estado };
+        return { ...p, ...pe.cambios };
       });
 
       // Detectar solicitudes que no estaban en la carga anterior
@@ -324,13 +364,8 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
       conocidos.current = new Set(data.map((p) => p.id));
 
       setRows(data);
-      setSel((s) => (s ? data.find((p) => p.id === s.id) ?? s : s));
       setUltima(new Date());
-      setError(
-        vencido
-          ? 'La hoja de cálculo no reflejó un cambio de estado. Revisa que la columna de estado de la hoja permita ese valor.'
-          : '',
-      );
+      setError(vencido ? 'La hoja de cálculo no reflejó un cambio. Revisa la pestaña "Personalizados".' : '');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar los encargos.');
     } finally {
@@ -391,20 +426,24 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const aplicarLocal = (id: string, cambios: Partial<Personalizado>) => {
+  const aplicarLocal = (id: string, cambios: Partial<Personalizado>) =>
     setRows((prev) => prev.map((p) => (p.id === id ? { ...p, ...cambios } : p)));
-    setSel((s) => (s && s.id === id ? { ...s, ...cambios } : s));
-  };
 
-  /** Guarda en la hoja. Cambia el estado al instante en pantalla y lo revierte solo si falla. */
+  const marcarOcupado = (id: string, on: boolean) =>
+    setOcupados((prev) => {
+      const n = new Set(prev);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+
+  /** Cambios de gestión (estado, pago, precio, anticipo, entrega, nota): se ven al instante y se revierten si falla */
   async function guardar(id: string, cambios: Partial<Personalizado>): Promise<boolean> {
     const previo = rowsRef.current.find((p) => p.id === id);
-    setOcupados((prev) => new Set(prev).add(id));
+    marcarOcupado(id, true);
     setError('');
-    if (cambios.estado) {
-      pendientes.current.set(id, { estado: cambios.estado, t: Date.now() });
-      aplicarLocal(id, cambios);
-    }
+    pendientes.current.set(id, { cambios, t: Date.now() });
+    aplicarLocal(id, cambios);
     try {
       const r = await fetch('/api/personalizados', {
         method: 'PATCH',
@@ -422,26 +461,78 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
         }
         throw new Error(msg);
       }
-      aplicarLocal(id, cambios);
       marcarVisto(id);
       return true;
     } catch (e) {
       pendientes.current.delete(id);
-      if (cambios.estado && previo) aplicarLocal(id, { estado: previo.estado });
+      if (previo) {
+        const volver: Partial<Personalizado> = {};
+        for (const k of Object.keys(cambios) as (keyof Personalizado)[]) volver[k] = previo[k];
+        aplicarLocal(id, volver);
+      }
       setError(e instanceof Error ? e.message : 'No se pudo guardar el cambio.');
       return false;
     } finally {
-      setOcupados((prev) => {
+      marcarOcupado(id, false);
+    }
+  }
+
+  /** Edición de datos: espera la respuesta del servidor. Devuelve '' si salió bien o el mensaje de error. */
+  async function editar(id: string, body: Record<string, unknown>): Promise<string> {
+    marcarOcupado(id, true);
+    try {
+      const r = await fetch('/api/personalizados', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, accion: 'editar', ...body }),
+      });
+      if (r.status === 401) return 'Tu sesión expiró. Vuelve a iniciar sesión.';
+      const j = (await r.json().catch(() => ({}))) as { personalizado?: Personalizado; error?: string; detalle?: string };
+      if (!r.ok) return j.error ? (j.detalle ? `${j.error} (${j.detalle})` : j.error) : 'No se pudo guardar.';
+      if (j.personalizado) {
+        pendientes.current.set(id, { cambios: j.personalizado, t: Date.now() });
+        aplicarLocal(id, j.personalizado);
+      }
+      marcarVisto(id);
+      setModal(null);
+      return '';
+    } catch {
+      return 'No se pudo conectar. Intenta de nuevo.';
+    } finally {
+      marcarOcupado(id, false);
+    }
+  }
+
+  async function eliminar(id: string): Promise<string> {
+    marcarOcupado(id, true);
+    try {
+      const r = await fetch(`/api/personalizados?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (r.status === 401) return 'Tu sesión expiró. Vuelve a iniciar sesión.';
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { error?: string; detalle?: string };
+        return j.error ? (j.detalle ? `${j.error} (${j.detalle})` : j.error) : 'No se pudo eliminar.';
+      }
+      eliminados.current.add(id);
+      pendientes.current.delete(id);
+      conocidos.current?.delete(id);
+      setRows((prev) => prev.filter((p) => p.id !== id));
+      setMarcadas((prev) => {
         const n = new Set(prev);
         n.delete(id);
         return n;
       });
+      setModal(null);
+      return '';
+    } catch {
+      return 'No se pudo conectar. Intenta de nuevo.';
+    } finally {
+      marcarOcupado(id, false);
     }
   }
 
-  const abrir = (p: Personalizado) => {
+  const abrir = (p: Personalizado, tipo: TipoModal) => {
     marcarVisto(p.id);
-    setSel(p);
+    setModal({ tipo, id: p.id });
   };
 
   const alternarAbierta = (id: string) => {
@@ -509,6 +600,42 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
   }
 
   const hayLote = marcadas.size > 0;
+
+  /* Encargo del popup abierto (siempre el dato más reciente) */
+  const actual = modal ? rows.find((p) => p.id === modal.id) ?? null : null;
+  useEffect(() => { if (modal && !cargando && !actual) setModal(null); }, [modal, cargando, actual]);
+
+  /** Acciones de una fila: texto solo en "Ver detalles"; el resto, solo iconos */
+  const Acciones = ({ p, completo = false }: { p: Personalizado; completo?: boolean }) => (
+    <div className={`pzd-acc${completo ? ' full' : ''}`}>
+      <button type="button" onClick={() => abrir(p, 'detalle')}>Ver detalles</button>
+      {p.telefono && (
+        <a className="pzd-wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" title="Cotizar por WhatsApp"
+          aria-label={`Escribir por WhatsApp a ${p.cliente}`} onClick={() => marcarVisto(p.id)}><IcWhatsApp /></a>
+      )}
+      <button type="button" className="pzd-ic" title="Editar" aria-label={`Editar encargo de ${p.cliente}`} onClick={() => abrir(p, 'editar')}><IcEditar /></button>
+      <button type="button" className="pzd-ic peligro" title="Eliminar" aria-label={`Eliminar encargo de ${p.cliente}`} onClick={() => abrir(p, 'eliminar')}><IcBorrar /></button>
+    </div>
+  );
+
+  /** Resumen de la solicitud + botón para abrir el mensaje completo */
+  const Resumen = ({ p }: { p: Personalizado }) => (
+    <div className="pzd-resumen">
+      <p>{resumenDe(p)}</p>
+      <button type="button" className="pzd-vermsg" onClick={() => abrir(p, 'mensaje')}><IcMensaje /> Ver mensaje</button>
+    </div>
+  );
+
+  /** Bloque de cobro: precio, estado de pago, anticipo y saldo */
+  const Cobro = ({ p }: { p: Personalizado }) => (
+    <div className="pzd-cobro">
+      <b className={num(p.precio) > 0 ? '' : 'sin'}>{num(p.precio) > 0 ? copN(num(p.precio)) : 'Sin precio'}</b>
+      <ChipPago p={p} />
+      {num(p.precio) > 0 && num(p.anticipo) > 0 && <small>Anticipo {cop(p.anticipo)}</small>}
+      {num(p.precio) > 0 && <small>Saldo {copN(saldoDe(p))}</small>}
+      {!(num(p.precio) > 0) && num(p.anticipo) > 0 && <small>Anticipo {cop(p.anticipo)}</small>}
+    </div>
+  );
 
   return (
     <div className="pzd">
@@ -608,7 +735,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
               <th>Cliente</th>
               <th>Solicitud</th>
               <th>Quilataje</th>
-              <th>Anticipo</th>
+              <th>Precio y pago</th>
               <th>Entrega estimada</th>
               <th>Estado y avance</th>
               <th>Acciones</th>
@@ -629,7 +756,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
                 <td>
                   {p.foto ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.foto} alt={`Referencia de ${p.cliente}`} className="pzd-foto" onClick={() => abrir(p)} />
+                    <img src={p.foto} alt={`Referencia de ${p.cliente}`} className="pzd-foto" onClick={() => abrir(p, 'mensaje')} />
                   ) : (
                     <span className="pzd-nofoto" aria-label="Sin foto">—</span>
                   )}
@@ -643,24 +770,15 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
                   <small>{fechaCorta(p.fecha)}{p.tipo ? ` · ${sinPrefijo(p.tipo)}` : ''}</small>
                   {p.telefono && <small>{p.telefono}</small>}
                 </td>
-                <td className="pzd-desc">
-                  <Solicitud p={p} compacto />
-                </td>
+                <td className="pzd-desc"><Resumen p={p} /></td>
                 <td>{p.quilate || '—'}</td>
-                <td>{cop(p.anticipo)}</td>
+                <td><Cobro p={p} /></td>
                 <td>{p.entrega || '—'}</td>
                 <td className="pzd-est">
                   <SelectorEstado p={p} ocupado={ocupados.has(p.id)} onCambiar={(estado) => guardar(p.id, { estado })} />
                   <Progreso p={p} />
                 </td>
-                <td>
-                  <div className="pzd-acc">
-                    <button type="button" onClick={() => abrir(p)}>Ver detalles</button>
-                    {p.telefono && (
-                      <a className="wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" onClick={() => marcarVisto(p.id)}>WhatsApp</a>
-                    )}
-                  </div>
-                </td>
+                <td><Acciones p={p} /></td>
               </tr>
             ))}
           </tbody>
@@ -701,25 +819,23 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
               </div>
               <div className="pzd-m-est">
                 <span className="pzd-estado-chip">{etiqueta(p.estado)}</span>
+                <ChipPago p={p} />
                 <Progreso p={p} />
               </div>
 
               {abierta && (
                 <div className="pzd-m-body">
-                  <Solicitud p={p} />
+                  <Resumen p={p} />
                   <dl className="pzd-campos fila">
                     <div><dt>Quilataje</dt><dd>{p.quilate || '—'}</dd></div>
+                    <div><dt>Precio</dt><dd>{num(p.precio) > 0 ? copN(num(p.precio)) : '—'}</dd></div>
                     <div><dt>Anticipo</dt><dd>{cop(p.anticipo)}</dd></div>
+                    <div><dt>Saldo</dt><dd>{num(p.precio) > 0 ? copN(saldoDe(p)) : '—'}</dd></div>
                     <div><dt>Entrega estimada</dt><dd>{p.entrega || '—'}</dd></div>
                     {p.telefono && <div><dt>WhatsApp</dt><dd>{p.telefono}</dd></div>}
                   </dl>
                   <SelectorEstado p={p} ocupado={ocupados.has(p.id)} onCambiar={(estado) => guardar(p.id, { estado })} />
-                  <div className="pzd-acc full">
-                    <button type="button" onClick={() => abrir(p)}>Ver detalles</button>
-                    {p.telefono && (
-                      <a className="wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" onClick={() => marcarVisto(p.id)}>WhatsApp</a>
-                    )}
-                  </div>
+                  <Acciones p={p} completo />
                 </div>
               )}
             </article>
@@ -747,58 +863,147 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
         </nav>
       )}
 
-      {sel && (
-        <Detalle
-          key={sel.id}
-          p={sel}
-          guardando={ocupados.has(sel.id)}
-          onCerrar={() => setSel(null)}
-          onGuardar={(c) => guardar(sel.id, c)}
-        />
+      {actual && modal?.tipo === 'mensaje' && (
+        <Mensaje key={`m-${actual.id}`} p={actual} onCerrar={() => setModal(null)} onGestionar={() => abrir(actual, 'detalle')} />
+      )}
+      {actual && modal?.tipo === 'detalle' && (
+        <Detalle key={`d-${actual.id}`} p={actual} guardando={ocupados.has(actual.id)} onCerrar={() => setModal(null)}
+          onGuardar={(c) => guardar(actual.id, c)} onMensaje={() => abrir(actual, 'mensaje')} />
+      )}
+      {actual && modal?.tipo === 'editar' && (
+        <Editar key={`e-${actual.id}`} p={actual} ocupado={ocupados.has(actual.id)} onCerrar={() => setModal(null)}
+          onGuardar={(b) => editar(actual.id, b)} />
+      )}
+      {actual && modal?.tipo === 'eliminar' && (
+        <Eliminar key={`x-${actual.id}`} p={actual} ocupado={ocupados.has(actual.id)} onCerrar={() => setModal(null)}
+          onEliminar={() => eliminar(actual.id)} />
       )}
     </div>
   );
 }
 
-/* ───────────────────────── Detalle (modal / hoja inferior en móvil) ───────────────────────── */
+/* ───────────────────────── Cabecera común de los popups ───────────────────────── */
+function CabModal({ p, onCerrar, sub }: { p: Personalizado; onCerrar: () => void; sub?: ReactNode }) {
+  return (
+    <>
+      <div className="pzd-asa" aria-hidden />
+      <button type="button" className="pzd-x" onClick={onCerrar} aria-label="Cerrar">×</button>
+      <header className="pzd-cab">
+        <h3>{p.cliente}</h3>
+        <span className="pzd-ref">#{p.id.toUpperCase()}</span>
+        <div className="pzd-cab-meta">
+          <span className={`pzd-tag c-${p.clase || 'personalizado'}`}>{etiquetaClase(p.clase)}</span>
+          {sub ?? <small>Recibido {fechaLarga(p.fecha)}</small>}
+        </div>
+      </header>
+    </>
+  );
+}
+
+/* ───────────────────────── Ver mensaje (la solicitud, bien ordenada) ───────────────────────── */
+function Mensaje({ p, onCerrar, onGestionar }: { p: Personalizado; onCerrar: () => void; onGestionar: () => void }) {
+  useEscape(onCerrar);
+  const { texto, campos } = useMemo(() => parsearIdea(p.idea), [p.idea]);
+  const esTaller = esClaseTaller(p.clase);
+
+  const datos: { k: string; v: string }[] = [
+    ...(p.tipo ? [{ k: esTaller ? 'Servicio' : 'Joya', v: sinPrefijo(p.tipo) || p.tipo }] : []),
+    ...(p.quilate ? [{ k: 'Oro', v: p.quilate }] : []),
+    ...(p.presupuesto ? [{ k: 'Presupuesto', v: p.presupuesto }] : []),
+    ...campos.map((c) => ({ k: c.k, v: c.v || '—' })),
+  ];
+  const contacto: { k: string; v: string }[] = [
+    ...(p.telefono ? [{ k: 'WhatsApp', v: p.telefono }] : []),
+    ...(p.correo ? [{ k: 'Correo', v: p.correo }] : []),
+    ...(p.modo_entrega ? [{ k: 'Entrega de la pieza', v: MODOS[p.modo_entrega] ?? p.modo_entrega }] : []),
+    ...(p.direccion ? [{ k: 'Dirección', v: p.direccion }] : []),
+  ];
+
+  return (
+    <div className="pzd-modal" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Solicitud de ${p.cliente}`}>
+      <div className="pzd-card" onClick={(e) => e.stopPropagation()}>
+        <CabModal p={p} onCerrar={onCerrar} />
+
+        {p.foto && (
+          <a href={p.foto} target="_blank" rel="noopener noreferrer" title="Abrir la foto completa">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={p.foto} alt={`Referencia de ${p.cliente}`} className="pzd-big" />
+          </a>
+        )}
+
+        <section className="pzd-msg">
+          <small>{esTaller ? 'Lo que necesita arreglar' : 'Lo que pide el cliente'}</small>
+          <blockquote>{texto || 'Sin descripción.'}</blockquote>
+        </section>
+
+        {datos.length > 0 && (
+          <section className="pzd-datos">
+            <small>Detalles de la solicitud</small>
+            <div className="pzd-grid">
+              {datos.map((d, i) => (
+                <div key={i} className="pzd-dato"><span>{d.k}</span><b>{d.v}</b></div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {contacto.length > 0 && (
+          <section className="pzd-datos">
+            <small>Contacto y entrega</small>
+            <div className="pzd-grid">
+              {contacto.map((d, i) => (
+                <div key={i} className="pzd-dato"><span>{d.k}</span><b>{d.v}</b></div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="pzd-btns">
+          <button type="button" className="pri" onClick={onGestionar}>Gestionar pedido</button>
+          {p.telefono && (
+            <a className="pzd-wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" title="Cotizar por WhatsApp" aria-label="Cotizar por WhatsApp"><IcWhatsApp /></a>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Detalle (gestión del pedido) ───────────────────────── */
 function Detalle({
   p,
   guardando,
   onCerrar,
   onGuardar,
+  onMensaje,
 }: {
   p: Personalizado;
   guardando: boolean;
   onCerrar: () => void;
   onGuardar: (c: Partial<Personalizado>) => Promise<boolean> | void;
+  onMensaje: () => void;
 }) {
   const [nota, setNota] = useState(p.nota);
   const [anticipo, setAnticipo] = useState(p.anticipo);
   const [entrega, setEntrega] = useState(p.entrega);
+  const [precio, setPrecio] = useState(p.precio);
+  const [pago, setPago] = useState(pagoDe(p));
+  useEscape(onCerrar);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCerrar]);
-
-  const sinCambios = nota === p.nota && anticipo === p.anticipo && entrega === p.entrega;
+  const sinCambios =
+    nota === p.nota && anticipo === p.anticipo && entrega === p.entrega && precio === p.precio && pago === pagoDe(p);
   const esTaller = esClaseTaller(p.clase);
+  const saldo = Math.max(0, num(precio) - num(anticipo));
+
+  const marcarPagado = () => {
+    setPago('pagado');
+    if (num(precio) > 0) setAnticipo(precio);
+  };
 
   return (
     <div className="pzd-modal" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Encargo de ${p.cliente}`}>
       <div className="pzd-card" onClick={(e) => e.stopPropagation()}>
-        <div className="pzd-asa" aria-hidden />
-        <button type="button" className="pzd-x" onClick={onCerrar} aria-label="Cerrar">×</button>
-
-        <header className="pzd-cab">
-          <h3>{p.cliente}</h3>
-          <span className="pzd-ref">#{p.id.toUpperCase()}</span>
-          <div className="pzd-cab-meta">
-            <span className={`pzd-tag c-${p.clase || 'personalizado'}`}>{etiquetaClase(p.clase)}</span>
-            <small>Recibido {fechaLarga(p.fecha)}</small>
-          </div>
-        </header>
+        <CabModal p={p} onCerrar={onCerrar} />
 
         <div className="pzd-estado-box">
           <SelectorEstado p={p} ocupado={guardando} onCambiar={(estado) => onGuardar({ estado })} />
@@ -812,49 +1017,185 @@ function Detalle({
               <img src={p.foto} alt={`Referencia de ${p.cliente}`} className="pzd-big" />
             </a>
           )}
-          <Solicitud p={{ ...p, nota: '' }} />
-          <dl className="pzd-campos fila">
-            {p.tipo && <div><dt>Servicio</dt><dd>{sinPrefijo(p.tipo)}</dd></div>}
-            {p.quilate && <div><dt>Oro</dt><dd>{p.quilate}</dd></div>}
-            {p.presupuesto && <div><dt>Presupuesto</dt><dd>{p.presupuesto}</dd></div>}
-          </dl>
+          <div className="pzd-resumen">
+            <p>{resumenDe(p)}</p>
+            <button type="button" className="pzd-vermsg" onClick={onMensaje}><IcMensaje /> Ver mensaje completo</button>
+          </div>
         </Seccion>
 
-        <Seccion titulo="Contacto y entrega" abierto={false}>
-          <dl className="pzd-campos fila">
-            {p.telefono && <div><dt>WhatsApp</dt><dd>{p.telefono}</dd></div>}
-            {p.correo && <div><dt>Correo</dt><dd>{p.correo}</dd></div>}
-            {p.modo_entrega && <div><dt>Entrega de la pieza</dt><dd>{MODOS[p.modo_entrega] ?? p.modo_entrega}</dd></div>}
-            {p.direccion && <div><dt>Dirección</dt><dd>{p.direccion}</dd></div>}
-            {!p.telefono && !p.correo && !p.modo_entrega && !p.direccion && <div><dt>Sin datos</dt><dd>—</dd></div>}
-          </dl>
+        <Seccion titulo="Precio y pago">
+          <div className="pzd-fila">
+            <label>
+              Precio acordado (COP)
+              <input value={precio} onChange={(e) => setPrecio(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="Ej: 350000" autoComplete="off" />
+            </label>
+            <label>
+              Estado de pago
+              <select value={pago} onChange={(e) => setPago(e.target.value)}>
+                {PAGOS.map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="pzd-fila">
+            <label>
+              Anticipo recibido (COP)
+              <input value={anticipo} onChange={(e) => setAnticipo(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="Ej: 150000" autoComplete="off" />
+            </label>
+            <div className="pzd-saldo">
+              <span>Saldo por cobrar</span>
+              <b>{num(precio) > 0 ? copN(saldo) : '—'}</b>
+            </div>
+          </div>
+          {num(precio) > 0 && pago !== 'pagado' && (
+            <button type="button" className="pzd-link" onClick={marcarPagado}>Marcar como pagado completo ({copN(num(precio))})</button>
+          )}
+          {p.presupuesto && <small className="pzd-hint">El cliente indicó un presupuesto de {p.presupuesto}.</small>}
         </Seccion>
 
         <Seccion titulo="Gestión interna">
           <label>
             Nota interna
             <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={3} maxLength={1000}
-              placeholder={esTaller ? 'Diagnóstico, valor final, observaciones…' : 'Medidas, acuerdos, detalles de fabricación…'} />
+              placeholder={esTaller ? 'Diagnóstico, observaciones…' : 'Medidas, acuerdos, detalles de fabricación…'} />
           </label>
-          <div className="pzd-fila">
-            <label>
-              Anticipo (COP)
-              <input value={anticipo} onChange={(e) => setAnticipo(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="Ej: 500000" />
-            </label>
-            <label>
-              Entrega estimada
-              <input type="date" value={entrega} onChange={(e) => setEntrega(e.target.value)} />
-            </label>
-          </div>
+          <label>
+            Entrega estimada
+            <input type="date" value={entrega} onChange={(e) => setEntrega(e.target.value)} />
+          </label>
         </Seccion>
 
         <div className="pzd-btns">
-          <button type="button" className="pri" disabled={guardando || sinCambios} onClick={() => onGuardar({ nota, anticipo, entrega })}>
+          <button type="button" className="pri" disabled={guardando || sinCambios}
+            onClick={() => onGuardar({ nota, anticipo, entrega, precio, pago })}>
             {guardando ? 'Guardando…' : 'Guardar cambios'}
           </button>
           {p.telefono && (
-            <a className="wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer">Cotizar por WhatsApp</a>
+            <a className="pzd-wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" title="Cotizar por WhatsApp" aria-label="Cotizar por WhatsApp"><IcWhatsApp /></a>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Editar datos ───────────────────────── */
+function Editar({
+  p,
+  ocupado,
+  onCerrar,
+  onGuardar,
+}: {
+  p: Personalizado;
+  ocupado: boolean;
+  onCerrar: () => void;
+  onGuardar: (b: Record<string, unknown>) => Promise<string>;
+}) {
+  const [f, setF] = useState({
+    cliente: p.cliente,
+    telefono: p.telefono,
+    correo: p.correo,
+    tipo: sinPrefijo(p.tipo),
+    quilate: p.quilate,
+    idea: ideaLimpia(p.idea),
+    modo_entrega: p.modo_entrega,
+    direccion: p.direccion,
+  });
+  const [error, setError] = useState('');
+  useEscape(onCerrar);
+  const poner = (k: keyof typeof f, v: string) => setF((prev) => ({ ...prev, [k]: v }));
+
+  const guardarCambios = async () => {
+    setError('');
+    const e = await onGuardar(f);
+    if (e) setError(e);
+  };
+
+  return (
+    <div className="pzd-modal" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Editar encargo de ${p.cliente}`}>
+      <div className="pzd-card" onClick={(e) => e.stopPropagation()}>
+        <div className="pzd-asa" aria-hidden />
+        <button type="button" className="pzd-x" onClick={onCerrar} aria-label="Cerrar">×</button>
+        <header className="pzd-cab">
+          <h3>Editar encargo</h3>
+          <span className="pzd-ref">#{p.id.toUpperCase()}</span>
+        </header>
+
+        <Seccion titulo="Cliente">
+          <label>Nombre<input value={f.cliente} onChange={(e) => poner('cliente', e.target.value)} maxLength={80} autoComplete="off" /></label>
+          <div className="pzd-fila">
+            <label>WhatsApp<input value={f.telefono} onChange={(e) => poner('telefono', e.target.value.replace(/\D/g, ''))} inputMode="tel" maxLength={12} autoComplete="off" /></label>
+            <label>Correo<input type="email" value={f.correo} onChange={(e) => poner('correo', e.target.value)} autoComplete="off" /></label>
+          </div>
+        </Seccion>
+
+        <Seccion titulo="Solicitud">
+          <div className="pzd-fila">
+            <label>{esClaseTaller(p.clase) ? 'Servicio' : 'Joya'}<input value={f.tipo} onChange={(e) => poner('tipo', e.target.value)} maxLength={120} autoComplete="off" /></label>
+            <label>Quilataje<input value={f.quilate} onChange={(e) => poner('quilate', e.target.value)} maxLength={10} autoComplete="off" /></label>
+          </div>
+          <label>
+            Descripción
+            <textarea value={f.idea} onChange={(e) => poner('idea', e.target.value)} rows={5} maxLength={1200} />
+          </label>
+          <div className="pzd-fila">
+            <label>
+              Entrega de la pieza
+              <select value={f.modo_entrega} onChange={(e) => poner('modo_entrega', e.target.value)}>
+                <option value="">Sin definir</option>
+                {Object.entries(MODOS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </label>
+            {f.modo_entrega && f.modo_entrega !== 'tienda' && (
+              <label>Dirección<input value={f.direccion} onChange={(e) => poner('direccion', e.target.value)} maxLength={160} autoComplete="off" /></label>
+            )}
+          </div>
+        </Seccion>
+
+        {error && <p className="pzd-err-box" role="alert">{error}</p>}
+        <div className="pzd-btns">
+          <button type="button" className="pri" disabled={ocupado} onClick={guardarCambios}>{ocupado ? 'Guardando…' : 'Guardar cambios'}</button>
+          <button type="button" onClick={onCerrar}>Cancelar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Eliminar ───────────────────────── */
+function Eliminar({
+  p,
+  ocupado,
+  onCerrar,
+  onEliminar,
+}: {
+  p: Personalizado;
+  ocupado: boolean;
+  onCerrar: () => void;
+  onEliminar: () => Promise<string>;
+}) {
+  const [error, setError] = useState('');
+  useEscape(onCerrar);
+  const confirmar = async () => {
+    setError('');
+    const e = await onEliminar();
+    if (e) setError(e);
+  };
+  return (
+    <div className="pzd-modal" onClick={onCerrar} role="alertdialog" aria-modal="true" aria-label="Eliminar encargo">
+      <div className="pzd-card chico" onClick={(e) => e.stopPropagation()}>
+        <div className="pzd-asa" aria-hidden />
+        <div className="pzd-elim">
+          <span className="pzd-elim-ico" aria-hidden><IcBorrar /></span>
+          <h3>¿Eliminar este encargo?</h3>
+          <p>
+            Se borrará el encargo de <b>{p.cliente}</b> (#{p.id.toUpperCase()}) de la hoja de cálculo.
+            Esta acción no se puede deshacer.
+          </p>
+          {error && <p className="pzd-err-box" role="alert">{error}</p>}
+          <div className="pzd-btns">
+            <button type="button" className="rojo" disabled={ocupado} onClick={confirmar}>{ocupado ? 'Eliminando…' : 'Sí, eliminar'}</button>
+            <button type="button" onClick={onCerrar}>Cancelar</button>
+          </div>
         </div>
       </div>
     </div>
@@ -918,7 +1259,7 @@ const CSS = `
 .pzd .pzd-chk { width: 34px; padding-right: 0; }
 .pzd input[type="checkbox"] { width: 17px; height: 17px; padding: 0; accent-color: #b08d3c; cursor: pointer; }
 .pzd .pzd-cli { min-width: 170px; }
-.pzd .pzd-desc { min-width: 260px; max-width: 340px; }
+.pzd .pzd-desc { min-width: 220px; max-width: 280px; }
 .pzd .pzd-est { min-width: 190px; display: table-cell; }
 .pzd .pzd-est > * { margin-bottom: 8px; }
 .pzd .pzd-est > *:last-child { margin-bottom: 0; }
@@ -928,18 +1269,30 @@ const CSS = `
 .pzd-nofoto { opacity: .4; }
 .pzd-vacio { text-align: center; padding: 32px !important; opacity: .65; margin: 0; }
 
-/* Solicitud ordenada */
-.pzd-sol { display: grid; gap: 8px; }
-.pzd-sol-tx { margin: 0; font-size: 13.5px; line-height: 1.45; white-space: pre-line; font-weight: 500; }
-.pzd-sol.compacto .pzd-sol-tx { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Resumen de la solicitud */
+.pzd-resumen { display: grid; gap: 8px; justify-items: start; }
+.pzd-resumen p { margin: 0; font-size: 13.5px; line-height: 1.45; font-weight: 500; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pzd .pzd-vermsg { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; border: 1px solid rgba(176,141,60,.6); background: rgba(224,183,63,.12); color: inherit; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: background .15s; }
+.pzd .pzd-vermsg:hover { background: rgba(224,183,63,.28); }
+.pzd-card .pzd-vermsg { color: #6b520f; }
+
+/* Cobro */
+.pzd-cobro { display: grid; gap: 3px; justify-items: start; min-width: 120px; }
+.pzd-cobro b { font-size: 14px; }
+.pzd-cobro b.sin { font-weight: 500; opacity: .55; font-size: 12.5px; }
+.pzd-cobro small { opacity: .75; }
+.pzd-pago { display: inline-block; width: fit-content; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+.pzd-pago.p-sin_pago { color: #a3261c; background: rgba(163,38,28,.12); }
+.pzd-pago.p-anticipo { color: #8a5a00; background: rgba(224,160,40,.22); }
+.pzd-pago.p-pagado { color: #1f6d41; background: rgba(46,158,94,.18); }
+
+/* Campos etiquetados */
 .pzd-campos { margin: 0; display: grid; gap: 6px; }
 .pzd-campos > div { display: grid; grid-template-columns: 118px 1fr; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 10px; background: rgba(224,183,63,.1); }
 .pzd-campos dt { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; opacity: .65; }
 .pzd-campos dd { margin: 0; font-size: 13px; line-height: 1.35; word-break: break-word; }
-.pzd-campos.fila { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.pzd-campos.fila { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .pzd-campos.fila > div { grid-template-columns: 1fr; gap: 2px; }
-.pzd-nota { margin: 0; font-size: 12px; font-style: italic; opacity: .75; }
-.pzd-nota b { font-style: normal; }
 
 /* Fila nueva */
 .pzd tr.pzd-nueva td { background: rgba(224,183,63,.14); animation: pzd-brillo 2.4s ease-in-out 2; }
@@ -969,11 +1322,20 @@ const CSS = `
 .pzd-prog-bar i.full { background: linear-gradient(90deg, #2e9e5e, #2ecc71); }
 .pzd-prog span { font-size: 11.5px; font-weight: 700; opacity: .8; min-width: 34px; text-align: right; }
 
-.pzd-acc { display: flex; gap: 8px; white-space: nowrap; }
+/* Acciones: texto solo en "Ver detalles"; el resto, iconos */
+.pzd-acc { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .pzd-acc.full { flex-wrap: wrap; white-space: normal; }
-.pzd-acc button, .pzd-btns button, .pzd a.wa { padding: 8px 14px; border-radius: 99px; border: 1px solid #b08d3c; background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: none; line-height: 1.2; text-align: center; }
-.pzd a.wa { background: #25d366; border-color: #25d366; color: #07240f; font-weight: 700; }
+.pzd-acc button, .pzd-btns button { padding: 8px 14px; border-radius: 99px; border: 1px solid #b08d3c; background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: none; line-height: 1.2; text-align: center; }
+.pzd a.pzd-wa { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; padding: 0; border-radius: 50%; background: #25d366; border: 1px solid #25d366; color: #07240f; text-decoration: none; transition: filter .15s; }
+.pzd a.pzd-wa:hover { filter: brightness(.92); }
+.pzd .pzd-ic { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; flex: 0 0 34px; border-radius: 50%; border: 1px solid #b08d3c; background: none; color: inherit; cursor: pointer; transition: background .15s, color .15s; }
+.pzd .pzd-acc button.pzd-ic { padding: 0; }
+.pzd .pzd-ic:hover { background: rgba(224,183,63,.2); }
+.pzd .pzd-ic.peligro { color: #a3261c; border-color: rgba(163,38,28,.55); }
+.pzd .pzd-ic.peligro:hover { background: #a3261c; color: #fff; }
+.pzd-btns { align-items: center; }
 .pzd-btns .pri { background: #0b4a2e; border-color: #0b4a2e; color: #f3e2a6; }
+.pzd-btns .rojo { background: #a3261c; border-color: #a3261c; color: #fff; font-weight: 700; }
 .pzd-btns button:disabled { opacity: .5; cursor: not-allowed; }
 .pzd button:focus-visible, .pzd a:focus-visible, .pzd select:focus-visible, .pzd input:focus-visible, .pzd textarea:focus-visible { outline: 2px solid #b08d3c; outline-offset: 2px; }
 
@@ -996,14 +1358,16 @@ const CSS = `
 .pzd-m-tit b { font-size: 15px; }
 .pzd-m-tit small { opacity: .65; font-size: 11.5px; }
 .pzd-chev { font-size: 16px; opacity: .7; padding: 0 4px; }
-.pzd-m-est { display: grid; gap: 8px; padding: 10px 12px 12px; }
+.pzd-m-est { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px 12px; }
+.pzd-m-est .pzd-prog { flex: 1 1 100%; }
 .pzd-estado-chip { width: fit-content; padding: 3px 11px; border-radius: 99px; font-size: 11.5px; font-weight: 700; color: #1c1608; background: #e0b73f; }
 .pzd-m-body { display: grid; gap: 12px; padding: 12px; border-top: 1px dashed rgba(224,183,63,.35); animation: pzd-in .25s ease both; }
 .pzd-m-body .pzd-sel select { flex: 1; }
 
-/* Modal */
+/* Popups */
 .pzd-modal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; }
 .pzd-card { position: relative; width: min(600px, 100%); max-height: 92vh; overflow: auto; padding: 22px; border-radius: 20px; background: #fffdf8; color: #14201a; display: grid; gap: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.45); animation: pzd-in .25s ease both; }
+.pzd-card.chico { width: min(420px, 100%); }
 .pzd-asa { display: none; width: 44px; height: 5px; border-radius: 99px; background: #d8d0b8; margin: -6px auto 2px; }
 .pzd-cab { display: grid; gap: 4px; padding-right: 34px; }
 .pzd-cab h3 { margin: 0; font-size: 21px; line-height: 1.15; }
@@ -1011,8 +1375,7 @@ const CSS = `
 .pzd-cab-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pzd-cab-meta small { color: #6b7a72; font-size: 12px; }
 .pzd-estado-box { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: #f6f2e4; }
-.pzd-card .pzd-campos > div { background: #f6f2e4; }
-.pzd-card .pzd-sol-tx { font-size: 14.5px; }
+.pzd-card .pzd-resumen p { font-size: 14.5px; }
 .pzd-sec { border: 1px solid #ece4cc; border-radius: 14px; background: #fff; }
 .pzd-sec > summary { cursor: pointer; list-style: none; padding: 12px 14px; font-size: 13px; font-weight: 700; color: #4f6159; display: flex; justify-content: space-between; align-items: center; }
 .pzd-sec > summary::-webkit-details-marker { display: none; }
@@ -1021,10 +1384,33 @@ const CSS = `
 .pzd-sec-body { display: grid; gap: 10px; padding: 0 14px 14px; }
 .pzd-big { display: block; width: 100%; max-height: 300px; object-fit: contain; border-radius: 12px; background: #f3eedb; }
 .pzd-card label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: #4f6159; }
-.pzd-card label input, .pzd-card label textarea { width: 100%; font-weight: 400; font-size: 16px; box-sizing: border-box; }
-.pzd-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pzd-card label input, .pzd-card label textarea, .pzd-card label select { width: 100%; font-weight: 400; font-size: 16px; box-sizing: border-box; }
+.pzd-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .pzd-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 .pzd-x { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: #4f6159; }
+.pzd-err-box { margin: 0; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; color: #b3372f; background: #fbeceb; border: 1px solid #efc2bd; }
+.pzd-link { width: fit-content; border: 0; background: none; padding: 0; color: #0b4a2e; font: inherit; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pzd-hint { color: #6b7a72; font-size: 12px; }
+.pzd-saldo { display: grid; gap: 4px; padding: 9px 12px; border-radius: 12px; background: #f6f2e4; }
+.pzd-saldo span { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b7a72; }
+.pzd-saldo b { font-size: 17px; color: #14201a; }
+
+/* Ver mensaje */
+.pzd-msg, .pzd-datos { display: grid; gap: 8px; }
+.pzd-msg > small, .pzd-datos > small { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a6d1f; }
+.pzd-msg blockquote { margin: 0; padding: 14px 16px; border-radius: 14px; border-left: 4px solid #e0b73f; background: #f6f2e4; font-size: 15.5px; line-height: 1.55; white-space: pre-line; color: #14201a; }
+.pzd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.pzd-dato { display: grid; gap: 3px; padding: 10px 12px; border-radius: 12px; border: 1px solid #ece4cc; background: #fff; min-width: 0; }
+.pzd-dato span { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b7a72; }
+.pzd-dato b { font-size: 14px; font-weight: 600; color: #14201a; overflow-wrap: anywhere; }
+
+/* Eliminar */
+.pzd-elim { display: grid; gap: 10px; text-align: center; justify-items: center; padding: 4px 4px 2px; }
+.pzd-elim h3 { margin: 0; font-size: 19px; }
+.pzd-elim p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #4f6159; }
+.pzd-elim .pzd-btns { justify-content: center; }
+.pzd-elim-ico { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; color: #a3261c; background: rgba(163,38,28,.12); }
+.pzd-elim-ico svg { width: 24px; height: 24px; }
 
 @media (max-width: 900px) {
   .pzd-kpis { grid-template-columns: 1fr 1fr; }
@@ -1038,7 +1424,7 @@ const CSS = `
   .pzd-filtros-estado button { white-space: nowrap; flex: 0 0 auto; }
   .pzd-lote { bottom: 8px; }
   .pzd-modal { align-items: end; padding: 0; }
-  .pzd-card { width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; padding: 14px 16px 22px; animation: pzd-sube .3s cubic-bezier(.2,.7,.2,1) both; }
+  .pzd-card, .pzd-card.chico { width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; padding: 14px 16px 22px; animation: pzd-sube .3s cubic-bezier(.2,.7,.2,1) both; }
   .pzd-asa { display: block; }
   .pzd-campos > div { grid-template-columns: 1fr; gap: 2px; }
 }

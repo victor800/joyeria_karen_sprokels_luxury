@@ -65,6 +65,13 @@ const pagosDe = (p: Apartado): Pago[] => {
   }
 };
 
+/** Cantidad de pagos del historial (incluye la línea "abonos anteriores sin detalle" si existe) */
+const cantPagos = (p: Apartado) => {
+  const lista = pagosDe(p);
+  const detallado = lista.reduce((a, x) => a + x.v, 0);
+  return lista.length + (num(p.abonado) - detallado > 0 ? 1 : 0);
+};
+
 function textoVence(p: Apartado) {
   if (!vigente(p)) return fechaVence(p.vence);
   const d = diasHasta(p.vence);
@@ -466,7 +473,10 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
       {p.telefono && (
         <a className="apz-wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" title="Escribir por WhatsApp" aria-label={`Escribir por WhatsApp a ${p.cliente}`} onClick={() => marcarVisto(p.id)}><IcWhatsApp /></a>
       )}
-      <button type="button" className="apz-ic" title="Historial de pagos" aria-label={`Historial de pagos de ${p.cliente}`} onClick={() => abrir(p, 'pagos')}><IcPagos /></button>
+      <button type="button" className="apz-ic" title={`Historial de pagos (${cantPagos(p)})`} aria-label={`Historial de pagos de ${p.cliente}: ${cantPagos(p)} ${cantPagos(p) === 1 ? 'pago' : 'pagos'}`} onClick={() => abrir(p, 'pagos')}>
+        <IcPagos />
+        {cantPagos(p) > 0 && <span className="apz-cnt" aria-hidden>{cantPagos(p)}</span>}
+      </button>
       <button type="button" className="apz-ic" title="Editar apartado" aria-label={`Editar apartado de ${p.cliente}`} onClick={() => abrir(p, 'editar')}><IcEditar /></button>
       <button type="button" className="apz-ic peligro" title="Eliminar apartado" aria-label={`Eliminar apartado de ${p.cliente}`} onClick={() => abrir(p, 'eliminar')}><IcBorrar /></button>
     </div>
@@ -686,9 +696,6 @@ function Detalle({ p, guardando, onCerrar, onGuardar, onEstado, onPagos }: {
 
   const sinCambios = vence === p.vence && nota === p.nota_interna;
 
-  const nPagos = pagosDe(p).length;
-  const hayAnteriores = Math.max(0, num(p.abonado) - pagosDe(p).reduce((a, x) => a + x.v, 0)) > 0;
-  const cantPagos = nPagos + (hayAnteriores ? 1 : 0);
 
   return (
     <div className="apz-modal" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Apartado de ${p.cliente}`}>
@@ -710,7 +717,7 @@ function Detalle({ p, guardando, onCerrar, onGuardar, onEstado, onPagos }: {
           </dl>
         </div>
 
-        <Seccion titulo={`Historial de abonos (${cantPagos})`}>
+        <Seccion titulo={`Historial de abonos (${cantPagos(p)})`}>
           <ListaPagos p={p} />
           <div className="apz-btns">
             <button type="button" onClick={onPagos}>
@@ -1049,6 +1056,8 @@ const CSS = `
 .apz a.apz-wa { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; padding: 0; border-radius: 50%; background: #25d366; border: 1px solid #25d366; color: #07240f; text-decoration: none; transition: filter .15s; }
 .apz a.apz-wa:hover { filter: brightness(.92); }
 .apz-acc .apz-ic, .apz .apz-ic { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; flex: 0 0 34px; border-radius: 50%; border: 1px solid #b08d3c; background: none; color: inherit; cursor: pointer; transition: background .15s, color .15s; }
+.apz .apz-ic { position: relative; }
+.apz .apz-cnt { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center; border-radius: 99px; background: #0b4a2e; color: #f3e2a6; border: 1.5px solid #fffdf8; font-size: 10px; font-weight: 800; line-height: 1; pointer-events: none; }
 .apz .apz-ic:hover { background: rgba(224,183,63,.2); }
 .apz .apz-ic.peligro { color: #a3261c; border-color: rgba(163,38,28,.55); }
 .apz .apz-ic.peligro:hover { background: #a3261c; color: #fff; }

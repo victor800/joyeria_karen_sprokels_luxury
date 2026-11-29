@@ -7,7 +7,11 @@ import {
   crearPersonalizado,
   listarPersonalizados,
   actualizarPersonalizado,
+  editarPersonalizado,
+  eliminarPersonalizado,
+  ErrorPersonalizado,
   ESTADOS_VALIDOS,
+  ESTADOS_PAGO,
   CLASES_VALIDAS,
   MODOS_ENTREGA,
   type Personalizado,
@@ -42,6 +46,12 @@ const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 const txt = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
 const enLista = <T extends string>(lista: readonly T[], v: string): v is T => (lista as readonly string[]).includes(v);
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const texto = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+const celular = (v: unknown) => {
+  let t = texto(v, 20).replace(/\D/g, '');
+  if (t.length === 12 && t.startsWith('57')) t = t.slice(2);
+  return t;
+};
 
 /** Sube la foto a Vercel Blob. Si falla, devuelve '' y la solicitud se guarda igual. */
 async function subirFoto(file: File): Promise<string> {
@@ -149,33 +159,87 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/* ─────────────────────────── ADMIN: actualizar ─────────────────────────── */
+/* ─────────────────────────── ADMIN: actualizar / editar ─────────────────────────── */
 export async function PATCH(req: NextRequest) {
   if (!(await esAdmin(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
-    const body = (await req.json()) as Partial<Personalizado> & { id?: string };
-    if (!body.id) return NextResponse.json({ error: 'Falta el id.' }, { status: 400 });
+    const body = (await req.json()) as Record<string, unknown>;
+    const id = texto(body.id, 40);
+    if (!id) return NextResponse.json({ error: 'Falta el id.' }, { status: 400 });
 
+    /* Corregir los datos del cliente y de la solicitud */
+    if (texto(body.accion, 20) === 'editar') {
+      const cliente = texto(body.cliente, 80);
+      const telefono = celular(body.telefono);
+      const correo = texto(body.correo, 120);
+      const idea = texto(body.idea, 1200);
+      const modoIn = texto(body.modo_entrega, 20);
+      const modo_entrega = enLista(MODOS_ENTREGA, modoIn) ? modoIn : '';
+      const direccion = texto(body.direccion, 160);
+
+      if (cliente.length < 2) return NextResponse.json({ error: 'Escribe el nombre del cliente.' }, { status: 400 });
+      if (telefono.length !== 10) return NextResponse.json({ error: 'El celular debe tener 10 dígitos.' }, { status: 400 });
+      if (correo && !/^\S+@\S+\.\S+$/.test(correo)) return NextResponse.json({ error: 'Revisa el correo.' }, { status: 400 });
+      if (idea.length < 3) return NextResponse.json({ error: 'Escribe la descripción de la solicitud.' }, { status: 400 });
+      if (modo_entrega && modo_entrega !== 'tienda' && !direccion) {
+        return NextResponse.json({ error: 'Indica la dirección.' }, { status: 400 });
+      }
+
+      const personalizado = await editarPersonalizado(id, {
+        cliente,
+        telefono,
+        correo,
+        tipo: texto(body.tipo, 120),
+        quilate: texto(body.quilate, 10),
+        idea,
+        modo_entrega,
+        direccion,
+      });
+      return NextResponse.json({ ok: true, personalizado });
+    }
+
+    /* Gestión: estado, nota, anticipo, entrega, precio y pago */
     const permitido: Partial<Personalizado> = {};
     if (typeof body.estado === 'string') {
       // Acepta los estados de joyas Y los del taller (en_reparacion incluido)
       if (!ESTADOS_PERMITIDOS.includes(body.estado)) {
         return NextResponse.json({ error: 'Estado inválido.' }, { status: 400 });
       }
-      permitido.estado = body.estado as Personalizado['estado'];
+      permitido.estado = body.estado;
+    }
+    if (typeof body.pago === 'string') {
+      if (!enLista(ESTADOS_PAGO, body.pago)) return NextResponse.json({ error: 'Estado de pago inválido.' }, { status: 400 });
+      permitido.pago = body.pago;
     }
     if (typeof body.nota === 'string') permitido.nota = body.nota.slice(0, 1000);
     if (typeof body.anticipo === 'string') permitido.anticipo = body.anticipo.replace(/\D/g, '').slice(0, 12);
+    if (typeof body.precio === 'string') permitido.precio = body.precio.replace(/\D/g, '').slice(0, 12);
     if (typeof body.entrega === 'string') permitido.entrega = body.entrega.slice(0, 10);
 
     if (!Object.keys(permitido).length) {
       return NextResponse.json({ error: 'No hay cambios para guardar.' }, { status: 400 });
     }
 
-    await actualizarPersonalizado(body.id, permitido);
-    return NextResponse.json({ ok: true, id: body.id, cambios: permitido });
+    await actualizarPersonalizado(id, permitido);
+    return NextResponse.json({ ok: true, id, cambios: permitido });
   } catch (e) {
+    if (e instanceof ErrorPersonalizado) return NextResponse.json({ error: e.message }, { status: 400 });
     console.error('PATCH /api/personalizados', e);
     return NextResponse.json({ error: 'No se pudo actualizar.', detalle: mensaje(e) }, { status: 500 });
+  }
+}
+
+/* ─────────────────────────── ADMIN: eliminar ─────────────────────────── */
+export async function DELETE(req: NextRequest) {
+  if (!(await esAdmin(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  try {
+    const id = texto(req.nextUrl.searchParams.get('id'), 40);
+    if (!id) return NextResponse.json({ error: 'Falta el id.' }, { status: 400 });
+    await eliminarPersonalizado(id);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    if (e instanceof ErrorPersonalizado) return NextResponse.json({ error: e.message }, { status: 400 });
+    console.error('DELETE /api/personalizados', e);
+    return NextResponse.json({ error: 'No se pudo eliminar.', detalle: mensaje(e) }, { status: 500 });
   }
 }

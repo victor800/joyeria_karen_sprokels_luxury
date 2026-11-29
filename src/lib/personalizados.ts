@@ -1,14 +1,15 @@
 // 📁 RUTA: src/lib/personalizados.ts   (REEMPLAZA TODO EL ARCHIVO)
-// Lee y escribe la pestaña "Personalizados" de Google Sheets (columnas A..N).
+// Lee y escribe la pestaña "Personalizados" de Google Sheets (columnas A..P).
 // clase, correo, modo_entrega y direccion NO tienen columna propia: se guardan dentro de
 // "tipo" e "idea" como texto legible y se recuperan al leer.
 // Las solicitudes del TALLER llevan id con prefijo "TAL-" para diferenciarlas.
+// Si la pestaña es de la versión anterior (A..N), se agregan solos los encabezados "precio" y "pago".
 
 import { google, type sheets_v4 } from 'googleapis';
 
 export const TAB = 'Personalizados';
 
-/** Orden EXACTO de las columnas A..N de la pestaña (fila 1 = encabezados) */
+/** Orden EXACTO de las columnas A..P de la pestaña (fila 1 = encabezados) */
 export const COLS = [
   'id',          // A  (taller: TAL-xxxxxxxx)
   'fecha',       // B
@@ -24,9 +25,11 @@ export const COLS = [
   'nota',        // L  nota INTERNA del joyero
   'anticipo',    // M
   'entrega',     // N  fecha estimada de entrega (la define el joyero)
+  'precio',      // O  precio acordado (COP) — lo pone el joyero al revisar el pedido
+  'pago',        // P  sin_pago | anticipo | pagado
 ] as const;
 
-const ULTIMA = 'N';
+const ULTIMA = 'P';
 
 /**
  * Estados aceptados.
@@ -42,6 +45,7 @@ export const ESTADOS_VALIDOS = [
   'listo',
   'entregado',
 ] as const;
+export const ESTADOS_PAGO = ['sin_pago', 'anticipo', 'pagado'] as const;
 export const CLASES_VALIDAS = ['personalizado', 'reparacion', 'general', 'taller'] as const;
 export const MODOS_ENTREGA = ['tienda', 'domicilio', 'envio'] as const;
 
@@ -56,6 +60,9 @@ export type Personalizado = Record<Col, string> & {
   modo_entrega: string;
   direccion: string;
 };
+
+/** Error de validación (se responde con 400 y el mensaje tal cual) */
+export class ErrorPersonalizado extends Error {}
 
 const PREFIJO_CLASE: Record<string, string> = {
   taller: 'Taller',
@@ -141,7 +148,7 @@ function sheets(): sheets_v4.Sheets {
 const SHEET_ID = () => credenciales().sheetId;
 const RANGO = (desde: string) => `'${TAB}'!${desde}:${ULTIMA}`;
 
-/** Crea la pestaña con encabezados si no existe (una sola vez por instancia). */
+/** Crea la pestaña con encabezados si no existe y completa los encabezados nuevos (una vez por instancia). */
 let pestanaLista: Promise<void> | null = null;
 
 function asegurarPestana(s: sheets_v4.Sheets): Promise<void> {
@@ -149,17 +156,22 @@ function asegurarPestana(s: sheets_v4.Sheets): Promise<void> {
     pestanaLista = (async () => {
       const meta = await s.spreadsheets.get({ spreadsheetId: SHEET_ID(), fields: 'sheets.properties.title' });
       const existe = meta.data.sheets?.some((h) => h.properties?.title === TAB);
-      if (existe) return;
-      await s.spreadsheets.batchUpdate({
-        spreadsheetId: SHEET_ID(),
-        requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] },
-      });
-      await s.spreadsheets.values.update({
-        spreadsheetId: SHEET_ID(),
-        range: `'${TAB}'!A1:${ULTIMA}1`,
-        valueInputOption: 'RAW',
-        requestBody: { values: [[...COLS]] },
-      });
+      if (!existe) {
+        await s.spreadsheets.batchUpdate({
+          spreadsheetId: SHEET_ID(),
+          requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] },
+        });
+      }
+      // Encabezados completos (también agrega "precio" y "pago" en hojas anteriores)
+      const h = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: `'${TAB}'!A1:${ULTIMA}1` });
+      if ((h.data.values?.[0]?.length ?? 0) < COLS.length) {
+        await s.spreadsheets.values.update({
+          spreadsheetId: SHEET_ID(),
+          range: `'${TAB}'!A1:${ULTIMA}1`,
+          valueInputOption: 'RAW',
+          requestBody: { values: [[...COLS]] },
+        });
+      }
     })().catch((e) => {
       pestanaLista = null; // reintenta en la próxima petición
       throw e;
@@ -182,6 +194,15 @@ function linea(idea: string, etiqueta: string): string {
   return m ? m[1].trim() : '';
 }
 
+/** Quita del texto de la solicitud las líneas que se guardan aparte (correo, entrega, dirección) */
+export function sinExtras(idea: string): string {
+  return idea
+    .split('\n')
+    .filter((l) => !/^(Correo|Entrega|Dirección): /.test(l))
+    .join('\n')
+    .trim();
+}
+
 function filaAObjeto(v: unknown[]): Personalizado {
   const base = Object.fromEntries(COLS.map((c, i) => [c, String(v[i] ?? '')])) as Record<Col, string>;
   const modoTxt = linea(base.idea, 'Entrega');
@@ -199,6 +220,32 @@ function objetoAFila(p: Record<Col, string>): string[] {
   return COLS.map((c) => p[c] ?? '');
 }
 
+function armarTipo(clase: string, tipoBase: string): string {
+  const prefijo = PREFIJO_CLASE[clase];
+  const t = tipoBase.trim();
+  return prefijo ? (t ? `${prefijo} · ${t}` : prefijo) : t;
+}
+
+function armarIdea(texto: string, p: { correo?: string; modo_entrega?: string; direccion?: string }): string {
+  const extras = [
+    p.correo ? `Correo: ${p.correo}` : '',
+    p.modo_entrega ? `Entrega: ${ETIQUETA_MODO[p.modo_entrega] ?? p.modo_entrega}` : '',
+    p.direccion ? `Dirección: ${p.direccion}` : '',
+  ].filter(Boolean);
+  return [texto.trim(), extras.join('\n')].filter(Boolean).join('\n\n');
+}
+
+/** Ubica la fila de un encargo por su id */
+async function buscar(s: sheets_v4.Sheets, id: string): Promise<{ idx: number; fila: Record<Col, string> }> {
+  await asegurarPestana(s);
+  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
+  const filas = r.data.values ?? [];
+  const idx = filas.findIndex((v) => v[0] === id);
+  if (idx < 0) throw new ErrorPersonalizado('Encargo no encontrado');
+  const fila = Object.fromEntries(COLS.map((c, i) => [c, String(filas[idx][i] ?? '')])) as Record<Col, string>;
+  return { idx, fila };
+}
+
 /* ─────────────────────────── API pública ─────────────────────────── */
 
 export async function crearPersonalizado(p: Partial<Personalizado>): Promise<Personalizado> {
@@ -206,16 +253,8 @@ export async function crearPersonalizado(p: Partial<Personalizado>): Promise<Per
   await asegurarPestana(s);
 
   const clase = p.clase && (CLASES_VALIDAS as readonly string[]).includes(p.clase) ? p.clase : 'personalizado';
-  const prefijo = PREFIJO_CLASE[clase];
-  const tipoBase = (p.tipo ?? '').trim();
-  const tipo = prefijo ? (tipoBase ? `${prefijo} · ${tipoBase}` : prefijo) : tipoBase;
-
-  const extras = [
-    p.correo ? `Correo: ${p.correo}` : '',
-    p.modo_entrega ? `Entrega: ${ETIQUETA_MODO[p.modo_entrega] ?? p.modo_entrega}` : '',
-    p.direccion ? `Dirección: ${p.direccion}` : '',
-  ].filter(Boolean);
-  const idea = [(p.idea ?? '').trim(), extras.join('\n')].filter(Boolean).join('\n\n');
+  const tipo = armarTipo(clase, p.tipo ?? '');
+  const idea = armarIdea(p.idea ?? '', p);
 
   const base = crypto.randomUUID().slice(0, 8);
   const fila: Record<Col, string> = {
@@ -233,6 +272,8 @@ export async function crearPersonalizado(p: Partial<Personalizado>): Promise<Per
     nota: '',
     anticipo: '',
     entrega: '',
+    precio: '',
+    pago: 'sin_pago',
   };
 
   // 'RAW' guarda el texto tal cual: nada de lo que escriba el cliente se ejecuta como fórmula.
@@ -258,34 +299,88 @@ export async function listarPersonalizados(tienda?: string): Promise<Personaliza
 }
 
 /**
- * Actualiza solo los campos editables (estado, nota, anticipo, entrega).
- * Escribe únicamente las columnas K..N de la fila: así no pisa el resto de la fila
+ * Actualiza solo los campos de gestión (estado, nota, anticipo, entrega, precio, pago).
+ * Escribe únicamente las columnas K..P de la fila: así no pisa el resto de la fila
  * si alguien edita la hoja o entra otra solicitud mientras se guarda.
  */
 export async function actualizarPersonalizado(id: string, cambios: Partial<Personalizado>): Promise<void> {
   const s = sheets();
-  await asegurarPestana(s);
+  const { idx, fila } = await buscar(s, id);
 
-  // Solo se lee la columna A para ubicar la fila (más rápido que leer toda la hoja)
-  const r = await s.spreadsheets.values.get({
-    spreadsheetId: SHEET_ID(),
-    range: `'${TAB}'!A2:N`,
-  });
-  const filas = r.data.values ?? [];
-  const idx = filas.findIndex((v) => v[0] === id);
-  if (idx < 0) throw new Error('Encargo no encontrado');
-
-  const actual = Object.fromEntries(COLS.map((c, i) => [c, String(filas[idx][i] ?? '')])) as Record<Col, string>;
-  const nuevo: Record<Col, string> = { ...actual };
-  for (const c of ['estado', 'nota', 'anticipo', 'entrega'] as const) {
+  const nuevo: Record<Col, string> = { ...fila };
+  for (const c of ['estado', 'nota', 'anticipo', 'entrega', 'precio', 'pago'] as const) {
     if (typeof cambios[c] === 'string') nuevo[c] = cambios[c] as string;
   }
+  if (!nuevo.pago) nuevo.pago = 'sin_pago';
 
   const n = idx + 2; // +1 por encabezado, +1 porque Sheets cuenta desde 1
   await s.spreadsheets.values.update({
     spreadsheetId: SHEET_ID(),
-    range: `'${TAB}'!K${n}:N${n}`, // estado, nota, anticipo, entrega
+    range: `'${TAB}'!K${n}:P${n}`, // estado, nota, anticipo, entrega, precio, pago
     valueInputOption: 'RAW',
-    requestBody: { values: [[nuevo.estado, nuevo.nota, nuevo.anticipo, nuevo.entrega]] },
+    requestBody: { values: [[nuevo.estado, nuevo.nota, nuevo.anticipo, nuevo.entrega, nuevo.precio, nuevo.pago]] },
+  });
+}
+
+export type EdicionPersonalizado = {
+  cliente: string;
+  telefono: string;
+  correo: string;
+  tipo: string;
+  quilate: string;
+  idea: string;
+  modo_entrega: string;
+  direccion: string;
+};
+
+/** Corrige los datos del cliente y de la solicitud (columnas D..H) y devuelve el encargo guardado. */
+export async function editarPersonalizado(id: string, d: EdicionPersonalizado): Promise<Personalizado> {
+  const s = sheets();
+  const { idx, fila } = await buscar(s, id);
+
+  const clase = claseDesde(fila.id, fila.tipo);
+  const nuevo: Record<Col, string> = {
+    ...fila,
+    cliente: d.cliente,
+    telefono: d.telefono,
+    tipo: armarTipo(clase, d.tipo),
+    quilate: d.quilate,
+    idea: armarIdea(sinExtras(d.idea), {
+      correo: d.correo,
+      modo_entrega: d.modo_entrega,
+      direccion: d.modo_entrega === 'tienda' ? '' : d.direccion,
+    }),
+  };
+
+  const n = idx + 2;
+  await s.spreadsheets.values.update({
+    spreadsheetId: SHEET_ID(),
+    range: `'${TAB}'!D${n}:H${n}`, // cliente, telefono, tipo, quilate, idea
+    valueInputOption: 'RAW',
+    requestBody: { values: [[nuevo.cliente, nuevo.telefono, nuevo.tipo, nuevo.quilate, nuevo.idea]] },
+  });
+
+  return filaAObjeto(objetoAFila(nuevo));
+}
+
+/** Elimina la fila del encargo de la hoja. */
+export async function eliminarPersonalizado(id: string): Promise<void> {
+  const s = sheets();
+  const { idx } = await buscar(s, id);
+  const meta = await s.spreadsheets.get({ spreadsheetId: SHEET_ID(), fields: 'sheets.properties' });
+  const hoja = meta.data.sheets?.find((h) => h.properties?.title === TAB)?.properties;
+  if (hoja?.sheetId === undefined || hoja.sheetId === null) throw new Error('No se encontró la pestaña de personalizados');
+
+  await s.spreadsheets.batchUpdate({
+    spreadsheetId: SHEET_ID(),
+    requestBody: {
+      requests: [
+        {
+          deleteDimension: {
+            range: { sheetId: hoja.sheetId, dimension: 'ROWS', startIndex: idx + 1, endIndex: idx + 2 },
+          },
+        },
+      ],
+    },
   });
 }
