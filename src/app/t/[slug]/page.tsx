@@ -39,7 +39,7 @@ type Params = { params: Promise<{ slug: string }> };
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
 /** Los 3 videos del hero se reproducen uno tras otro en bucle. Deben estar en /public con estos nombres (cámbialos por los tuyos). */
-const VIDEOS_HERO = ['/sprokel.mp4', '/sprokel2.mp4', '/sprokel3.mp4'];
+const VIDEOS_HERO = ['/sprokel.mp4', '/exhibicion40.mp4', '/exhibicion41.mp4'];
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
 const FOTO_BANNER = '/pieza13.jpeg';
 const LOGO_JKS = '/logo-jks.jpeg';
