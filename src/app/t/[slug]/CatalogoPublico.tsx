@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { rutaFoto } from '@/lib/foto-url';
 import { ArmaMalla, type DatosMalla } from './SeccionesTaller';   // ⟵ el taller ya no va aquí
+import AnalyticsTracker, { track } from '@/components/analitica/AnalyticsTracker';   // ⟵ ANALÍTICA: recolector de visitas y clics
 
 export type VarianteP = { tamano: string; peso: string; stock: number; precio: number; fotos: string[] };
 export type PrendaP = {
@@ -94,6 +95,9 @@ const etiquetaCat = (k: string) => {
   if (!t) return 'Otras piezas';
   return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 };
+
+/** ⟵ ANALÍTICA: datos de una pieza para los reportes */
+const datosPieza = (p: PrendaP) => ({ id: p.id, nombre: p.nombre, cat: etiquetaCat(p.categoria) });
 
 const rangoCat = (clave: string) => {
   const i = ORDEN_CAT.indexOf(clave);
@@ -694,6 +698,7 @@ function Separar({ p, idxIni, tienda, slug, wa, onCerrar }: {
       ].filter(Boolean).join('\n');
       const sep = wa.includes('?') ? '&' : '?';
       setListo({ id, vence: fechaApartado(dias), link: wa !== '#' ? `${wa}${sep}text=${encodeURIComponent(msg)}` : '#' });
+      track('separar', datosPieza(p));   // ⟵ ANALÍTICA
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar el apartado');
     } finally {
@@ -871,6 +876,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         qty: Math.min(v.stock, cantidad), max: v.stock, foto: srcFoto(v.fotos[0]),
       }]);
     }
+    track('carrito', datosPieza(p));   // ⟵ ANALÍTICA
     avisar('Agregado al carrito');
   };
 
@@ -898,6 +904,13 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
     if (id && prendas.some((p) => p.id === id)) setFicha(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* ⟵ ANALÍTICA: cada vez que se abre la ficha de una joya (desde la rueda, la lista, un enlace o "siguiente") */
+  useEffect(() => {
+    if (!ficha) return;
+    const p = prendas.find((x) => x.id === ficha);
+    if (p) track('ver_prenda', datosPieza(p));
+  }, [ficha]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Abre el formulario de apartado para una pieza (y la variante elegida) */
   const abrirSeparar = (p: PrendaP, v: VarianteP) => {
     setFicha(null);
@@ -916,6 +929,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         qty: 1, max: 5, foto: d.foto,
       }]);
     }
+    track('carrito', { id: ID_MALLA, nombre: d.nombre, cat: 'Manilla a medida' });   // ⟵ ANALÍTICA
     avisar('Manilla agregada al carrito');
   };
 
@@ -947,6 +961,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         body: JSON.stringify({ id: p.id, accion: on ? 'like' : 'unlike' }),
       });
       if (!r.ok) throw new Error(String(r.status));
+      track(on ? 'like' : 'unlike', datosPieza(p));   // ⟵ ANALÍTICA: solo si el servidor lo guardó
       const d = (await r.json().catch(() => null)) as { total?: number } | null;
       if (typeof d?.total === 'number') setConteos((c) => ({ ...c, [p.id]: d.total as number }));
     } catch (e) {
@@ -982,9 +997,12 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
   useEffect(() => {
     const elegir = (hash: string) => {
       if (!hash.startsWith('#cat-')) return;
-      setCat(decodeURIComponent(hash.slice(5)));
+      const clave = decodeURIComponent(hash.slice(5));
+      setCat(clave);
       setVista('catalogo');
       setVerTodas(false);
+      const p = prendas.find((x) => claveCat(x.categoria) === clave);   // ⟵ ANALÍTICA
+      if (p) track('categoria', { nombre: etiquetaCat(p.categoria) });
     };
     const clic = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.('a[href^="#cat-"]');
@@ -995,7 +1013,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
     document.addEventListener('click', clic);
     window.addEventListener('hashchange', cambio);
     return () => { document.removeEventListener('click', clic); window.removeEventListener('hashchange', cambio); };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const etiquetaActual = cat === 'todas' ? 'Colección' : categorias.find((c) => c.clave === cat)?.etiqueta ?? 'Colección';
 
@@ -1079,6 +1097,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
       const codigo = String(d.codigo ?? '');
       const tot = Number(d.total) || total;
       setListo({ codigo, total: tot, link: waOk ? pedido(codigo, tot) : '#' });
+      track('pedido', { total: tot, codigo });   // ⟵ ANALÍTICA
       persistir([]);
       quitarCupon();
       // el carrito queda limpio, también los datos de envío (no se precargan en el siguiente pedido)
@@ -1120,6 +1139,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
 
   return (
     <>
+      <AnalyticsTracker />{/* ⟵ ANALÍTICA: mide visitas, secciones, clics y velocidad de toda la tienda */}
       <style>{`
         /* ── Pestañas ── */
         .mc-tabs { display: flex; gap: 6px; width: fit-content; max-width: 100%; margin: 0 auto 22px; padding: 5px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(224,183,63,.28); }
@@ -1449,7 +1469,12 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
                 <ul className="rd-cats" aria-label="Categorías">
                   {categorias.map((c) => (
                     <li key={c.clave}>
-                      <button type="button" aria-pressed={c.clave === cat} onClick={() => { setCat(c.clave); setVerTodas(false); }}>
+                      <button type="button" aria-pressed={c.clave === cat}
+                        onClick={() => {
+                          setCat(c.clave);
+                          setVerTodas(false);
+                          if (c.clave !== 'todas') track('categoria', { nombre: c.etiqueta });   // ⟵ ANALÍTICA
+                        }}>
                         {c.etiqueta}
                         <sup>{c.clave === 'todas' ? prendas.length : prendas.filter((p) => claveCat(p.categoria) === c.clave).length}</sup>
                       </button>

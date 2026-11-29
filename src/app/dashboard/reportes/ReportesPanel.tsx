@@ -24,6 +24,7 @@ const TABS: { id: Tab; t: string }[] = [
 
 type Props = {
   a: Analitica;
+  nombres: Record<string, string>;
   ventas: VentasDatos | null;
   almacen: { tipo: 'redis' | 'archivo'; persistente: boolean };
   demo: boolean;
@@ -169,21 +170,22 @@ function Audiencia({ a }: { a: Analitica }) {
 
 /* ───────── Pestaña: Joyas y catálogo ───────── */
 
-const SNIPPET = `// En cada tarjeta de joya de CatalogoPublico.tsx:
-<article data-track="ver_prenda" data-id={p.id} data-nombre={p.nombre} data-cat={p.categoria}>
-
-// En el botón del corazón:
-<button data-track="like" data-id={p.id} data-nombre={p.nombre} data-cat={p.categoria}>
-
-// En el botón de la bolsa / carrito:
-<button data-track="carrito" data-id={p.id} data-nombre={p.nombre} data-cat={p.categoria}>
-
-// Al confirmar un pedido (cualquier componente cliente):
-import { track } from '@/components/analitica/AnalyticsTracker';
-track('pedido', { total: 250000 });`;
-
-function Catalogo({ a }: { a: Analitica }) {
+function Catalogo({ a, nombres }: { a: Analitica; nombres: Record<string, string> }) {
   const [orden, setOrden] = useState<'vistas' | 'likes' | 'carrito'>('vistas');
+  // Me gusta acumulados desde siempre (los mismos que muestra la tienda)
+  const [historico, setHistorico] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    fetch('/api/likes', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { likes?: Record<string, number> } | null) => { if (d?.likes) setHistorico(d.likes); })
+      .catch(() => {});
+  }, []);
+  const nombreDe = (id: string) => nombres[id] || a.prendas.find((x) => x.id === id)?.nombre || `Pieza ${id}`;
+  const topHistorico = useMemo(
+    () => Object.entries(historico ?? {}).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]).slice(0, 10),
+    [historico],
+  );
+  const totalHistorico = topHistorico.length ? Object.values(historico ?? {}).reduce((s, n) => s + n, 0) : 0;
   const t = a.t;
   const lista = useMemo(() => [...a.prendas].sort((x, y) => y[orden] - x[orden]).slice(0, 12), [a.prendas, orden]);
   const maxV = Math.max(1, ...lista.map((x) => x[orden]));
@@ -226,12 +228,13 @@ function Catalogo({ a }: { a: Analitica }) {
               </div>
             </>
           ) : (
-            <div className="an-guia">
-              <p>Todavía no hay datos de joyas. La tienda ya mide visitas, secciones y clics a WhatsApp por sí sola; para saber qué joya ve, guarda o agrega cada cliente, marca los elementos del catálogo con <code>data-track</code>:</p>
-              <pre>{SNIPPET}</pre>
-              <p>Si me pasas <code>CatalogoPublico.tsx</code> lo dejo conectado, incluido un corazón de “me gusta” si aún no lo tiene.</p>
-            </div>
+            <Vacio>Todavía nadie abrió una joya en este período. Apenas un cliente toque una pieza, la agregue al carrito o le dé me gusta, aparecerá aquí.</Vacio>
           )}
+        </Panel>
+        <Panel t="Me gusta de siempre" sub={totalHistorico ? `${fmtN(totalHistorico)} en total desde que abriste la tienda` : 'Acumulado de todos los tiempos'}>
+          {topHistorico.length
+            ? <Barras items={topHistorico.map(([id, n]) => ({ k: nombreDe(id), n }))} color="#d9526b" />
+            : <Vacio>Aún no hay me gusta guardados.</Vacio>}
         </Panel>
         <Panel t="Colecciones" sub="Vistas de joyas y toques en cada colección"><Barras items={a.categorias.map((c) => ({ k: c.k, n: c.vistas + c.clics }))} /></Panel>
         <Panel t="Promociones" sub="Veces que abrieron cada promoción"><Barras items={a.promos} vacio="Sin interacción con promociones en este período." /></Panel>
@@ -251,6 +254,7 @@ function Conversion({ a }: { a: Analitica }) {
         <Kpi t="Clics a WhatsApp" v={fmtN(t.wa)} delta={<Delta a={t.wa} b={a.prev.wa} />} />
         <Kpi t="Cotizaciones" v={fmtN(t.cotizar)} sub="a medida o reparación" delta={<Delta a={t.cotizar} b={a.prev.cotizar} />} />
         <Kpi t="Pedidos desde la web" v={fmtN(t.pedidos)} delta={<Delta a={t.pedidos} b={a.prev.pedidos} />} />
+        <Kpi t="Piezas separadas" v={fmtN(t.separar)} sub="apartados de 20 a 30 días" delta={<Delta a={t.separar} b={a.prev.separar} />} />
         <Kpi t="Clics a Instagram" v={fmtN(t.ig)} delta={<Delta a={t.ig} b={a.prev.ig} />} />
       </div>
       <div className="an-grid">
@@ -424,6 +428,7 @@ function textoEvento(x: Evento): string {
     case 'like': return `Le dio me gusta a ${n || 'una joya'}`;
     case 'unlike': return `Quitó el me gusta de ${n || 'una joya'}`;
     case 'carrito': return `Agregó ${n || 'una joya'} al carrito`;
+    case 'separar': return `Separó ${n || 'una joya'}`;
     case 'wa': return 'Abrió WhatsApp';
     case 'ig': return 'Abrió tu Instagram';
     case 'cotizar': return `Pidió cotización (${TIPO_COT[String(x.d?.tipo ?? 'general')] ?? 'general'})`;
@@ -482,7 +487,7 @@ function exportarCSV(a: Analitica) {
 
 /* ───────── Panel principal ───────── */
 
-export default function ReportesPanel({ a, ventas, almacen, demo }: Props) {
+export default function ReportesPanel({ a, nombres, ventas, almacen, demo }: Props) {
   const [tab, setTab] = useState<Tab>('resumen');
   const [cargando, ir] = useTransition();
   const router = useRouter();
@@ -553,7 +558,7 @@ export default function ReportesPanel({ a, ventas, almacen, demo }: Props) {
         <div className="an-cuerpo">
           {tab === 'resumen' && <Resumen a={a} ventas={ventas} />}
           {tab === 'audiencia' && <Audiencia a={a} />}
-          {tab === 'catalogo' && <Catalogo a={a} />}
+          {tab === 'catalogo' && <Catalogo a={a} nombres={nombres} />}
           {tab === 'conversion' && <Conversion a={a} />}
           {tab === 'rendimiento' && <Rendimiento a={a} />}
           {tab === 'ventas' && <Ventas v={ventas} />}

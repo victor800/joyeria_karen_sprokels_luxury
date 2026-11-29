@@ -88,8 +88,8 @@ function p75(a: number[]): number {
   return s[Math.min(s.length - 1, Math.ceil(s.length * 0.75) - 1)];
 }
 
-const INTERACCION = new Set(['ver_prenda', 'like', 'carrito', 'wa', 'ig', 'cotizar', 'pedido', 'categoria', 'promo']);
-const CONTACTO = new Set(['wa', 'cotizar', 'pedido']);
+const INTERACCION = new Set(['ver_prenda', 'like', 'carrito', 'wa', 'ig', 'cotizar', 'pedido', 'separar', 'categoria', 'promo']);
+const CONTACTO = new Set(['wa', 'cotizar', 'pedido', 'separar']);
 
 type S = {
   v: string; dev: string; nav: string; os: string; pais: string; ciudad: string; fuente: string;
@@ -148,7 +148,7 @@ function totales(evs: Evento[]): Totales {
     visitantes: vis.size, sesiones: n, vistas: pvs, nuevos: nuevos.size, recurrentes: Math.max(0, vis.size - nuevos.size),
     rebote: n ? (rebotes / n) * 100 : 0, duracion: segN ? segSum / segN : 0, ppses: n ? pvs / n : 0,
     conversion: n ? (contactos / n) * 100 : 0,
-    wa: c('wa'), ig: c('ig'), cotizar: c('cotizar'), pedidos: c('pedido'), carrito: c('carrito'),
+    wa: c('wa'), ig: c('ig'), cotizar: c('cotizar'), pedidos: c('pedido'), separar: c('separar'), carrito: c('carrito'),
     likes: Math.max(0, c('like') - c('unlike')), verPrenda: c('ver_prenda'),
   };
 }
@@ -272,7 +272,7 @@ export function resumirAnalitica(todos: Evento[], rango: Rango): Analitica {
     if (x.e !== 'pv' || x.t < ahora - 30 * 60_000) return;
     porMinuto[29 - Math.min(29, Math.floor((ahora - x.t) / 60_000))]++;
   });
-  const VISIBLES = new Set(['pv', 'ver_prenda', 'like', 'unlike', 'carrito', 'wa', 'ig', 'cotizar', 'pedido', 'categoria', 'promo']);
+  const VISIBLES = new Set(['pv', 'ver_prenda', 'like', 'unlike', 'carrito', 'wa', 'ig', 'cotizar', 'pedido', 'separar', 'categoria', 'promo']);
   const ultimos = todos.filter((x) => VISIBLES.has(x.e)).slice(-30).reverse();
 
   const t = totales(evs);
@@ -350,6 +350,12 @@ export function generarDemo(): Evento[] {
       const nuevo = !vistos.has(v); vistos.add(v);
       push('pv', 0, { fuente: pick(FUENTES), nuevo: nuevo ? 1 : 0 });
       let seg = 8 + Math.floor(rnd() * 40);
+      if (rnd() < 0.3) { // visita que se va enseguida
+        push('tiempo', 3000, { seg: 3 + Math.floor(rnd() * 9) });
+        const lcp0 = Math.round((dev === 'escritorio' ? 1400 : 2300) * Math.exp((rnd() - 0.4) * 0.9));
+        push('vital', 100, { lcp: lcp0, fcp: Math.round(lcp0 * 0.55), ttfb: Math.round(500 * Math.exp((rnd() - 0.4) * 0.8)), cls: Math.round(rnd() * rnd() * 220), net: dev === 'escritorio' ? '4g' : pick(['4g', '4g', '3g']) });
+        continue;
+      }
       if (rnd() < 0.85) push('scroll', 4000, { p: 25 });
       if (rnd() < 0.6) { push('scroll', 5000, { p: 50 }); push('seccion', 100, { id: 'catalogo' }); seg += 30; }
       if (rnd() < 0.35) { push('scroll', 6000, { p: 75 }); push('seccion', 100, { id: pick(['hans', 'atelier', 'taller', 'tallas-bloque']) }); seg += 40; }
@@ -364,6 +370,7 @@ export function generarDemo(): Evento[] {
       }
       if (rnd() < 0.1) push('wa', 2000, { donde: pick(['flotante', 'catalogo', 'contacto', 'atelier']) });
       if (rnd() < 0.035) push('cotizar', 1000, { tipo: pick(['personalizado', 'reparacion']) });
+      if (rnd() < 0.012) { const [id, nombre, cat] = pick(PR); push('separar', 1500, { id, nombre, cat }); }
       if (rnd() < 0.02) push('pedido', 2000, { total: 180000 + Math.floor(rnd() * 900000) });
       if (rnd() < 0.04) push('ig', 1000, { donde: 'contacto' });
       push('tiempo', 500, { seg });

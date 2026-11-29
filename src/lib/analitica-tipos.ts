@@ -22,7 +22,7 @@ export type Evento = {
 export const EVENTOS_VALIDOS: readonly string[] = [
   'pv', 'seccion', 'scroll', 'tiempo', 'vital',
   'ver_prenda', 'like', 'unlike', 'carrito', 'categoria', 'promo',
-  'wa', 'ig', 'cotizar', 'pedido', 'click',
+  'wa', 'ig', 'cotizar', 'pedido', 'separar', 'click',
 ];
 
 export type Rango = 'hoy' | '7d' | '30d' | '90d';
@@ -65,7 +65,7 @@ export type Conteo = { k: string; n: number };
 export type Totales = {
   visitantes: number; sesiones: number; vistas: number; nuevos: number; recurrentes: number;
   rebote: number; duracion: number; ppses: number; conversion: number;
-  wa: number; ig: number; cotizar: number; pedidos: number; carrito: number; likes: number; verPrenda: number;
+  wa: number; ig: number; cotizar: number; pedidos: number; separar: number; carrito: number; likes: number; verPrenda: number;
 };
 export type PrendaStat = { id: string; nombre: string; cat: string; vistas: number; likes: number; carrito: number };
 export type MetricaRes = { n: number; p75: number; bueno: number; mejorable: number; malo: number };

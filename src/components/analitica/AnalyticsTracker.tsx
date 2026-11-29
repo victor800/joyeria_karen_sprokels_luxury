@@ -19,6 +19,7 @@ let cola: Item[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let ids: { v: string; s: string; nuevo: boolean } | null = null;
 let activo = false;
+let montado = false; // evita contar dos veces si el recolector aparece en más de un sitio
 
 const uid = () =>
   (typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -82,7 +83,8 @@ const dondeEstoy = (el: Element) => (el.closest('section[id], footer[id], header
 
 export default function AnalyticsTracker() {
   useEffect(() => {
-    if (!iniciar()) return;
+    if (montado || !iniciar()) return;
+    montado = true;
     const limpiar: (() => void)[] = [];
 
     /* Visita */
@@ -198,7 +200,7 @@ export default function AnalyticsTracker() {
       window.removeEventListener('pagehide', cerrar);
     });
 
-    return () => limpiar.forEach((f) => f());
+    return () => { montado = false; limpiar.forEach((f) => f()); };
   }, []);
 
   return null;
