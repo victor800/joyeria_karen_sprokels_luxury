@@ -50,6 +50,17 @@ const TODOS_ESTADOS: Est[] = [
   { v: 'entregado', l: 'Entregado' },
 ];
 
+/** Estados que cuentan como "En proceso" */
+const EN_PROCESO = ['en_diseno', 'en_fabricacion', 'en_reparacion'];
+
+/** Tarjetas de resumen (también sirven de filtro rápido) */
+const KPIS: Est[] = [
+  { v: 'nuevo', l: 'Nuevos' },
+  { v: 'cotizado', l: 'Cotizados' },
+  { v: 'en_proceso', l: 'En proceso' },
+  { v: 'listo', l: 'Listos para entrega' },
+];
+
 /** Estado de pago */
 const PAGOS: Est[] = [
   { v: 'sin_pago', l: 'Sin pago' },
@@ -71,6 +82,7 @@ const MODOS: Record<string, string> = {
 };
 
 const TAMANOS = [10, 20, 50];
+const CLAVE_LEIDOS = 'pzd-leidos';
 
 const etiqueta = (v: string) => TODOS_ESTADOS.find((e) => e.v === v)?.l ?? v;
 const etiquetaClase = (v: string) => CLASES.find((c) => c.v === v)?.l ?? 'Joya a medida';
@@ -178,6 +190,10 @@ const IcWhatsApp = () => (
 const IcEditar = () => (<Ico><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="m13.5 6.5 4 4" /></Ico>);
 const IcBorrar = () => (<Ico><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" /></Ico>);
 const IcMensaje = () => (<Ico size={14}><path d="M4 5h16v11H9l-5 4V5z" /></Ico>);
+const IcBuscar = () => (<Ico><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Ico>);
+const IcRefrescar = () => (<Ico><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></Ico>);
+const IcSonido = () => (<Ico><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></Ico>);
+const IcCampana = () => (<Ico size={14}><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z" /><path d="M10 21h4" /></Ico>);
 
 /* ───────────────────────── Piezas pequeñas reutilizables ───────────────────────── */
 
@@ -281,6 +297,23 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [estadoLote, setEstadoLote] = useState('');
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
+
+  /** Mensajes ya abiertos en este navegador (quita el círculo de "Ver mensaje") */
+  const [leidos, setLeidos] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      const g = localStorage.getItem(CLAVE_LEIDOS);
+      if (g) setLeidos(new Set(JSON.parse(g) as string[]));
+    } catch {}
+  }, []);
+  const marcarLeido = (id: string) =>
+    setLeidos((prev) => {
+      if (prev.has(id)) return prev;
+      const n = new Set(prev);
+      n.add(id);
+      try { localStorage.setItem(CLAVE_LEIDOS, JSON.stringify([...n].slice(-500))); } catch {}
+      return n;
+    });
 
   const conocidos = useRef<Set<string> | null>(null); // ids ya vistos (null = primera carga)
   const enCurso = useRef(false);
@@ -532,6 +565,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
 
   const abrir = (p: Personalizado, tipo: TipoModal) => {
     marcarVisto(p.id);
+    if (tipo === 'mensaje') marcarLeido(p.id);
     setModal({ tipo, id: p.id });
   };
 
@@ -547,12 +581,21 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
 
   const cuenta = (e: string) => rows.filter((r) => r.estado === e).length;
   const cuentaClase = (c: string) => rows.filter((r) => (r.clase || 'personalizado') === c).length;
-  const enProceso = rows.filter((r) => ['en_diseno', 'en_fabricacion', 'en_reparacion'].includes(r.estado)).length;
+  const enProceso = rows.filter((r) => EN_PROCESO.includes(r.estado)).length;
+
+  const hayFiltros = filtro !== 'todos' || clase !== 'todas' || busca.trim() !== '';
+  const limpiarFiltros = () => {
+    setFiltro('todos');
+    setClase('todas');
+    setBusca('');
+  };
 
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return rows.filter((p) => {
-      if (filtro !== 'todos' && p.estado !== filtro) return false;
+      if (filtro === 'en_proceso') {
+        if (!EN_PROCESO.includes(p.estado)) return false;
+      } else if (filtro !== 'todos' && p.estado !== filtro) return false;
       if (clase !== 'todas' && (p.clase || 'personalizado') !== clase) return false;
       if (!q) return true;
       return [p.cliente, p.idea, p.tipo, p.telefono, p.id, p.correo].some((x) => (x ?? '').toLowerCase().includes(q));
@@ -618,12 +661,18 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
     </div>
   );
 
-  /** Solo el botón: el texto de la solicitud se ve dentro del popup "Ver mensaje" */
-  const Resumen = ({ p }: { p: Personalizado }) => (
-    <button type="button" className="pzd-vermsg" onClick={() => abrir(p, 'mensaje')} aria-label={`Ver mensaje de ${p.cliente}`}>
-      <IcMensaje /> Ver mensaje
-    </button>
-  );
+  /** Solo el botón: el texto se ve dentro del popup. Círculo "1" mientras el mensaje no se haya abierto. */
+  const Resumen = ({ p }: { p: Personalizado }) => {
+    const tiene = !!parsearIdea(p.idea).texto;
+    const sinLeer = tiene && !leidos.has(p.id);
+    return (
+      <button type="button" className={`pzd-vermsg${tiene ? '' : ' vacio'}`} onClick={() => abrir(p, 'mensaje')}
+        aria-label={sinLeer ? `Ver mensaje de ${p.cliente}, 1 sin leer` : `Ver mensaje de ${p.cliente}`}>
+        <IcMensaje /> {tiene ? 'Ver mensaje' : 'Sin mensaje'}
+        {sinLeer && <span className="pzd-msg-n" aria-hidden>1</span>}
+      </button>
+    );
+  };
 
   /** Bloque de cobro: precio, estado de pago, anticipo y saldo */
   const Cobro = ({ p }: { p: Personalizado }) => (
@@ -652,53 +701,84 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
         </div>
       )}
 
-      <div className="pzd-kpis">
-        <div><small>Nuevos</small><b>{cuenta('nuevo')}</b></div>
-        <div><small>Cotizados</small><b>{cuenta('cotizado')}</b></div>
-        <div><small>En proceso</small><b>{enProceso}</b></div>
-        <div><small>Listos para entrega</small><b>{cuenta('listo')}</b></div>
+      {/* ───── Resumen: cada tarjeta filtra por su estado (clic de nuevo para quitar) ───── */}
+      <div className="pzd-kpis" role="group" aria-label="Resumen por estado">
+        {KPIS.map((k) => {
+          const n = k.v === 'en_proceso' ? enProceso : cuenta(k.v);
+          const on = filtro === k.v;
+          return (
+            <button key={k.v} type="button" className={`pzd-kpi${on ? ' on' : ''}`} aria-pressed={on}
+              onClick={() => setFiltro(on ? 'todos' : k.v)}>
+              <small>{k.l}</small>
+              <b>{n}</b>
+              <span>{on ? 'Filtrando · quitar' : 'Ver solo estos'}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="pzd-sync">
-        <span className={`pzd-punto ${sesionVencida ? 'off' : ''}`} aria-hidden />
-        <span>
-          {sesionVencida
-            ? 'Actualización detenida'
-            : ultima
-              ? `Actualizado ${horaCorta(ultima)} · se refresca cada ${INTERVALO_MS / 1000} s`
-              : 'Conectando…'}
-        </span>
-        <button type="button" onClick={() => cargar()} disabled={actualizando}>
-          {actualizando ? 'Actualizando…' : 'Actualizar'}
-        </button>
-        {permiso === 'default' && (
-          <button type="button" className="pzd-activar" onClick={activarAvisos}>🔔 Activar avisos</button>
-        )}
-        {permiso === 'granted' && <span className="pzd-ok">🔔 Avisos activados</span>}
-        {permiso === 'denied' && <span className="pzd-off">Avisos bloqueados: actívalos en el candado de la barra de direcciones</span>}
-        <button type="button" onClick={() => { desbloquearAudio(); sonarCampana(); }}>Probar sonido</button>
-      </div>
+      {/* ───── Barra de filtros ───── */}
+      <section className="pzd-tool" aria-label="Filtros de solicitudes">
+        <div className="pzd-tool-cab">
+          <div className="pzd-tool-tit">
+            <b>{lista.length} {lista.length === 1 ? 'solicitud' : 'solicitudes'}</b>
+            <span className="pzd-sync-tx">
+              <span className={`pzd-punto ${sesionVencida ? 'off' : ''}`} aria-hidden />
+              {sesionVencida
+                ? 'Actualización detenida'
+                : ultima
+                  ? `Actualizado ${horaCorta(ultima)}`
+                  : 'Conectando…'}
+            </span>
+          </div>
+          <div className="pzd-tool-acc">
+            <button type="button" className="pzd-ib" onClick={() => cargar()} disabled={actualizando}
+              title={`Actualizar ahora (se refresca solo cada ${INTERVALO_MS / 1000} s)`} aria-label="Actualizar ahora">
+              <span className={actualizando ? 'gira' : ''}><IcRefrescar /></span>
+            </button>
+            <button type="button" className="pzd-ib" onClick={() => { desbloquearAudio(); sonarCampana(); }}
+              title="Probar sonido" aria-label="Probar sonido"><IcSonido /></button>
+            {permiso === 'default' && (
+              <button type="button" className="pzd-avisos" onClick={activarAvisos}><IcCampana /> Activar avisos</button>
+            )}
+            {permiso === 'granted' && <span className="pzd-avisos-est ok"><IcCampana /> Avisos activos</span>}
+            {permiso === 'denied' && (
+              <span className="pzd-avisos-est off" title="Actívalos en el candado de la barra de direcciones"><IcCampana /> Avisos bloqueados</span>
+            )}
+          </div>
+        </div>
 
-      <div className="pzd-barra">
-        <div className="pzd-filtros" role="group" aria-label="Filtrar por tipo de solicitud">
-          <button className={clase === 'todas' ? 'on' : ''} onClick={() => setClase('todas')}>Todas las solicitudes ({rows.length})</button>
-          {CLASES.map((c) => (
-            <button key={c.v} className={clase === c.v ? 'on' : ''} onClick={() => setClase(c.v)}>
-              {c.l} ({cuentaClase(c.v)})
+        <div className="pzd-tabs" role="tablist" aria-label="Tipo de solicitud">
+          {[{ v: 'todas', l: 'Todas', n: rows.length }, ...CLASES.map((c) => ({ v: c.v, l: c.l, n: cuentaClase(c.v) }))].map((t) => (
+            <button key={t.v} type="button" role="tab" aria-selected={clase === t.v} className={clase === t.v ? 'on' : ''}
+              onClick={() => setClase(t.v)}>
+              {t.l}
+              <span className={`pzd-cnt${t.n ? '' : ' cero'}`}>{t.n}</span>
             </button>
           ))}
         </div>
-        <input className="pzd-busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, teléfono, idea, TAL-…" aria-label="Buscar encargos" />
-      </div>
 
-      <div className="pzd-filtros pzd-filtros-estado" role="group" aria-label="Filtrar por estado">
-        <button className={filtro === 'todos' ? 'on' : ''} onClick={() => setFiltro('todos')}>Todos los estados</button>
-        {TODOS_ESTADOS.map((e) => (
-          <button key={e.v} className={filtro === e.v ? 'on' : ''} onClick={() => setFiltro(e.v)}>
-            {e.l} ({cuenta(e.v)})
-          </button>
-        ))}
-      </div>
+        <div className="pzd-tool-fila">
+          <label className="pzd-busca">
+            <IcBuscar />
+            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por cliente, teléfono, pieza o TAL-…" aria-label="Buscar encargos" />
+          </label>
+          <label className="pzd-estado-sel">
+            <span>Estado</span>
+            <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar por estado">
+              <option value="todos">Todos ({rows.length})</option>
+              <option value="en_proceso">En proceso ({enProceso})</option>
+              {TODOS_ESTADOS.map((e) => (
+                <option key={e.v} value={e.v}>{e.l} ({cuenta(e.v)})</option>
+              ))}
+            </select>
+          </label>
+          {hayFiltros && (
+            <button type="button" className="pzd-limpiar" onClick={limpiarFiltros}>Limpiar filtros</button>
+          )}
+        </div>
+      </section>
 
       {error && <p className="pzd-error" role="alert">{error}</p>}
 
@@ -1201,9 +1281,50 @@ function Eliminar({
 const CSS = `
 .pzd { display: grid; gap: 16px; }
 .pzd-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.pzd-kpis div { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(224,183,63,.3); background: rgba(15,95,59,.22); }
-.pzd-kpis small { display: block; font-size: 11.5px; letter-spacing: .06em; opacity: .75; }
-.pzd-kpis b { font-size: 28px; font-weight: 600; }
+.pzd-kpi { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(224,183,63,.3);
+  background: rgba(15,95,59,.22); color: inherit; font: inherit; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s, background .15s; }
+.pzd-kpi:hover { border-color: #e0b73f; transform: translateY(-1px); }
+.pzd-kpi.on { border-color: #e0b73f; background: rgba(224,183,63,.2); box-shadow: inset 0 0 0 1px #e0b73f, 0 8px 18px rgba(176,141,60,.18); }
+.pzd-kpi small { font-size: 11.5px; letter-spacing: .06em; opacity: .75; }
+.pzd-kpi b { font-size: 28px; font-weight: 600; line-height: 1.15; }
+.pzd-kpi span { font-size: 11px; opacity: .55; }
+.pzd-kpi.on span { opacity: 1; color: #8a6d1f; font-weight: 700; }
+
+/* Barra de filtros */
+.pzd-tool { border: 1px solid rgba(224,183,63,.3); border-radius: 16px; background: rgba(255,253,248,.65); overflow: hidden; }
+.pzd-tool-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid rgba(224,183,63,.2); }
+.pzd-tool-tit { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pzd-tool-tit b { font-size: 14.5px; }
+.pzd-sync-tx { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; opacity: .7; }
+.pzd-tool-acc { display: flex; align-items: center; gap: 8px; }
+.pzd .pzd-ib { width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid rgba(176,141,60,.5); background: none; color: inherit; cursor: pointer; transition: background .15s; }
+.pzd .pzd-ib:hover { background: rgba(224,183,63,.18); }
+.pzd .pzd-ib:disabled { opacity: .55; cursor: progress; }
+.pzd-ib .gira { display: inline-grid; animation: pzd-giro .8s linear infinite; }
+.pzd-avisos { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; border: 0; background: #e0b73f; color: #1c1608; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pzd-avisos:hover { filter: brightness(.95); }
+.pzd-avisos-est { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.pzd-avisos-est.ok { color: #1f6d41; background: rgba(46,158,94,.12); }
+.pzd-avisos-est.off { color: #a3261c; background: rgba(163,38,28,.1); cursor: help; }
+
+.pzd-tabs { display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(224,183,63,.2); }
+.pzd-tabs::-webkit-scrollbar { display: none; }
+.pzd-tabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; padding: 12px 12px 10px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: inherit; font: inherit; font-size: 13px; opacity: .65; cursor: pointer; white-space: nowrap; transition: opacity .15s, border-color .15s; }
+.pzd-tabs button:hover { opacity: 1; }
+.pzd-tabs button.on { opacity: 1; font-weight: 700; border-bottom-color: #b08d3c; }
+.pzd-cnt { min-width: 22px; height: 20px; padding: 0 7px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: 99px; font-size: 11px; font-weight: 700; background: rgba(224,183,63,.2); }
+.pzd-tabs button.on .pzd-cnt { background: #e0b73f; color: #1c1608; }
+.pzd-cnt.cero { opacity: .5; }
+
+.pzd-tool-fila { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; }
+.pzd-busca { flex: 1 1 280px; position: relative; display: flex; align-items: center; }
+.pzd-busca svg { position: absolute; left: 14px; color: #6b7a72; pointer-events: none; }
+.pzd .pzd-busca input { width: 100%; box-sizing: border-box; padding: 10px 14px 10px 40px; border-radius: 12px; border: 1px solid #ddd5bd; background: #fff; color: #14201a; font-size: 16px; }
+.pzd-estado-sel { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
+.pzd-estado-sel > span { opacity: .7; }
+.pzd .pzd-estado-sel select { min-width: 210px; padding: 10px 12px; border-radius: 12px; font-size: 14px; cursor: pointer; }
+.pzd-limpiar { border: 0; background: none; padding: 4px 2px; color: #a3261c; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Aviso de nuevas */
 .pzd-aviso { position: sticky; top: 12px; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px;
@@ -1219,22 +1340,10 @@ const CSS = `
 @keyframes pzd-giro { to { transform: rotate(360deg); } }
 
 /* Estado de sincronización */
-.pzd-sync { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
-.pzd-sync > span:not(.pzd-punto) { opacity: .85; }
-.pzd-sync button { padding: 6px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.5); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-.pzd-sync button:disabled { opacity: .5; cursor: progress; }
-.pzd-sync .pzd-activar { background: #e0b73f; border-color: #e0b73f; color: #1c1608; font-weight: 700; }
-.pzd-sync .pzd-ok { color: #2e9e5e; font-weight: 600; }
-.pzd-sync .pzd-off, .pzd-off { color: #a3261c; font-size: 12px; }
-.pzd-punto { width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.6); animation: pzd-pulso 2s infinite; }
+.pzd-off { color: #a3261c; font-size: 12px; }
+.pzd-punto { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.6); animation: pzd-pulso 2s infinite; }
 .pzd-punto.off { background: #a3261c; animation: none; }
 @keyframes pzd-pulso { 0% { box-shadow: 0 0 0 0 rgba(46,204,113,.55); } 70% { box-shadow: 0 0 0 8px rgba(46,204,113,0); } 100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); } }
-
-.pzd-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.pzd-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
-.pzd-filtros button { padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.4); background: none; color: inherit; cursor: pointer; font: inherit; font-size: 12.5px; }
-.pzd-filtros button.on { background: #e0b73f; color: #1c1608; border-color: #e0b73f; font-weight: 600; }
-.pzd-busca { min-width: 240px; padding: 9px 14px; border-radius: 99px; border: 1px solid #ddd5bd; background: #fff; color: #14201a; font: inherit; font-size: 16px; }
 
 .pzd-error { margin: 0; padding: 10px 14px; border-radius: 10px; background: rgba(163,38,28,.12); color: #a3261c; font-size: 13px; font-weight: 600; }
 
@@ -1268,6 +1377,10 @@ const CSS = `
 /* Botón "Ver mensaje" */
 .pzd .pzd-vermsg { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 6px 13px; border-radius: 99px; border: 1px solid rgba(176,141,60,.6); background: rgba(224,183,63,.12); color: inherit; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s; }
 .pzd .pzd-vermsg:hover { background: rgba(224,183,63,.28); }
+.pzd .pzd-vermsg.vacio { opacity: .55; background: none; }
+.pzd-msg-n { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: inline-grid; place-items: center; margin-left: 2px;
+  border-radius: 99px; background: #a3261c; color: #fff; font-size: 10.5px; font-weight: 800; line-height: 1; animation: pzd-pop .3s ease both; }
+@keyframes pzd-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .pzd-card .pzd-vermsg { color: #6b520f; }
 
 /* Cobro */
@@ -1413,8 +1526,8 @@ const CSS = `
   .pzd-cards { display: grid; }
   .pzd-pag { justify-content: center; }
   .pzd-pag-info, .pzd-pag-tam { width: 100%; justify-content: center; text-align: center; }
-  .pzd-filtros-estado { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-  .pzd-filtros-estado button { white-space: nowrap; flex: 0 0 auto; }
+  .pzd-tool-cab, .pzd-tool-fila { padding: 12px; }
+  .pzd-tabs { padding: 0 4px; }
   .pzd-lote { bottom: 8px; }
   .pzd-modal { align-items: end; padding: 0; }
   .pzd-card, .pzd-card.chico { width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; padding: 14px 16px 22px; animation: pzd-sube .3s cubic-bezier(.2,.7,.2,1) both; }
@@ -1424,7 +1537,12 @@ const CSS = `
 @keyframes pzd-sube { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 700px) {
   .pzd-fila { grid-template-columns: 1fr; }
-  .pzd-busca { width: 100%; min-width: 0; }
+  .pzd-busca { flex-basis: 100%; }
+  .pzd-estado-sel { flex: 1 1 100%; }
+  .pzd .pzd-estado-sel select { flex: 1; min-width: 0; }
+  .pzd-tool-acc { width: 100%; }
+  .pzd-tool-acc .pzd-avisos, .pzd-tool-acc .pzd-avisos-est { margin-left: auto; }
+  .pzd-kpi b { font-size: 24px; }
   .pzd-aviso { top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .pzd-aviso, .pzd-aviso-ico, .pzd-punto, .pzd tr.pzd-nueva td, .pzd-spin, .pzd-card, .pzd-m-body { animation: none; } }
