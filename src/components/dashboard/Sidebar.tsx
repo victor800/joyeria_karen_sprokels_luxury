@@ -70,8 +70,8 @@ const GRUPOS: Grupo[] = [
   {
     titulo: 'Marketing',
     items: [
-      { href: '/dashboard/promociones', t: 'Promociones', i: 'promos' },
-      { href: '/dashboard/tienda-web', t: 'Mi tienda web', i: 'web' },
+      { href: '/dashboard/promociones', t: 'Promociones', i: 'promos' }
+     
     ],
   },
   {
