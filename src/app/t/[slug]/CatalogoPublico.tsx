@@ -1164,11 +1164,15 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .sp-vence { margin: 2px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 13px; color: #6b5214; background: #faf3dc; border: 1px dashed #c9a24a; }
         .sp-vence b { color: #6b5214; }
 
-        @media (max-width: 820px) {
-          .mc-modal { grid-template-columns: 1fr; overflow-y: auto; align-content: start; }
-          .mc-foto.grande { aspect-ratio: 4 / 5; height: auto; min-height: 0; max-height: 58dvh; }
-          .mc-cuerpo-modal { max-height: none; overflow: visible; }
-        }
+       @media (max-width: 820px) {
+  .mc-modal { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+  .mc-modal .mc-foto.grande {
+    flex: 0 0 auto; width: 100%;
+    aspect-ratio: auto; height: min(52dvh, 105vw); min-height: 0; max-height: none;
+  }
+  .mc-cuerpo-modal { flex: 0 0 auto; max-height: none; overflow: visible; }
+}
+
         @media (max-width: 600px) {
           /* Título de sección: nombre + cantidad + flechas arriba a la derecha */
           .mc-grupo-tit { gap: 8px; }

@@ -5,13 +5,14 @@ import { Playfair_Display } from 'next/font/google';
 import { leerConfigPublica } from '@/lib/configuracion';
 import { leerPrendasPublicas } from '@/lib/prendas';
 import CatalogoPublico, { CarritoHeader } from './CatalogoPublico';
-import { normalizarPrendas } from '@/lib/prendas-publicas';   // ⟵ CAMBIO: la misma lógica de precios la usa /api/pedido-web
-import { parseZonas, valorDomicilio } from '@/lib/zonas';      // ⟵ CAMBIO: zonas y domicilio de la hoja Configuración
+import { normalizarPrendas } from '@/lib/prendas-publicas';   // la misma lógica de precios la usa /api/pedido-web
+import { parseZonas, valorDomicilio } from '@/lib/zonas';      // zonas y domicilio de la hoja Configuración
 import HeroVideo from './HeroVideo';
+import Bienvenida from './Bienvenida';
 import PromocionesPublicas, { type PromoP } from './PromocionesPublicas';
 import CotizacionModal from './CotizacionModal';
 import TallerSeccion from './TallerSeccion';
-import TallerReparacionBloque from './TallerReparacionBloque';   // ⟵ CAMBIO: antes era la 3.ª pestaña del catálogo
+import TallerReparacionBloque from './TallerReparacionBloque';   // antes era la 3.ª pestaña del catálogo
 import GuiaTallas from './GuiaTallas';
 import PersonalizacionTrabajos from './PersonalizacionTrabajos';
 import MenuInferior from './MenuInferior';
@@ -37,10 +38,12 @@ type Params = { params: Promise<{ slug: string }> };
    CONSTANTES DE LA MARCA
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
-const VIDEO_HERO = '/sprokel.mp4';
+/** Los 3 videos del hero se reproducen uno tras otro en bucle. Deben estar en /public con estos nombres (cámbialos por los tuyos). */
+const VIDEOS_HERO = ['/sprokel.mp4', '/sprokel2.mp4', '/sprokel3.mp4'];
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
 const FOTO_BANNER = '/pieza13.jpeg';
 const LOGO_JKS = '/logo-jks.jpeg';
+const VIDEO_BIENVENIDA = '/exhibicion41.mp4';
 
 /* WhatsApp de cada marca (10 dígitos; waLink agrega el 57) */
 const WA_JKS = '3225390512';    // Karen Sprockel's (línea principal)
@@ -232,7 +235,7 @@ body { margin: 0; background: #030c08; }
 
 /* ───────── 2. HERO (compartido por Inicio, Taller y Hans) ───────── */
 .mw-hero { position: relative; display: flex; flex-direction: column; min-height: min(90vh, 820px); overflow: hidden; color: #f4efdc; scroll-margin-top: 68px;
-  background: radial-gradient(ellipse 60% 70% at 20% 60%, rgba(15,95,59,.8), transparent 70%), linear-gradient(120deg, #030c08, #082a1b 60%, #0b4a2e); }
+  background: radial-gradient(ellipse 70% 80% at 25% 55%, rgba(24,130,80,.75), transparent 72%), linear-gradient(120deg, #06241a, #0b4a2e 55%, #0f5f3b); }
 /* Base (es la que usa el MÓVIL, no se toca): video vertical 9:16 mostrado completo (contain) */
 .mw .hv { position: absolute !important; top: 22px !important; bottom: auto !important; left: auto !important; right: clamp(24px, 8vw, 150px) !important;
   height: calc(100% - 150px) !important; width: auto !important; aspect-ratio: 478 / 850; object-fit: contain !important; object-position: center top; opacity: 0; transition: opacity 1.8s ease; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
@@ -241,7 +244,7 @@ body { margin: 0; background: #030c08; }
   mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 12%, #000 80%, transparent 100%);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
 .mw .hv.on { opacity: 1; }
-.mw-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,12,8,.9) 0%, rgba(3,12,8,.65) 35%, rgba(3,12,8,0) 65%), linear-gradient(0deg, rgba(3,12,8,.85) 0%, transparent 25%); }
+.mw-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,12,8,.5) 0%, rgba(3,12,8,.28) 35%, rgba(3,12,8,0) 65%), linear-gradient(0deg, rgba(3,12,8,.7) 0%, transparent 22%); }
 
 /* ESCRITORIO (601px en adelante): el video llena el hero como fondo, fundido hacia el texto y hacia abajo */
 @media (min-width: 601px) {
@@ -251,7 +254,7 @@ body { margin: 0; background: #030c08; }
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
-  .mw-shade { background: linear-gradient(90deg, rgba(3,12,8,.9) 0%, rgba(3,12,8,.6) 35%, rgba(3,12,8,0) 60%), linear-gradient(0deg, rgba(3,12,8,.9) 0%, transparent 28%); }
+  .mw-shade { background: linear-gradient(90deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.2) 35%, rgba(3,12,8,0) 60%), linear-gradient(0deg, rgba(3,12,8,.75) 0%, transparent 26%); }
 }
 
 .mw-hero-in { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; width: 100%; padding-top: 48px; padding-bottom: 40px; }
@@ -264,6 +267,7 @@ body { margin: 0; background: #030c08; }
 .mw-tag::before { content: ""; width: 36px; height: 1px; background: var(--o2); }
 .mw-hero h2 { font-size: clamp(34px, 4.4vw, 60px); line-height: 1.06; letter-spacing: .05em; text-transform: uppercase; margin: 20px 0 22px; color: #fbf6e6; text-shadow: 0 4px 30px rgba(0,0,0,.45); }
 .mw-hero p { color: #d3ddd6; font-size: 14.5px; line-height: 1.65; max-width: 400px; margin: 0 0 28px; padding-left: 14px; border-left: 2px solid var(--o2); }
+.mw-hero p { text-shadow: 0 2px 14px rgba(0,0,0,.6); }
 .mw-cta { display: flex; gap: 14px; flex-wrap: wrap; }
 .mw-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(224,183,63,.7); color: #f4efdc !important; padding: 15px 30px; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; transition: .25s; }
 .mw-btn:hover { background: rgba(224,183,63,.14); border-color: var(--o2); }
@@ -567,7 +571,11 @@ body { margin: 0; background: #030c08; }
   .mw-btn { flex: 1; padding: 15px 16px; }
   .mw-oro-bar { padding: 0 16px 56px; }
   .mw-oro-in { padding: 12px 14px; } .mw-oro-in > span { width: 100%; }
-  .mw-oro-in div { width: 100%; justify-content: space-between; } .mw-oro-in div p { padding: 0 10px; } .mw-oro-in div p:first-child { padding-left: 0; } .mw-oro-in b { font-size: 15px; }
+  .mw-oro-in div { width: 100%; }
+  .mw-oro-in div p { flex: 1; padding: 0 10px; }
+  .mw-oro-in div p:first-child { padding-left: 0; }
+  .mw-oro-in div p:last-child { padding-right: 0; }
+  .mw-oro-in b { font-size: 15px; }
 
   .mw-ben .mw-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 16px; padding-bottom: 16px; }
   .mw-b, .mw-b + .mw-b, .mw-b:nth-child(3) { flex-direction: column; justify-content: flex-start; align-items: center; text-align: center; gap: 8px; padding: 14px 10px 12px; border: 1px solid rgba(176,141,60,.4); border-radius: 14px; background: rgba(255,255,255,.55); }
@@ -684,8 +692,8 @@ export default async function TiendaPublica({ params }: Params) {
   const lema = f.encabezado || 'Joyas en oro certificado, creadas para celebrar tus momentos más preciosos.';
   const ig = instagramUser(f.instagram);
   const dom = cop(f.domicilio);
-  const ZONAS = parseZonas(f.cobertura);         // ⟵ CAMBIO: "Medellin, Envigado , Sabaneta, Norte"
-  const DOMICILIO = valorDomicilio(f.domicilio); // ⟵ CAMBIO: 18000
+  const ZONAS = parseZonas(f.cobertura);         // "Medellin, Envigado , Sabaneta, Norte"
+  const DOMICILIO = valorDomicilio(f.domicilio); // 18000
   // Karen usa su número fijo; si algún día lo quitas, cae al teléfono de Configuración
   const wa = WA_JKS ? waLink(WA_JKS) : waLink(f.telefono);
   const wa2 = waLink(WA_JKS_2);
@@ -695,7 +703,10 @@ export default async function TiendaPublica({ params }: Params) {
     <img src={LOGO_JKS} alt={nombre} className="mw-logo" />
   );
 
-  const videoUrl = String((f as unknown as Record<string, unknown>).video_url ?? '').trim() || VIDEO_HERO;
+  /* Videos del hero: si Configuración trae un video_url va primero, y después siguen los 3 de VIDEOS_HERO.
+     Para usar SOLO los 3, deja: const videos = VIDEOS_HERO; */
+  const videoCfg = String((f as unknown as Record<string, unknown>).video_url ?? '').trim();
+  const videos = Array.from(new Set([...(videoCfg ? [videoCfg] : []), ...VIDEOS_HERO]));
 
   /* Categorías reales con la foto de su primera pieza */
   const cm = new Map<string, { n: string; c: number; foto: string }>();
@@ -738,7 +749,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero ───── */}
       <section className="mw-hero" id="inicio">
-        <HeroVideo src={videoUrl} />
+        <HeroVideo srcs={videos} />
         <div className="mw-shade" />
         <Chispas />
         <div className="mw-wrap mw-hero-in">
@@ -762,7 +773,6 @@ export default async function TiendaPublica({ params }: Params) {
             <div>
               <p style={{ margin: 0 }}><small>Oro 24K</small><b>{cop(f.p24) ?? '—'}</b><em>/ g</em></p>
               <p style={{ margin: 0 }}><small>Oro 18K</small><b>{cop(f.p18) ?? '—'}</b><em>/ g</em></p>
-              <p style={{ margin: 0 }}><small>Oro 14K</small><b>{cop(f.p14) ?? '—'}</b><em>/ g</em></p>
             </div>
           </div>
         </div>
@@ -811,7 +821,7 @@ export default async function TiendaPublica({ params }: Params) {
       </div>
 
       {/* ───── Hans (mayor y menudeo) ───── */}
-      <HansSeccion items={HANS} wa={waHans} zonas={ZONAS} domicilio={DOMICILIO} /> {/* ⟵ CAMBIO */}
+      <HansSeccion items={HANS} wa={waHans} zonas={ZONAS} domicilio={DOMICILIO} />
 
       {/* ───── Guía de tallas ───── */}
       <Colapsa id="tallas" sub="Guía de tallas" titulo="Encuentra tu medida ideal">
@@ -851,7 +861,7 @@ export default async function TiendaPublica({ params }: Params) {
       {/* Taller de reparación: vuelve a su sección original (con su video hero y su formulario) */}
       <TallerSeccion wa={wa} marca={nombre} direccion={f.direccion} horario={f.horario} />
 
-      {/* ⟵ CAMBIO: "Taller de reparación" que antes era pestaña del catálogo, ahora aquí en el taller */}
+      {/* "Taller de reparación" que antes era pestaña del catálogo, ahora aquí en el taller */}
       <TallerReparacionBloque wa={wa} />
 
       {/* ───── Banner vitrina: caja completa con giro de exhibición ───── */}
@@ -923,6 +933,10 @@ export default async function TiendaPublica({ params }: Params) {
         promos={PROMOS.length > 0}
         colecciones={cats.length > 0}
       />
+
+      {/* Pantalla de bienvenida: video de fondo + logos + mensaje + barra de progreso, y luego entra a la tienda.
+          Para agregar otro logo (ej. Hans), suma otro objeto { src, alt } a la lista. */}
+      <Bienvenida logos={[{ src: LOGO_JKS, alt: nombre }]} video={VIDEO_BIENVENIDA} />
     </div>
   );
 }
