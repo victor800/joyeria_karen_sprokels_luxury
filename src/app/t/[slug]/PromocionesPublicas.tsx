@@ -1,7 +1,7 @@
 // 📁 RUTA: src/app/t/[slug]/PromocionesPublicas.tsx
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 export type PromoP = {
@@ -44,6 +44,34 @@ function leerCupon(): string {
   }
 }
 
+/* ═══════════════════════════════════════════════════════════
+   Imágenes optimizadas (WebP/AVIF vía /_next/image)
+   - Solo se optimizan las fotos de Vercel Blob y las rutas locales sin query.
+   - Anchos válidos de Next por defecto: 96, 256, 384, 640, 750, 828, 1080, 1200…
+   - Si /_next/image falla (config faltante), vuelve solo a la URL original.
+   ═══════════════════════════════════════════════════════════ */
+const HOST_BLOB = 'public.blob.vercel-storage.com';
+
+function optimizar(url: string | undefined, w: number): string {
+  if (!url) return '';
+  try {
+    const u = new URL(url, 'https://local.invalid');
+    const remoto = u.hostname.endsWith(HOST_BLOB);
+    const local = u.hostname === 'local.invalid' && !u.search;
+    if (!remoto && !local) return url;
+    return `/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=72`;
+  } catch {
+    return url;
+  }
+}
+
+const alFallar = (original: string) => (e: SyntheticEvent<HTMLImageElement>) => {
+  const el = e.currentTarget;
+  if (el.dataset.fb || !original) return;
+  el.dataset.fb = '1';
+  el.src = original;
+};
+
 /** Visor de foto ampliada: clic fuera, × o Escape para cerrar */
 function VisorFoto({ p, logo, onCerrar }: { p: PromoP; logo?: string; onCerrar: () => void }) {
   useEffect(() => {
@@ -62,10 +90,10 @@ function VisorFoto({ p, logo, onCerrar }: { p: PromoP; logo?: string; onCerrar: 
       <button type="button" className="pm-visor-x" onClick={onCerrar} aria-label="Cerrar">×</button>
       <div className="pm-visor-marco" onClick={(e) => e.stopPropagation()}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="pm-visor-foto" src={p.fotoUrl} alt={p.nombre} decoding="async" />
+        <img className="pm-visor-foto" src={optimizar(p.fotoUrl, 1200)} alt={p.nombre} decoding="async" onError={alFallar(p.fotoUrl)} />
         {logo && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="pm-visor-logo" src={logo} alt="" />
+          <img className="pm-visor-logo" src={optimizar(logo, 96)} width={52} height={52} alt="" decoding="async" onError={alFallar(logo)} />
         )}
       </div>
       <p onClick={(e) => e.stopPropagation()}>{p.nombre} · {valorDesc(p)}</p>
@@ -97,12 +125,20 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
     const hijo = el.firstElementChild as HTMLElement | null;
     const paso = hijo ? hijo.offsetWidth + 20 : el.clientWidth;
     setIndice(Math.min(promos.length - 1, Math.round(el.scrollLeft / paso)));
-    setNav({
-      hay: el.scrollWidth > el.clientWidth + 4,
-      ant: el.scrollLeft > 4,
-      sig: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-    });
+    const hay = el.scrollWidth > el.clientWidth + 4;
+    const ant = el.scrollLeft > 4;
+    const sig = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    // Si nada cambió, no re-renderiza (antes lo hacía en cada evento de scroll)
+    setNav((n) => (n.hay === hay && n.ant === ant && n.sig === sig ? n : { hay, ant, sig }));
   }, [promos.length]);
+
+  /* Un solo cálculo por frame mientras se desliza el carrusel */
+  const tick = useRef(0);
+  const alScroll = useCallback(() => {
+    if (tick.current) return;
+    tick.current = requestAnimationFrame(() => { tick.current = 0; medir(); });
+  }, [medir]);
+  useEffect(() => () => { if (tick.current) cancelAnimationFrame(tick.current); }, []);
 
   useEffect(() => {
     medir();
@@ -163,7 +199,7 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
           </button>
         )}
 
-        <div className="pm-pista" ref={pistaRef} onScroll={medir} tabIndex={0} aria-label="Lista de promociones">
+        <div className="pm-pista" ref={pistaRef} onScroll={alScroll} tabIndex={0} aria-label="Lista de promociones">
           {promos.map((p) => {
             const activo = aplicado === p.codigo;
             const urgente = p.dias <= 2;
@@ -174,7 +210,7 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
                 <div className="pm-foto">
                   {p.fotoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.fotoUrl} alt={p.nombre} loading="lazy" decoding="async" />
+                    <img src={optimizar(p.fotoUrl, 640)} alt={p.nombre} width={560} height={350} loading="lazy" decoding="async" onError={alFallar(p.fotoUrl)} />
                   ) : (
                     <span className="pm-vacio" aria-hidden="true">
                       <svg {...ic} width={44} height={44} strokeWidth={1.3}>
@@ -187,7 +223,7 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
                   {p.fotoUrl && <button type="button" className="pm-zoom" onClick={() => setVisor(p)} aria-label={`Ver foto ampliada de ${p.nombre}`} />}
                   {logo && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img className="pm-sello" src={logo} alt="" />
+                    <img className="pm-sello" src={optimizar(logo, 96)} width={32} height={32} alt="" loading="lazy" decoding="async" onError={alFallar(logo)} />
                   )}
                   <span className={`pm-aviso ${urgente ? 'urg' : ''}`}><i />{pista(p.dias)}</span>
                   <div className="pm-desc">
@@ -286,15 +322,19 @@ const CSS = `
   .pm-tit small { display: block; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--o, #b08d3c); margin-bottom: 4px; }
   .pm-tit h3 { font-size: 26px; }
 
+  /* Toques inmediatos (sin espera de doble toque) */
+  .pm-card button, .pm-flecha, .pm-puntos button, .pm-visor-x { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
   .pm-carrusel { position: relative; }
   .pm-pista { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding: 10px 4px 28px;
-    scrollbar-width: none; -ms-overflow-style: none; outline: none; }
+    scrollbar-width: none; -ms-overflow-style: none; outline: none; overscroll-behavior-x: contain; }
   .pm-pista::-webkit-scrollbar { display: none; }
   /* Centra cuando caben todas, sin cortar la primera cuando hay scroll */
   .pm-pista > .pm-card:first-child { margin-left: auto; }
   .pm-pista > .pm-card:last-child { margin-right: auto; }
 
-  .pm-card { flex: 0 0 280px; scroll-snap-align: start; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; color: #f3ead2; border: 1px solid transparent;
+  /* contain: aísla el repintado de cada tarjeta (el scroll deja de repintar toda la sección) */
+  .pm-card { flex: 0 0 280px; scroll-snap-align: start; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; color: #f3ead2; border: 1px solid transparent; contain: layout paint;
     background: linear-gradient(175deg, #0c3322, #07140e 55%, #030806) padding-box,
       linear-gradient(150deg, rgba(240,220,148,.8), rgba(201,166,74,.15) 45%, rgba(201,166,74,.5)) border-box;
     box-shadow: 0 12px 28px rgba(0,0,0,.26); }
@@ -322,8 +362,9 @@ const CSS = `
   .pm-vacio { position: absolute; inset: 0; display: grid; place-items: center; color: #b08d3c; opacity: .6; }
   .pm-velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,8,6,.35) 0%, transparent 35%, rgba(3,8,6,.88) 100%); }
   .pm-sello { position: absolute; top: 10px; left: 10px; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid #d8b95f; background: #0a3d2a; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  /* Sin backdrop-filter: el desenfoque sobre fotos es muy costoso al hacer scroll */
   .pm-aviso { position: absolute; top: 11px; right: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 99px; font-size: 10px; font-weight: 600; color: #f3e2a6;
-    background: rgba(5,16,12,.72); border: 1px solid rgba(240,220,148,.35); backdrop-filter: blur(4px); }
+    background: rgba(5,16,12,.86); border: 1px solid rgba(240,220,148,.35); }
   .pm-aviso i { width: 6px; height: 6px; border-radius: 50%; background: #e0b73f; }
   .pm-aviso.urg { color: #ffd0c9; border-color: rgba(255,160,150,.5); }
   .pm-aviso.urg i { background: #ff8f83; }

@@ -295,6 +295,26 @@ function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLik
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
+  /* Precarga y decodifica las fotos del anillo apenas aparece la rueda.
+     Antes cada segmento pedía su foto recién al entrar girando (y el optimizador tarda en el primer pedido),
+     por eso se veían huecos en blanco. Misma URL y ancho que usa el <image> del anillo. */
+  const idsLista = lista.map((x) => x.id).join('|');
+  useEffect(() => {
+    const vistos = new Set<string>();
+    lista.slice(0, 24).forEach((x) => {
+      const f = portada(x);
+      if (!f) return;
+      const u = fotos.url(f);
+      if (!u || vistos.has(u)) return;
+      vistos.add(u);
+      const im = new Image();
+      im.decoding = 'async';
+      im.src = u;
+      im.decode?.().catch(() => { /* si falla, el <image> lo reintenta */ });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsLista]);
+
   /* Giro automático (se detiene al pasar el mouse, al tocar, con una ventana abierta o fuera de pantalla) */
   useEffect(() => {
     if (!auto || quieto || n < 2 || sinMovimiento()) return;
@@ -1183,6 +1203,8 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         .rd-svg:focus-visible { outline: 2px solid #e0b73f; outline-offset: -3px; border-radius: 24px; }
         .rd-aro { fill: none; stroke: rgba(224,183,63,.28); stroke-width: 1; pointer-events: none; }
         .rd-aro.puntos { stroke: rgba(224,183,63,.45); stroke-dasharray: 2 13; stroke-width: 2; stroke-linecap: round; }
+        /* Toques inmediatos en celular (sin la espera de doble toque) */
+        button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         .rd-seg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .rd-seg.vacio { cursor: default; }
         .rd-fondo { fill: #12241b; stroke: none; }
@@ -1257,7 +1279,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         .rd-escena.movil ~ .rd-info .rd-botones { width: 100%; max-width: 360px; }
 
         /* ══ FICHA DETALLADA ══ */
-        .fx-back { position: fixed; inset: 0; z-index: 999; background: rgba(0,0,0,.75); backdrop-filter: blur(6px); }
+        .fx-back { position: fixed; inset: 0; z-index: 999; background: rgba(0,0,0,.82); }
         .fx { position: fixed; z-index: 1000; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1080px, calc(100% - 28px)); height: min(700px, calc(100vh - 28px)); height: min(700px, calc(100dvh - 28px));
           display: grid; grid-template-columns: 1.2fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 14px; padding: 14px; overflow: hidden; border-radius: 24px; color: #ece7d4; background: #070d0a; border: 1px solid rgba(224,183,63,.35); box-shadow: 0 40px 100px rgba(0,0,0,.7); animation: fx-entra .3s ease both; }
         @keyframes fx-entra { from { opacity: 0; transform: translate(-50%, -47%); } to { opacity: 1; transform: translate(-50%, -50%); } }

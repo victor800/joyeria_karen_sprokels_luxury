@@ -502,6 +502,10 @@ function Seccion({ id, titulo, resumen, abierta, onToggle, children, tema = 'osc
 }
 
 const CSS_ACC = `
+/* Toques inmediatos en celular (sin espera de doble toque ni destello gris) */
+.mm-ac-h, .mm-chip, .mm-letras button, .mm-num button, .mm-hilo, .mm-add, .mm-wa, .mm-tot-btn, .mm-modos button, .mm-vistas button,
+.tr-serv button, .tr-ent button, .tr-next, .tr-send { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
 .mm-ac { border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: #101c16; overflow: hidden; transition: border-color .2s; }
 .mm-ac[data-open="true"] { border-color: rgba(224,183,63,.4); }
 .mm-ac-h { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px; border: 0; background: none; cursor: pointer; color: #ece7d4; text-align: left; font: inherit; min-height: 52px; }
@@ -585,39 +589,55 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
   const dprRef = useRef(1);
   const v = useRef({ yaw: -1.0, pitch: 0.5, arrastrando: false, ultimo: 0, x: 0, y: 0 });
 
+  /* Loop de dibujo eficiente:
+     - No corre nada hasta que el visor está en (o cerca de) pantalla.
+     - Se detiene por completo al salir de pantalla o al cambiar de pestaña.
+     - Máximo ~30 fps y resolución limitada a 1.5x para no ahogar el hilo principal. */
   useEffect(() => {
     const canvas = cv.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     let raf = 0;
-    let visible = true;
+    let visible = false;
+    let ultimoFrame = 0;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const medir = () => {
       const r = canvas.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       canvas.width = Math.max(1, Math.round(r.width * dpr));
       canvas.height = Math.max(1, Math.round(r.height * dpr));
       dprRef.current = dpr;
     };
     medir();
-    const ro = new ResizeObserver(medir);
-    ro.observe(canvas);
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
-    io.observe(canvas);
 
     const loop = (t: number) => {
+      raf = 0;
+      if (!visible || document.hidden) return; // se detiene; el observer lo reactiva
       raf = requestAnimationFrame(loop);
-      if (!visible || document.hidden) return;
+      if (t - ultimoFrame < 33) return;
+      ultimoFrame = t;
       const s = v.current;
-      if (!reduce && !s.arrastrando && t - s.ultimo > 3000) s.yaw += 0.004;
+      if (!reduce && !s.arrastrando && t - s.ultimo > 3000) s.yaw += 0.008;
       const d = dprRef.current;
       ctx.setTransform(d, 0, 0, d, 0, 0);
       dibujar(ctx, canvas.width / d, canvas.height / d, cfgRef.current, s.yaw, s.pitch);
     };
-    raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+    const arrancar = () => { if (visible && !document.hidden && !raf) raf = requestAnimationFrame(loop); };
+
+    const ro = new ResizeObserver(medir);
+    ro.observe(canvas);
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; arrancar(); }, { rootMargin: '150px' });
+    io.observe(canvas);
+    document.addEventListener('visibilitychange', arrancar);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      io.disconnect();
+      document.removeEventListener('visibilitychange', arrancar);
+    };
   }, []);
 
   const down = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -706,7 +726,7 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
 
   return (
     <>
-      <style>{CSS_ACC + CSS_MALLA}</style>
+      <style>{ESTILOS_MALLA}</style>
       <div className="mm">
         <div className="mm-col-visor">
           <div className="mm-visor">
@@ -867,7 +887,7 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
 const CSS_MALLA = `
 .mm { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 .mm-col-visor { position: sticky; top: 76px; display: grid; gap: 10px; }
-.mm-visor { position: relative; aspect-ratio: 1 / 1; border-radius: 20px; overflow: hidden; background: #070c09; border: 1px solid rgba(224,183,63,.25); box-shadow: 0 14px 40px rgba(0,0,0,.25); }
+.mm-visor { position: relative; aspect-ratio: 1 / 1; border-radius: 20px; overflow: hidden; background: #070c09; border: 1px solid rgba(224,183,63,.25); box-shadow: 0 14px 40px rgba(0,0,0,.25); contain: layout paint; }
 .mm-cv { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .mm-cv:active { cursor: grabbing; }
 .mm-modos { position: absolute; top: 12px; left: 12px; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.14); }
@@ -936,6 +956,9 @@ const CSS_MALLA = `
   .mm-ac-r { font-size: 12px; }
 }
 `;
+
+/* Se concatena una sola vez (antes se rearmaba el texto en cada render) */
+const ESTILOS_MALLA = CSS_ACC + CSS_MALLA;
 
 /* ═══════════════════════════════════════════════════════════
    TALLER DE REPARACIÓN
@@ -1026,7 +1049,7 @@ export function TallerReparacion({ wa, tienda = TIENDA }: { wa: string; tienda?:
 
   return (
     <>
-      <style>{CSS_ACC + CSS_TALLER}</style>
+      <style>{ESTILOS_TALLER}</style>
       <div className="tr">
         <div className="tr-info">
           <div>
@@ -1170,3 +1193,5 @@ const CSS_TALLER = `
   .tr-serv, .tr-dos { grid-template-columns: 1fr; }
 }
 `;
+
+const ESTILOS_TALLER = CSS_ACC + CSS_TALLER;
