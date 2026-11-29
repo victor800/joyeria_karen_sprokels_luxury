@@ -45,12 +45,17 @@ type Params = { params: Promise<{ slug: string }> };
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
 /** Los 3 videos del hero se reproducen uno tras otro en bucle. Deben estar en /public con estos nombres (cámbialos por los tuyos). */
-const VIDEOS_HERO = ['/sprokel.mp4', '/exhibicion40.mp4', '/exhibicion41.mp4'];
+const VIDEOS_HERO = ['/sprokel-web.mp4', '/exhibicion40-web.mp4', '/exhibicion41-web.mp4'];
+/** Foto de cada video (misma posición): se ve al instante mientras el video carga */
+const POSTERS_HERO = ['/sprokel-poster.jpg', '/exhibicion40-poster.jpg', '/exhibicion41-poster.jpg'];
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
 const FOTO_BANNER = '/pieza13.jpeg';
 const LOGO_JKS = '/logo-jks.jpeg';
 const LOGO_HANS = '/hans.jpeg';
-const VIDEO_BIENVENIDA = '/exhibicion41.mp4';
+/** Video liviano de la bienvenida (720p, sin audio, faststart) y la foto que se ve mientras carga.
+    Si todavía no generaste esos archivos, deja: '/exhibicion41.mp4' y POSTER_BIENVENIDA = '' */
+const VIDEO_BIENVENIDA = '/bienvenida.mp4';
+const POSTER_BIENVENIDA = '/bienvenida-poster.jpg';
 /** Crédito del desarrollador (aparece al final de la página) */
 const DESARROLLADOR = 'VA_LABS Engineering';
 /* Datos para la política de tratamiento de datos  ← COMPLÉTALOS (los vacíos no se muestran) */
@@ -876,7 +881,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero ───── */}
       <section className="mw-hero" id="inicio">
-        <HeroRueda srcs={videos} logos={[LOGO_JKS, LOGO_HANS]} />
+        <HeroRueda srcs={videos} logos={[LOGO_JKS, LOGO_HANS]} posters={videoCfg ? ['', ...POSTERS_HERO] : POSTERS_HERO} />
         <div className="mw-shade" />
         <Chispas />
         <div className="mw-wrap mw-hero-in">
@@ -1070,6 +1075,7 @@ export default async function TiendaPublica({ params }: Params) {
       <BienvenidaUnaVez
         logos={[{ src: LOGO_JKS, alt: nombre }, { src: LOGO_HANS, alt: 'Joyería Hans' }]}
         video={VIDEO_BIENVENIDA}
+        poster={POSTER_BIENVENIDA || undefined}
       />
     </div>
   );

@@ -1,9 +1,18 @@
 // 📁 RUTA: src/app/t/[slug]/CatalogoPublico.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// Optimizado: fotos en WebP/AVIF al tamaño justo (optimizador de Next) y el diseñador "Arma tu manilla"
+// se descarga solo cuando el cliente abre esa pestaña.
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { rutaFoto } from '@/lib/foto-url';
-import { ArmaMalla, type DatosMalla } from './SeccionesTaller';   // ⟵ el taller ya no va aquí
+import dynamic from 'next/dynamic';
+import type { DatosMalla } from './SeccionesTaller';
+/** El diseñador de manilla (con su vista 3D) es pesado: se descarga solo al abrir su pestaña */
+const cargarTaller = () => import('./SeccionesTaller');
+const ArmaMalla = dynamic(() => cargarTaller().then((m) => m.ArmaMalla), {
+  ssr: false,
+  loading: () => <p className="rd-malla-carga">Cargando el diseñador de manillas…</p>,
+});
 import AnalyticsTracker, { track } from '@/components/analitica/AnalyticsTracker';   // ⟵ ANALÍTICA: recolector de visitas y clics
 
 export type VarianteP = { tamano: string; peso: string; stock: number; precio: number; fotos: string[] };
@@ -79,6 +88,14 @@ const srcFoto = (f?: string) => {
   if (!f) return '';
   if (/^(data:|blob:)/.test(f)) return f;
   try { return rutaFoto(f) || f; } catch { return f; }
+};
+
+/** Foto optimizada por Next: WebP/AVIF según el navegador y al ancho pedido (pesa 5–20 veces menos que el original).
+    Anchos válidos por defecto en Next: 256, 384, 640, 750, 828, 1080, 1200. */
+const srcOpt = (f: string, w: number) => {
+  const u = srcFoto(f);
+  if (!u || /^(data:|blob:)/.test(u) || /\.svg(\?|$)/i.test(u)) return u;
+  return `/_next/image?url=${encodeURIComponent(u)}&w=${w}&q=75`;
 };
 
 /** Orden preferido de las categorías (las demás van después, en el orden en que aparecen) */
@@ -180,12 +197,20 @@ const varianteInicial = (p: PrendaP) => p.variantes.find((v) => v.stock > 0) ?? 
 const portada = (p: PrendaP) => varianteInicial(p)?.fotos[0] || p.variantes.find((v) => v.fotos.length)?.fotos[0] || '';
 const sinMovimiento = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** URL de cada foto; si la ruta optimizada falla, prueba con el valor original */
+/** URL de cada foto: primero la optimizada (WebP/AVIF); si falla, la ruta normal; si también falla, el valor original */
 function useFotos() {
-  const [rotas, setRotas] = useState<Record<string, boolean>>({});
+  const [nivel, setNivel] = useState<Record<string, number>>({});
   return {
-    url: (f: string) => (rotas[f] ? f : srcFoto(f)),
-    falla: (f: string) => { if (!rotas[f] && srcFoto(f) !== f) setRotas((r) => ({ ...r, [f]: true })); },
+    url: (f: string, w = 640) => {
+      const n = nivel[f] ?? 0;
+      return n === 0 ? srcOpt(f, w) : n === 1 ? srcFoto(f) : f;
+    },
+    falla: (f: string) => setNivel((r) => {
+      const n = r[f] ?? 0;
+      if (n >= 2) return r;
+      const sig = n === 0 && srcOpt(f, 640) === srcFoto(f) ? 2 : n + 1;   // si no había versión optimizada, salta al original
+      return { ...r, [f]: sig };
+    }),
   };
 }
 
@@ -414,7 +439,7 @@ function Cuadricula({ lista, onAbrir }: { lista: PrendaP[]; onAbrir: (p: PrendaP
             <button type="button" onClick={() => onAbrir(p)}>
               {f
                 // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={fotos.url(f)} alt="" loading="lazy" onError={() => fotos.falla(f)} />
+                ? <img src={fotos.url(f, 384)} alt="" loading="lazy" decoding="async" onError={() => fotos.falla(f)} />
                 : <i />}
               <span>{p.nombre}</span>
               <b>{cop(varianteInicial(p).precio)}</b>
@@ -499,7 +524,7 @@ function Ficha({ p, liked, conteo, varias, wa, enCarrito, onLike, onAdd, onCompr
                   <button key={`${m}-${i}`} type="button" data-on={i === foto} aria-label={`Foto ${i + 1}`}
                     onClick={() => { setGirando(false); setZoom(null); setFoto(i); }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={fotos.url(m)} alt="" loading="lazy" onError={() => fotos.falla(m)} />
+                    <img src={fotos.url(m, 256)} alt="" loading="lazy" decoding="async" onError={() => fotos.falla(m)} />
                   </button>
                 ))}
               </div>
@@ -521,7 +546,7 @@ function Ficha({ p, liked, conteo, varias, wa, enCarrito, onLike, onAdd, onCompr
                 }}>
                 {f
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img key={f} className={girando ? 'gira' : ''} src={fotos.url(f)} alt={p.nombre} draggable={false}
+                  ? <img key={f} className={girando ? 'gira' : ''} src={fotos.url(f, zoom ? 1200 : 828)} alt={p.nombre} draggable={false} decoding="async"
                       style={zoom ? { transformOrigin: zoom } : undefined} onError={() => fotos.falla(f)} />
                   : <span>Sin foto</span>}
               </div>
@@ -1141,6 +1166,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
     <>
       <AnalyticsTracker />{/* ⟵ ANALÍTICA: mide visitas, secciones, clics y velocidad de toda la tienda */}
       <style>{`
+        .rd-malla-carga { text-align: center; padding: 48px 16px; color: #f0d680; letter-spacing: .08em; font-size: 14px; }
         /* ── Pestañas ── */
         .mc-tabs { display: flex; gap: 6px; width: fit-content; max-width: 100%; margin: 0 auto 22px; padding: 5px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(224,183,63,.28); }
         .mc-tabs button { border: 0; border-radius: 999px; padding: 10px 22px; font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .06em; white-space: nowrap; cursor: pointer; background: transparent; color: #aebdb3; }
@@ -1447,7 +1473,9 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
 
       <div className="mc-tabs" role="tablist" aria-label="Secciones de la tienda">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={vista === t.id} onClick={() => setVista(t.id)}>{t.t}</button>
+          <button key={t.id} type="button" role="tab" aria-selected={vista === t.id} onClick={() => setVista(t.id)}
+            onPointerEnter={t.id === 'malla' ? () => { cargarTaller().catch(() => {}); } : undefined}
+            onFocus={t.id === 'malla' ? () => { cargarTaller().catch(() => {}); } : undefined}>{t.t}</button>
         ))}
       </div>
 

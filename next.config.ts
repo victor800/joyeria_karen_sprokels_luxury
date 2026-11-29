@@ -5,6 +5,15 @@ const nextConfig: NextConfig = {
   // Imágenes: permite quality 75 (por defecto) y 95
   images: {
     qualities: [75, 95],
+    // WebP/AVIF automáticos para las fotos del catálogo (las sirve /_next/image al tamaño justo)
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2678400, // 31 días: cada foto se optimiza una sola vez
+    // Orígenes de las fotos que se pueden optimizar (Vercel Blob y Google Drive/Fotos)
+    remotePatterns: [
+      { protocol: "https", hostname: "**.public.blob.vercel-storage.com" },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+      { protocol: "https", hostname: "drive.google.com" },
+    ],
   },
 
   // El inicio de la app es el login
