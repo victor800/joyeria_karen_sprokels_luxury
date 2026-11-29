@@ -15,15 +15,15 @@ type Props = {
   texto: string;
   video: string;                 // video principal (en móvil se ve solo este, como siempre)
   videos?: string[];             // WEB: videos del anillo (si no llega, usa solo "video")
-  textos?: Texto[];              // WEB: texto dentro del círculo, uno por video
+  textos?: Texto[];              // (ya no se usa: el círculo muestra el logo; se acepta para no romper a quien aún lo pase)
   wa: string;
   msgWa: string;
   children: ReactNode;
 };
 
 /** Hero con video (mismo look del inicio) + botón "Ver más" que despliega el contenido debajo.
-    Web (≥601px): anillo giratorio con un video grande a la vez. Móvil: igual que antes. */
-export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, videos, textos, wa, msgWa, children }: Props) {
+    Web (≥601px): anillo giratorio centrado con el logo de la sección en el disco. Móvil: igual que antes. */
+export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, videos, wa, msgWa, children }: Props) {
   const [abierto, setAbierto] = useState(false);
 
   const alternar = () => {
@@ -35,7 +35,13 @@ export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, 
   return (
     <>
       <style>{`
-        .hs-hero { min-height: min(86vh, 760px); }
+        .hs-hero { min-height: min(86vh, 760px);
+          background:
+            radial-gradient(ellipse 42% 60% at 70% 48%, rgba(224,183,63,.10), transparent 70%),
+            radial-gradient(ellipse 60% 70% at 15% 60%, rgba(15,95,59,.5), transparent 72%),
+            linear-gradient(120deg, #030c08, #06241a 60%, #0a3a25); }
+        .hs-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; z-index: 2; pointer-events: none;
+          background: linear-gradient(90deg, transparent, var(--o2), transparent); opacity: .7; }
         .hs-hero .hr-web { bottom: 24px; }
         .hs-logo { margin: 0 0 22px 7px; }
         .hs-logo img { display: block; width: clamp(88px, 9vw, 124px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--vd); border: 2px solid var(--o2);
@@ -45,7 +51,7 @@ export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, 
         .hs-hero button.mw-btn:focus-visible, .hs-hero a.mw-btn:focus-visible { outline: 2px solid var(--o3); outline-offset: 3px; }
 
         /* Panel que se despliega */
-        .hs-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s ease; scroll-margin-top: 68px; color: #f4efdc;
+        .hs-panel { position: relative; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s ease; scroll-margin-top: 68px; color: #f4efdc;
           background: radial-gradient(ellipse 50% 40% at 0% 0%, rgba(15,95,59,.5), transparent 70%), radial-gradient(ellipse 45% 35% at 100% 60%, rgba(224,183,63,.1), transparent 70%), linear-gradient(180deg, #030c08, #06241a 50%, #030c08); }
         .hs-panel.on { grid-template-rows: 1fr; }
         .hs-in { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s linear .5s; }
@@ -62,7 +68,7 @@ export default function SeccionHero({ id, logo, alt, tag, titulo, texto, video, 
       `}</style>
 
       <section className="mw-hero hs-hero" id={id}>
-        <HeroRueda srcs={videos && videos.length ? videos : [video]} srcsMovil={[video]} textos={textos} />
+        <HeroRueda srcs={videos && videos.length ? videos : [video]} srcsMovil={[video]} logos={[logo]} />
         <div className="mw-shade" />
         <div className="mw-wrap mw-hero-in">
           <div className="mw-hero-txt">

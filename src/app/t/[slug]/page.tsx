@@ -324,7 +324,10 @@ body { margin: 0; background: #030c08; }
 
 /* ───────── 2. HERO (compartido por Inicio, Taller y Hans) ───────── */
 .mw-hero { position: relative; display: flex; flex-direction: column; min-height: min(90vh, 820px); overflow: hidden; color: #f4efdc; scroll-margin-top: 68px;
-  background: radial-gradient(ellipse 60% 70% at 20% 60%, rgba(15,95,59,.45), transparent 72%), linear-gradient(120deg, #030c08, #06241a 60%, #0a3a25); }
+  background:
+    radial-gradient(ellipse 42% 60% at 70% 48%, rgba(224,183,63,.10), transparent 70%),
+    radial-gradient(ellipse 60% 70% at 15% 60%, rgba(15,95,59,.5), transparent 72%),
+    linear-gradient(120deg, #030c08, #06241a 60%, #0a3a25); }
 /* Base (es la que usa el MÓVIL, no se toca): video vertical 9:16 mostrado completo (contain) */
 .mw .hv { position: absolute !important; top: 22px !important; bottom: auto !important; left: auto !important; right: clamp(24px, 8vw, 150px) !important;
   height: calc(100% - 150px) !important; width: auto !important; aspect-ratio: 478 / 850; object-fit: contain !important; object-position: center top; opacity: 0; transition: opacity 1.8s ease; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
@@ -719,15 +722,17 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw .hv { right: 3vw !important; }
 }
 
-/* ───────── 11b. HERO WEB: videos en anillo giratorio (un solo video grande) ───────── */
+/* ───────── 11b. HERO WEB: anillo giratorio centrado con logos en el disco ───────── */
 .hr-movil { display: contents; }
-.hr-web { position: absolute; z-index: 1; top: -10px; bottom: 96px; right: -3vw; aspect-ratio: 1 / 1; max-width: none; }
-.hr-web canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; outline: none; -webkit-user-select: none; user-select: none; }
+.hr-web { position: absolute; z-index: 1; top: 0; bottom: 96px; right: max(2vw, calc((100% - 1320px) / 2)); aspect-ratio: 1 / 1; max-width: none; }
+.hr-web::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(224,183,63,.16), rgba(15,95,59,.22) 45%, transparent 70%); filter: blur(30px); animation: mw-halo 6s ease-in-out infinite; }
+.hr-web canvas { display: block; position: relative; z-index: 1; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; outline: none; -webkit-user-select: none; user-select: none; }
 .hr-web canvas:active { cursor: grabbing; }
 .hr-web canvas:focus-visible { outline: 2px solid var(--o2); outline-offset: -3px; border-radius: 20px; }
 .hr-fuente { position: absolute; width: 2px; height: 2px; overflow: hidden; opacity: 0; pointer-events: none; }
 .hr-fuente video { width: 2px; height: 2px; }
-.hr-ctl { position: absolute; right: 4%; bottom: 3%; display: flex; align-items: center; gap: 12px; }
+.hr-ctl { position: absolute; left: 50%; right: auto; bottom: 1%; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 12px; }
 .hr-ctl button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; color: var(--o3); background: rgba(3,12,8,.6); border: 1px solid rgba(224,183,63,.5); backdrop-filter: blur(6px); transition: .2s; }
 .hr-ctl button:hover { background: var(--o2); color: #1a1405; }
 .hr-pts { display: flex; gap: 8px; }
@@ -739,7 +744,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw .mw-hero-in { pointer-events: none; }
   .mw .mw-hero-txt { pointer-events: auto; }
 }
-@media (min-width: 601px) and (max-width: 1060px) { .hr-web { right: -8vw; } .mw .mw-hero-txt { max-width: 46vw; } }
+@media (min-width: 601px) and (max-width: 1060px) { .hr-web { right: -2vw; } .mw .mw-hero-txt { max-width: 46vw; } }
 @media (max-width: 600px) { .hr-web { display: none; } }
 
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
@@ -747,7 +752,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
   .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
   .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
-  .mw-tile, .mw-pol { animation: none !important; }
+  .mw-tile, .mw-pol, .hr-web::before { animation: none !important; }
 }
 `;
 
@@ -862,7 +867,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero ───── */}
       <section className="mw-hero" id="inicio">
-        <HeroRueda srcs={videos} />
+        <HeroRueda srcs={videos} logos={[LOGO_JKS, LOGO_HANS]} />
         <div className="mw-shade" />
         <Chispas />
         <div className="mw-wrap mw-hero-in">
