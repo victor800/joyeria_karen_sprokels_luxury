@@ -10,6 +10,7 @@ import { leerPedidos } from './pedidos';
 import { listarPersonalizados } from './personalizados';
 import { listarApartados } from './apartados';
 import { listar as listarPromociones } from './promociones-store';
+import { listarProveedores, listarCompras } from './proveedores-store';
 
 /** Fecha de hoy en Colombia (AAAA-MM-DD), para comparar con desde/hasta */
 const hoyBogota = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
@@ -25,6 +26,23 @@ const FUENTES: Record<string, () => Promise<number>> = {
   inventario: async () => (await listarInventario()).length,
   domiciliarios: async () => (await listarDomiciliarios()).length,
   clientes: async () => (await listarClientes()).length,
+
+  // Proveedores activos. Para contar TODOS: return lista.length;
+  proveedores: async () => (await listarProveedores()).filter((p) => p.estado === 'activo').length,
+
+  // Compras a proveedores con saldo por pagar (pendientes o con abono parcial; las anuladas no cuentan).
+  // Si prefieres que el círculo del menú muestre esto, usa contador: 'proveedoresPorPagar'.
+  proveedoresPorPagar: async () =>
+    (await listarCompras()).filter((c) => c.estado === 'pendiente' || c.estado === 'parcial').length,
+
+  // Compras vencidas (con saldo y fecha de vencimiento anterior a hoy).
+  // Útil si quieres un círculo de alerta: contador: 'proveedoresVencidas'.
+  proveedoresVencidas: async () => {
+    const hoy = hoyBogota();
+    return (await listarCompras()).filter(
+      (c) => (c.estado === 'pendiente' || c.estado === 'parcial') && !!c.vence && c.vence < hoy,
+    ).length;
+  },
 
   // Pedidos activos: todos menos entregados/cancelados (columna Estado = índice 5).
   // Para contar TODOS: return filas.length;

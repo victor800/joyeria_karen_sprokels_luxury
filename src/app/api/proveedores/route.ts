@@ -69,10 +69,12 @@ async function listas() {
   return { proveedores, compras };
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   if (!(await esAdmin())) return noAutorizado();
   try {
-    const [l, tienda] = await Promise.all([listas(), datosTienda()]);
+    // ?tienda=0 → refresco rápido (sin releer Configuración ni regenerar el QR)
+    const conTienda = new URL(req.url).searchParams.get('tienda') !== '0';
+    const [l, tienda] = await Promise.all([listas(), conTienda ? datosTienda() : Promise.resolve(null)]);
     return NextResponse.json({ ...l, tienda }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     const detalle = e instanceof Error ? e.message : '';
@@ -119,12 +121,19 @@ export async function POST(req: Request) {
       default:
         return NextResponse.json({ error: 'Acción no válida.' }, { status: 400 });
     }
-    return NextResponse.json(await listas(), { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     if (e instanceof ErrorProveedor) {
       return NextResponse.json({ error: e.message }, { status: 400 });
     }
     const detalle = e instanceof Error ? e.message : '';
     return NextResponse.json({ error: 'No se pudo guardar el cambio.', detalle }, { status: 500 });
+  }
+
+  // El cambio YA quedó guardado. Si releer las listas falla, no lo tratamos como error:
+  // el panel vuelve a cargar por su cuenta.
+  try {
+    return NextResponse.json(await listas(), { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ ok: true, recargar: true }, { headers: { 'Cache-Control': 'no-store' } });
   }
 }

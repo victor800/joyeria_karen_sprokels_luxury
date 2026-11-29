@@ -76,40 +76,57 @@ function json<T>(raw: string, def: T): T {
 
 type Fila = { fila: number; v: Record<string, string> };
 
-const aseguradas = new Set<string>();
+/**
+ * Lectura con UNA sola llamada a Google Sheets por pestaña y caché corto (4 s).
+ * Así el panel + los contadores del menú no agotan la cuota (60 lecturas/min) y
+ * las lecturas simultáneas comparten la misma petición.
+ */
+const TTL = 4000;
+const cacheTabla = new Map<string, { t: number; p: Promise<Fila[]> }>();
+const invalidar = (hoja: string) => cacheTabla.delete(hoja);
 
-/** Crea la pestaña (si no existe) y deja los encabezados en la fila 1 */
-async function asegurarHoja(hoja: string, enc: string[]) {
-  if (aseguradas.has(hoja)) return;
-  const api = hojas();
-  const spreadsheetId = SHEET_ID();
-  const meta = await api.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties(sheetId,title)' });
-  const existe = (meta.data.sheets ?? []).some((s) => s.properties?.title === hoja);
-  if (!existe) {
-    await api.spreadsheets.batchUpdate({
-      spreadsheetId,
-      requestBody: { requests: [{ addSheet: { properties: { title: hoja } } }] },
-    });
-  }
-  const cab = await api.spreadsheets.values.get({ spreadsheetId, range: `'${hoja}'!A1:${letra(enc.length)}1` });
-  if (!cab.data.values?.[0]?.length) {
-    await api.spreadsheets.values.update({
-      spreadsheetId,
-      range: `'${hoja}'!A1:${letra(enc.length)}1`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [enc] },
-    });
-  }
-  aseguradas.add(hoja);
+const pestanaFaltante = (e: unknown) =>
+  /unable to parse range|not found|no sheet with name/i.test(e instanceof Error ? e.message : String(e));
+
+async function escribirEncabezado(hoja: string, enc: string[]) {
+  await hojas().spreadsheets.values.update({
+    spreadsheetId: SHEET_ID(),
+    range: `'${hoja}'!A1:${letra(enc.length)}1`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [enc] },
+  });
 }
 
-async function leerTabla(hoja: string, enc: string[]): Promise<Fila[]> {
-  await asegurarHoja(hoja, enc);
-  const res = await hojas().spreadsheets.values.get({
-    spreadsheetId: SHEET_ID(),
-    range: `'${hoja}'!A:${letra(enc.length)}`,
-  });
-  const filas = res.data.values ?? [];
+async function crearPestana(hoja: string, enc: string[]) {
+  try {
+    await hojas().spreadsheets.batchUpdate({
+      spreadsheetId: SHEET_ID(),
+      requestBody: { requests: [{ addSheet: { properties: { title: hoja } } }] },
+    });
+  } catch (e) {
+    // si otra petición la creó al mismo tiempo, seguimos
+    if (!/already exists/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
+  await escribirEncabezado(hoja, enc);
+}
+
+async function leerCrudo(hoja: string, enc: string[]): Promise<Fila[]> {
+  let filas: unknown[][] | null | undefined;
+  try {
+    const res = await hojas().spreadsheets.values.get({
+      spreadsheetId: SHEET_ID(),
+      range: `'${hoja}'!A:${letra(enc.length)}`,
+    });
+    filas = res.data.values as unknown[][] | null | undefined;
+  } catch (e) {
+    if (!pestanaFaltante(e)) throw e;
+    await crearPestana(hoja, enc);
+    return [];
+  }
+  if (!filas?.length) {
+    await escribirEncabezado(hoja, enc);
+    return [];
+  }
   const out: Fila[] = [];
   filas.slice(1).forEach((r, i) => {
     const v: Record<string, string> = {};
@@ -121,38 +138,61 @@ async function leerTabla(hoja: string, enc: string[]): Promise<Fila[]> {
   return out;
 }
 
-async function agregarFila(hoja: string, enc: string[], valores: (string | number)[]) {
-  await asegurarHoja(hoja, enc);
-  await hojas().spreadsheets.values.append({
-    spreadsheetId: SHEET_ID(),
-    range: `'${hoja}'!A:${letra(enc.length)}`,
-    valueInputOption: 'RAW',
-    insertDataOption: 'INSERT_ROWS',
-    requestBody: { values: [valores] },
+function leerTabla(hoja: string, enc: string[]): Promise<Fila[]> {
+  const c = cacheTabla.get(hoja);
+  if (c && Date.now() - c.t < TTL) return c.p;
+  const p = leerCrudo(hoja, enc);
+  cacheTabla.set(hoja, { t: Date.now(), p });
+  p.catch(() => {
+    if (cacheTabla.get(hoja)?.p === p) cacheTabla.delete(hoja);
   });
+  return p;
+}
+
+async function agregarFila(hoja: string, enc: string[], valores: (string | number)[]) {
+  await leerTabla(hoja, enc); // garantiza que la pestaña exista
+  try {
+    await hojas().spreadsheets.values.append({
+      spreadsheetId: SHEET_ID(),
+      range: `'${hoja}'!A:${letra(enc.length)}`,
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+      requestBody: { values: [valores] },
+    });
+  } finally {
+    invalidar(hoja);
+  }
 }
 
 async function escribirFila(hoja: string, enc: string[], fila: number, valores: (string | number)[]) {
-  await hojas().spreadsheets.values.update({
-    spreadsheetId: SHEET_ID(),
-    range: `'${hoja}'!A${fila}:${letra(enc.length)}${fila}`,
-    valueInputOption: 'RAW',
-    requestBody: { values: [valores] },
-  });
+  try {
+    await hojas().spreadsheets.values.update({
+      spreadsheetId: SHEET_ID(),
+      range: `'${hoja}'!A${fila}:${letra(enc.length)}${fila}`,
+      valueInputOption: 'RAW',
+      requestBody: { values: [valores] },
+    });
+  } finally {
+    invalidar(hoja);
+  }
 }
 
 async function borrarFilaHoja(hoja: string, fila: number) {
   const api = hojas();
   const spreadsheetId = SHEET_ID();
-  const meta = await api.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties(sheetId,title)' });
-  const sheetId = (meta.data.sheets ?? []).find((s) => s.properties?.title === hoja)?.properties?.sheetId;
-  if (sheetId == null) throw new ErrorProveedor('No se encontró la pestaña en la hoja.');
-  await api.spreadsheets.batchUpdate({
-    spreadsheetId,
-    requestBody: {
-      requests: [{ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: fila - 1, endIndex: fila } } }],
-    },
-  });
+  try {
+    const meta = await api.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties(sheetId,title)' });
+    const sheetId = (meta.data.sheets ?? []).find((s) => s.properties?.title === hoja)?.properties?.sheetId;
+    if (sheetId == null) throw new ErrorProveedor('No se encontró la pestaña en la hoja.');
+    await api.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        requests: [{ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: fila - 1, endIndex: fila } } }],
+      },
+    });
+  } finally {
+    invalidar(hoja);
+  }
 }
 
 /* ───────────────────────── Proveedores ───────────────────────── */
