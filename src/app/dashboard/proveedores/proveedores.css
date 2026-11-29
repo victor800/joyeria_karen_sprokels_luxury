@@ -10,6 +10,8 @@
   --pv-tinta: #1c2a24;
   --pv-suave: #6d7a72;
   --pv-rojo: #b3342f;
+  --pv-acc-alto: 36px;   /* altura única de botones e iconos de la columna Acciones */
+  --pv-acc-gap: 8px;     /* separación única entre acciones */
 }
 .pv { width: 100%; max-width: none; padding: 24px clamp(14px, 2.2vw, 40px) 60px; color: var(--pv-tinta); }
 .pv * , .pv-fondo * { box-sizing: border-box; }
@@ -81,19 +83,49 @@
 .pv-menu button { text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 13px; color: var(--pv-tinta); cursor: pointer; }
 .pv-menu button:hover { background: #fdf3d6; }
 
-/* Tabla */
+/* Tabla (todas las celdas centradas en vertical) */
 .pv-tabla { background: #fff; overflow-x: auto; }
 .pv-tabla table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.pv-tabla th { text-align: left; font-size: 12px; font-weight: 600; color: #4a574f; padding: 12px 14px; white-space: nowrap; background: #fffdf6; }
-.pv-tabla td { padding: 13px 14px; border-top: 1px solid #f1ead2; vertical-align: top; }
+.pv-tabla th { text-align: left; font-size: 12px; font-weight: 600; color: #4a574f; padding: 12px 14px; white-space: nowrap; background: #fffdf6; vertical-align: middle; }
+.pv-tabla td { padding: 13px 14px; border-top: 1px solid #f1ead2; vertical-align: middle; }
 .pv-tabla th.n, .pv-tabla td.n, .pv-hist-tabla th.n, .pv-hist-tabla td.n { text-align: right; white-space: nowrap; }
 .pv-tabla td b { font-size: 13.5px; }
 .pv-tabla tfoot td { background: #fbf5e1; font-weight: 700; border-top: 2px solid var(--pv-borde); }
 .pv-sub { display: block; font-size: 11.5px; color: var(--pv-suave); margin-top: 2px; font-weight: 400; }
 .pv-sub.rojo { color: var(--pv-rojo); font-weight: 600; }
-.pv-acc { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; }
 .pv-vacio { padding: 36px; text-align: center; color: var(--pv-suave); font-size: 13px; }
 .pv-mas { padding: 14px; text-align: center; border-top: 1px solid #f1ead2; }
+
+/* Acciones: misma altura y misma separación entre todos los elementos */
+.pv-acc { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: var(--pv-acc-gap); }
+.pv-acc .pv-btn,
+.pv-acc .pv-ico,
+.pv-acc a.pv-ico {
+  box-sizing: border-box;
+  height: var(--pv-acc-alto);
+  margin: 0;
+  flex: none;
+}
+.pv-acc .pv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* Botones de icono y el enlace de WhatsApp (<a>) idénticos */
+.pv-acc .pv-ico,
+.pv-acc a.pv-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pv-acc-alto);
+  padding: 0;
+  line-height: 0;
+  text-decoration: none;
+}
+.pv-acc .pv-ico svg { display: block; width: 16px; height: 16px; }
 
 /* Etiquetas */
 .pv-chip { display: inline-block; margin-top: 4px; padding: 2px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; background: #f6e7d3; color: #8a4b12; border: 1px solid #e8c9a0; }
@@ -105,8 +137,9 @@
 .pv-pill.vencida { background: #fbd9d6; color: #a02a24; }
 
 /* Proveedor desplegable + historial */
-.pv-desplegar { display: flex; align-items: flex-start; gap: 8px; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.pv-chev { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; background: #f3ead0; color: var(--pv-oro-osc); flex: 0 0 auto; margin-top: 1px; transition: transform .18s; }
+.pv-desplegar { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pv-desplegar .pv-chip { margin-top: 0; margin-left: 6px; vertical-align: middle; }
+.pv-chev { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; background: #f3ead0; color: var(--pv-oro-osc); flex: 0 0 auto; transition: transform .18s; }
 .pv-chev svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .pv-chev.on { transform: rotate(180deg); background: var(--pv-oro); color: #2b1f00; }
 .pv-tabla tr.pv-abierta td { background: #fffaf0; }
@@ -114,9 +147,9 @@
 .pv-hist { padding: 16px 18px 20px 44px; border-left: 4px solid var(--pv-oro); animation: pv-abrir .18s ease-out; }
 @keyframes pv-abrir { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .pv-hist-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.pv-hist-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv-hist-acc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pv-hist-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; border: 1px solid var(--pv-borde); border-radius: 10px; overflow: hidden; }
-.pv-hist-tabla th { text-align: left; background: #f6efd8; padding: 9px 10px; font-size: 11.5px; white-space: nowrap; }
+.pv-hist-tabla th { text-align: left; background: #f6efd8; padding: 9px 10px; font-size: 11.5px; white-space: nowrap; vertical-align: middle; }
 .pv-hist-tabla td { padding: 9px 10px; border-top: 1px solid #f1ead2; vertical-align: middle; }
 
 /* Indicadores pequeños */
