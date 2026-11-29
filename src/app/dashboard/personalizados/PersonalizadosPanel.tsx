@@ -13,7 +13,7 @@ import {
 } from '@/lib/avisos';
 
 /** Cada cuánto se consulta la hoja */
-const INTERVALO_MS = 25_000;
+const INTERVALO_MS = 60_000;
 /** Tiempo que se protege un cambio local mientras la hoja lo refleja */
 const PROTEGER_MS = 90_000;
 
@@ -594,7 +594,7 @@ export default function PersonalizadosPanel({ tienda }: { tienda?: string }) {
   async function aplicarLote() {
     if (!estadoLote) return;
     const ids = [...marcadas];
-    await Promise.all(ids.map((id) => guardar(id, { estado: estadoLote })));
+    for (const id of ids) await guardar(id, { estado: estadoLote }); // uno por uno: no satura la cuota de Google
     setMarcadas(new Set());
     setEstadoLote('');
   }
