@@ -106,7 +106,7 @@ export type Analitica = {
   vivo: { activos5: number; activos30: number; porMinuto: number[]; ultimos: Evento[] };
 };
 
-/* ───────── Ventas (vienen del resumen del panel) ───────── */
+
 
 export type VentasDatos = {
   kpis: {
