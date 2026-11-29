@@ -45,6 +45,13 @@ const FOTO_BANNER = '/pieza13.jpeg';
 const LOGO_JKS = '/logo-jks.jpeg';
 const LOGO_HANS = '/hans.jpeg';
 const VIDEO_BIENVENIDA = '/exhibicion41.mp4';
+/** Crédito del desarrollador (aparece al final de la página) */
+const DESARROLLADOR = 'VA_LABS Engineering';
+/* Datos para la política de tratamiento de datos  ← COMPLÉTALOS (los vacíos no se muestran) */
+const RAZON_SOCIAL = '';   // nombre legal del negocio o de la propietaria
+const NIT = '';            // NIT o cédula
+const CORREO_DATOS = '';   // correo para consultas y reclamos de datos
+const FECHA_POLITICA = '29 de noviembre de 2026';
 
 /* WhatsApp de cada marca (10 dígitos; waLink agrega el 57) */
 const WA_JKS = '3225390512';    // Karen Sprockel's (línea principal)
@@ -188,6 +195,87 @@ function Chispas() {
   );
 }
 
+/** Política de tratamiento de datos en ventana emergente (sin JavaScript propio: usa "popover" del navegador).
+    Se cierra con la ✕, con el botón Cerrar, con la tecla Esc o tocando fuera. */
+function PoliticaDatos({ direccion }: { direccion?: string }) {
+  return (
+    <div id="mw-politica" popover="auto" className="mw-pol" role="dialog" aria-labelledby="mw-politica-tit">
+      <div className="mw-pol-h">
+        <div>
+          <h2 id="mw-politica-tit">Política de tratamiento de datos personales</h2>
+          <small>Vigente desde el {FECHA_POLITICA}</small>
+        </div>
+        <button type="button" className="mw-pol-x" popoverTarget="mw-politica" popoverTargetAction="hide" aria-label="Cerrar">×</button>
+      </div>
+      <div className="mw-pol-b" tabIndex={0}>
+          <h3>1. Responsable del tratamiento</h3>
+          <ul>
+            <li>Nombre comercial: {MARCA}</li>
+            {RAZON_SOCIAL && <li>Razón social: {RAZON_SOCIAL}</li>}
+            {NIT && <li>NIT / identificación: {NIT}</li>}
+            {direccion && <li>Dirección: {direccion}</li>}
+            {CORREO_DATOS && <li>Correo: <a href={`mailto:${CORREO_DATOS}`}>{CORREO_DATOS}</a></li>}
+            <li>Teléfono / WhatsApp: <a href={waLink(WA_JKS)} target="_blank" rel="noopener noreferrer">{WA_JKS}</a></li>
+          </ul>
+
+          <h3>2. Marco legal</h3>
+          <p>Esta política se rige por la Constitución Política de Colombia (artículo 15), la Ley 1581 de 2012, el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015) y las normas que los modifiquen o complementen. Aplica a los datos recibidos en este sitio web, incluida la sección de Joyería Hans, y en nuestros canales de atención.</p>
+
+          <h3>3. Datos que recolectamos</h3>
+          <ul>
+            <li>Datos de identificación y contacto, como nombre y número de teléfono.</li>
+            <li>Datos de entrega, como dirección, ciudad o zona.</li>
+            <li>Información de pedidos, cotizaciones, fabricaciones y reparaciones: piezas, tallas, grabados, fotos de referencia y mensajes.</li>
+          </ul>
+
+          <h3>4. Finalidades</h3>
+          <ul>
+            <li>Gestionar pedidos, cotizaciones, fabricaciones, reparaciones y garantías.</li>
+            <li>Coordinar pagos, envíos y entregas.</li>
+            <li>Responder solicitudes, consultas y reclamos.</li>
+            <li>Enviar información comercial y promociones, cuando lo hayas autorizado.</li>
+            <li>Cumplir obligaciones legales, contables y tributarias.</li>
+          </ul>
+
+          <h3>5. Autorización</h3>
+          <p>Al enviarnos tus datos mediante los formularios del sitio o nuestros canales de atención, autorizas de forma previa, expresa e informada su tratamiento para las finalidades descritas. Puedes revocar la autorización cuando la ley lo permita y no exista un deber legal o contractual de conservar la información.</p>
+
+          <h3>6. Tus derechos</h3>
+          <ul>
+            <li>Conocer, actualizar y rectificar tus datos personales.</li>
+            <li>Solicitar prueba de la autorización otorgada.</li>
+            <li>Ser informado sobre el uso que se ha dado a tus datos.</li>
+            <li>Revocar la autorización o pedir la supresión de tus datos, en los casos previstos por la ley.</li>
+            <li>Acceder gratuitamente a tus datos.</li>
+            <li>Presentar quejas ante la Superintendencia de Industria y Comercio, una vez agotado el trámite de consulta o reclamo ante nosotros.</li>
+          </ul>
+
+          <h3>7. Consultas y reclamos</h3>
+          <p>La atención de solicitudes sobre datos personales está a cargo de la administración de {MARCA}, a través de los datos de contacto del numeral 1. Indica tu nombre, identificación, medio de respuesta, la descripción de tu solicitud y los soportes que quieras aportar.</p>
+          <ul>
+            <li><b>Consultas:</b> se responden en máximo 10 días hábiles desde su recibo. Si no es posible, te informaremos los motivos y la nueva fecha, que no superará 5 días hábiles adicionales.</li>
+            <li><b>Reclamos</b> (corrección, actualización, supresión o incumplimiento): se responden en máximo 15 días hábiles contados desde el día siguiente a su recibo, prorrogables hasta 8 días hábiles informando los motivos. Si el reclamo está incompleto, pediremos completarlo dentro de los 5 días siguientes; pasados 2 meses sin respuesta se entenderá desistido.</li>
+          </ul>
+
+          <h3>8. Con quién compartimos los datos</h3>
+          <p>No vendemos tus datos. Solo los compartimos con quienes nos ayudan a prestar el servicio (por ejemplo, domiciliarios, transportadoras o proveedores tecnológicos), en la medida necesaria, o cuando una autoridad competente lo exija conforme a la ley.</p>
+
+          <h3>9. Seguridad y conservación</h3>
+          <p>Aplicamos medidas razonables para evitar la pérdida, alteración o acceso no autorizado a la información. Conservamos los datos mientras sean necesarios para las finalidades descritas o para cumplir obligaciones legales.</p>
+
+          <h3>10. Menores de edad</h3>
+          <p>Nuestros formularios están dirigidos a personas mayores de edad. No recolectamos de forma intencional datos de niñas, niños o adolescentes.</p>
+
+          <h3>11. Cambios a esta política</h3>
+          <p>Cualquier cambio sustancial se informará antes de aplicarlo, por medio de este sitio web. Si el cambio modifica las finalidades, pediremos una nueva autorización.</p>
+      </div>
+      <div className="mw-pol-f">
+        <button type="button" className="mw-btn solid" popoverTarget="mw-politica" popoverTargetAction="hide">Cerrar</button>
+      </div>
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════
    ESTILOS (organizados por secciones)
    ═══════════════════════════════════════════════ */
@@ -246,17 +334,7 @@ body { margin: 0; background: #030c08; }
   -webkit-mask-composite: source-in; mask-composite: intersect; }
 .mw .hv.on { opacity: 1; }
 .mw-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,12,8,.5) 0%, rgba(3,12,8,.28) 35%, rgba(3,12,8,0) 65%), linear-gradient(0deg, rgba(3,12,8,.7) 0%, transparent 22%); }
-
-/* ESCRITORIO (601px en adelante): el video llena el hero como fondo, fundido hacia el texto y hacia abajo */
-@media (min-width: 601px) {
-  .mw .hv { top: 0 !important; bottom: 0 !important; left: auto !important; right: clamp(0px, 4vw, 70px) !important;
-    width: 58% !important; height: 100% !important; aspect-ratio: auto !important;
-    object-fit: cover !important; object-position: 50% 22%;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
-    -webkit-mask-composite: source-in; mask-composite: intersect; }
-  .mw-shade { background: linear-gradient(90deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.2) 35%, rgba(3,12,8,0) 60%), linear-gradient(0deg, rgba(3,12,8,.75) 0%, transparent 26%); }
-}
+/* El tamaño del video en ESCRITORIO está al final, en la sección 11 */
 
 .mw-hero-in { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; width: 100%; padding-top: 48px; padding-bottom: 40px; }
 .mw .mw-hero-in { max-width: none; margin: 0; padding-left: clamp(24px, 6vw, 96px); padding-right: 24px; }
@@ -322,7 +400,7 @@ body { margin: 0; background: #030c08; }
 .mw-tit.c { text-align: center; }
 .mw-tit.c i { margin: 14px auto 0; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
 
-/* ───────── 5. CATÁLOGO: fondo marfil + tarjetas esmeralda (contraste) ───────── */
+/* ───────── 5. CATÁLOGO: colecciones en gris + rueda oscura ───────── */
 /* Fondo GRIS (combina con el negro y el verde) compartido por colecciones + catálogo */
 .mw-gris { position: relative; color: var(--tx);
   background:
@@ -332,9 +410,9 @@ body { margin: 0; background: #030c08; }
     linear-gradient(180deg, #dfe4e1, #ccd3cf 50%, #dfe4e1); }
 .mw-gris::before, .mw-gris::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), var(--o3), var(--o2), transparent); }
 .mw-gris::before { top: 0; } .mw-gris::after { bottom: 0; }
-.mw .mw-dark { position: relative; padding: 44px 0 70px; color: var(--tx); background: transparent; }
-.mw-col { padding: 72px 0 8px; scroll-margin-top: 68px; }
-.mw-col .mw-tit, .mw-dark .mw-tit { text-align: center; }
+.mw-cat { padding: 40px 0 56px; scroll-margin-top: 68px; background: radial-gradient(ellipse 60% 40% at 50% 0%, rgba(15,95,59,.35), transparent 70%), #040a07; }
+.mw-col { padding: 72px 0 64px; scroll-margin-top: 68px; }
+.mw-col .mw-tit { text-align: center; }
 .mw-col .mw-tit i { margin: 14px auto 0; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
 
 /* Colecciones en mosaico (bento) */
@@ -360,46 +438,7 @@ body { margin: 0; background: #030c08; }
 @supports (animation-timeline: view()) {
   .mw-tile { animation: mw-rev linear backwards; animation-timeline: view(); animation-range: entry 0% entry 60%; }
 }
-.mw-dark .mw-tit i { margin: 14px auto 0; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
-.mw-dark .mw-tit h3 { color: var(--v); }
-.mw-dark .mc-chip { background: #eef1ef; border-color: #aab5af; color: #1d2b24; transition: .25s; }
-.mw-dark .mc-chip:hover { border-color: var(--v); box-shadow: 0 6px 16px rgba(11,74,46,.22); transform: translateY(-2px); }
-.mw-dark .mc-chip.on { background: linear-gradient(135deg, var(--v2), var(--v)); border-color: var(--v); color: var(--o3); }
-
-/* Título de cada categoría con línea dorada que se dibuja */
-.mw-dark .mc-grupo-tit h4 { color: #0b2a1c; font-size: clamp(22px, 2.4vw, 28px); }
-.mw-dark .mc-grupo-tit span, .mw-dark .mc-grupo-tit small { color: #8a6d1f; font-weight: 600; }
-.mw-dark .mc-grupo-tit i { background: linear-gradient(90deg, var(--o2), rgba(224,183,63,0)); transform-origin: left; animation: mw-linea 1.2s cubic-bezier(.2,.7,.2,1) both; }
-@keyframes mw-linea { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-
-.mw-dark .mc-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); gap: 18px; }
-.mw-dark .mc-card { position: relative; overflow: hidden; border-radius: 24px; border: 1px solid rgba(224,183,63,.45);
-  background: linear-gradient(175deg, #0c3322, #07140e 55%, #030806);
-  box-shadow: 0 20px 40px rgba(3,12,8,.32), 0 0 0 5px rgba(255,255,255,.35);
-  transition: transform .4s cubic-bezier(.2,.7,.2,1), border-color .3s, box-shadow .4s; }
-.mw-dark .mc-card:hover { transform: translateY(-8px); border-color: var(--o3); box-shadow: 0 30px 56px rgba(3,12,8,.45), 0 0 0 5px rgba(255,255,255,.5), 0 0 36px rgba(224,183,63,.3); }
-.mw-dark .mc-card img { transition: transform 1s cubic-bezier(.2,.7,.2,1); }
-.mw-dark .mc-card:hover img { transform: scale(1.07); }
-.mw-dark .mc-card::before { content: ""; position: absolute; left: 18%; right: 18%; top: 0; height: 2px; z-index: 3; background: linear-gradient(90deg, transparent, var(--o3), transparent); }
-/* destello diagonal al pasar el cursor */
-.mw-dark .mc-card::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 45%; left: -80%; pointer-events: none; z-index: 3;
-  background: linear-gradient(100deg, transparent, rgba(255,244,199,.28), transparent); transform: skewX(-18deg); transition: left .9s ease; }
-.mw-dark .mc-card:hover::after { left: 140%; }
-/* aparición suave al hacer scroll (navegadores modernos) */
-@supports (animation-timeline: view()) {
-  .mw-dark .mc-card { animation: mw-rev linear backwards; animation-timeline: view(); animation-range: entry 0% entry 60%; }
-}
-@keyframes mw-rev { from { opacity: 0; transform: translateY(40px) scale(.95); } to { opacity: 1; transform: none; } }
-
-.mw-dark .mc-pie-foto span { display: none; } .mw-dark .mc-pie-foto { justify-content: flex-end; }
-.mw-dark .mc-card .mc-cuerpo { padding: 10px 12px 12px; gap: 6px; }
-.mw-dark .mc-card .mc-nom { font-size: 16px !important; line-height: 1.2; min-height: 2.4em; }
-.mw-dark .mc-card .mc-sku { font-size: 9.5px; } .mw-dark .mc-card .mc-est { font-size: 10px; padding: 3px 8px; }
-.mw-dark .mc-card .mc-fila { padding-top: 10px; }
-.mw-dark .mc-card .mc-precio b { font-size: 18px; }
-.mw-dark .mc-bolsa { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 6px; cursor: pointer; border: 1px solid rgba(224,183,63,.55); background: rgba(4,23,15,.7); color: var(--o2); transition: .2s; }
-.mw-dark .mc-bolsa:hover:not(:disabled) { background: var(--o2); color: #1a1405; transform: scale(1.08); } .mw-dark .mc-bolsa:disabled { opacity: .35; cursor: not-allowed; }
-.mw-aviso { text-align: center; font-size: 13px; color: #55645c; }
+.mw-aviso { text-align: center; font-size: 13px; color: #aebdb3; }
 
 .mw .mc-pedir, .mw .mc-sig { background: linear-gradient(135deg, var(--o3), var(--o2) 55%, var(--o)); color: #1a1405 !important; letter-spacing: .16em; text-transform: uppercase; font-size: 12.5px; border-radius: 6px; }
 
@@ -504,7 +543,33 @@ body { margin: 0; background: #030c08; }
 .mw-pie p { font-size: 13px; color: #a9b8ae; line-height: 1.6; margin: 14px 0 0; max-width: 260px; }
 .mw-wa { display: inline-flex; border: 1px solid var(--o2); color: #f4efdc !important; padding: 10px 18px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; margin-top: 14px; transition: .25s; }
 .mw-wa:hover { background: var(--o2); color: #1a1405 !important; }
-.mw-copy { border-top: 1px solid rgba(255,255,255,.08); padding: 16px 28px; text-align: center; font-size: 12px; color: #6f8277; }
+/* Barra final: derechos · política de datos · desarrollador */
+.mw-copy { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 28px; border-top: 1px solid rgba(255,255,255,.08); padding: 16px 28px; text-align: center; font-size: 12px; color: #6f8277; }
+.mw-copy a { color: #c5d0c8; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(224,183,63,.55); transition: color .2s; }
+.mw-copy a:hover { color: var(--o3); }
+.mw-copy b { color: var(--o3); font-weight: 600; letter-spacing: .06em; }
+.mw-copy button { background: none; border: 0; padding: 4px 0; font: inherit; color: #c5d0c8; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(224,183,63,.55); transition: color .2s; }
+.mw-copy button:hover { color: var(--o3); }
+
+/* Ventana emergente: política de tratamiento de datos */
+.mw-pol { position: fixed; inset: 0; margin: auto; width: min(720px, calc(100% - 28px)); height: fit-content; max-height: min(84vh, 780px); max-height: min(84dvh, 780px);
+  padding: 0; overflow: hidden; border: 1px solid rgba(224,183,63,.55); border-radius: 18px; color: #d3ddd6; background: linear-gradient(165deg, #0a2a1c, #040f0a 55%);
+  box-shadow: 0 30px 80px rgba(0,0,0,.7); }
+.mw-pol:popover-open { display: flex; flex-direction: column; animation: mw-up .35s ease both; }
+.mw-pol::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(5px); }
+@supports not selector(:popover-open) { .mw-pol { display: none; } }
+html:has(.mw-pol:popover-open) { overflow: hidden; }
+.mw-pol-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 22px 16px; border-bottom: 1px solid rgba(224,183,63,.28); }
+.mw-pol-h h2 { font-size: clamp(19px, 3vw, 25px); line-height: 1.25; color: #fbf6e6; }
+.mw-pol-h small { display: block; margin-top: 4px; font-size: 12px; color: #8fa397; }
+.mw-pol-x { flex: 0 0 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 24px; line-height: 1; color: var(--o3); background: rgba(3,12,8,.5); border: 1px solid rgba(224,183,63,.55); transition: .2s; }
+.mw-pol-x:hover { background: var(--o2); color: #1a1405; }
+.mw-pol-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 20px; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.mw-pol-b h3 { font-size: 17px; color: var(--o3); margin: 22px 0 6px; }
+.mw-pol-b p { margin: 0 0 10px; } .mw-pol-b ul { margin: 0; padding-left: 20px; } .mw-pol-b li { margin-bottom: 5px; }
+.mw-pol-b a { color: var(--o3); text-decoration: underline; text-underline-offset: 3px; }
+.mw-pol-f { padding: 14px 22px; border-top: 1px solid rgba(224,183,63,.28); text-align: center; }
+.mw-pol-f .mw-btn { min-width: 180px; }
 .pl-fijo h5 { margin: 0 0 14px; font: 600 11px/1 system-ui, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--o2); }
 .mw-ig { display: inline-flex; align-items: center; gap: 10px; margin-top: 16px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #f0d680 !important;
   border: 1px solid rgba(224,183,63,.55); background: rgba(224,183,63,.06); transition: .2s; -webkit-tap-highlight-color: transparent; }
@@ -589,8 +654,7 @@ body { margin: 0; background: #030c08; }
   .mw-b b { font-size: 12.5px; line-height: 1.25; }
   .mw-b small { display: block; margin-top: 3px; font-size: 11px; line-height: 1.35; }
 
-  .mw-sec { padding-top: 44px; } .mw .mw-dark { padding: 48px 0 44px; }
-  .mw-dark .mc-card .mc-nom { font-size: 17px !important; } .mw-dark .mc-card .mc-precio b { font-size: 18px; }
+  .mw-sec { padding-top: 44px; } .mw-cat { padding: 24px 0 36px; }
 
   .mw-atelier { padding: 54px 0 24px; }
   .mw-pasos { gap: 10px; margin-top: 26px; }
@@ -608,7 +672,7 @@ body { margin: 0; background: #030c08; }
   .mw-rep-lista { grid-template-columns: 1fr 1fr; gap: 10px; }
   .mw-rep-s { flex-direction: column; text-align: center; gap: 8px; padding: 14px 8px; font-size: 12.5px; }
 
-  .mw-col { padding-top: 48px; }
+  .mw-col { padding: 48px 0 40px; }
   .mw-bento { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 150px; gap: 10px; }
   .mw-tile { border-radius: 20px; }
   .mw-tile-lbl { left: 10px; bottom: 10px; padding: 8px 12px; border-radius: 13px; }
@@ -635,12 +699,32 @@ body { margin: 0; background: #030c08; }
   .pl-chk:checked ~ .pl-b .pl-in { visibility: visible; transition-delay: 0s; padding-bottom: 16px; }
 }
 
-/* ───────── 11. MOVIMIENTO REDUCIDO ───────── */
+/* ───────── 11. ESCRITORIO / WEB (601px en adelante): video más pequeño y difuminado ─────────
+   Sin marco: el video vertical se muestra a menor tamaño y sus bordes se funden con el fondo. */
+@media (min-width: 601px) {
+  .mw .hv { top: 0 !important; bottom: 128px !important; left: auto !important; margin: auto 0 !important;
+    right: max(clamp(24px, 12vw, 220px), calc((100% - 1180px) / 2 + 60px)) !important;
+    height: min(calc(100% - 150px), 560px, 62vw) !important;   /* ← tamaño del video: baja 560px si lo quieres más pequeño */
+    width: auto !important; aspect-ratio: 478 / 850 !important; object-fit: cover !important; object-position: center !important;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 16%, #000 80%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 16%, #000 80%, transparent 100%);
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
+  /* resplandor suave detrás del video */
+  .mw .mw-shade { background:
+    radial-gradient(ellipse 26% 55% at 76% 42%, rgba(15,95,59,.32), transparent 72%),
+    linear-gradient(0deg, rgba(3,12,8,.7) 0%, transparent 24%); }
+}
+@media (min-width: 601px) and (max-width: 1060px) {
+  .mw .mw-hero-txt { max-width: 50vw; }
+  .mw .hv { right: 3vw !important; }
+}
+
+/* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
   .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
   .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
-  .mw-dark .mc-card, .mw-tile, .mw-dark .mc-grupo-tit i { animation: none !important; }
+  .mw-tile, .mw-pol { animation: none !important; }
 }
 `;
 
@@ -812,19 +896,17 @@ export default async function TiendaPublica({ params }: Params) {
         </section>
       )}
 
-      {/* ───── Colecciones (mosaico) + Catálogo, sobre fondo gris ───── */}
-      <div className="mw-gris">
-      {cats.length > 0 && <ColeccionesBento cats={cats} />}
+      {/* ───── Colecciones (mosaico) ───── */}
+      {cats.length > 0 && <div className="mw-gris"><ColeccionesBento cats={cats} /></div>}
 
-      <section className="mw-sec mw-dark" id="catalogo">
+      {/* ───── Catálogo en rueda (el título va dentro del disco) ───── */}
+      <section className="mw-cat" id="catalogo">
         <div className="mw-wrap">
-          <div className="mw-tit"><small>Los favoritos</small><h3>Nuestras piezas más amadas</h3><i /></div>
           {PRENDAS.length
-            ? <CatalogoPublico prendas={PRENDAS} wa={wa} logo={LOGO_JKS} tienda={nombre} zonas={ZONAS} domicilio={DOMICILIO} />
+            ? <CatalogoPublico prendas={PRENDAS} wa={wa} slug={slug} logo={LOGO_JKS} tienda={nombre} zonas={ZONAS} domicilio={DOMICILIO} />
             : <p className="mw-aviso">Muy pronto: nuestro catálogo en línea.</p>}
         </div>
       </section>
-      </div>
 
       {/* ───── Hans (mayor y menudeo) ───── */}
       <HansSeccion items={HANS} wa={waHans} zonas={ZONAS} domicilio={DOMICILIO} />
@@ -926,8 +1008,14 @@ export default async function TiendaPublica({ params }: Params) {
             <a className="mw-wa" href={wa} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>
           </Pl>
         </div>
-        <div className="mw-copy">© {nombre}. Todos los derechos reservados.</div>
+        <div className="mw-copy">
+          <span>© {nombre}. Todos los derechos reservados.</span>
+          <button type="button" popoverTarget="mw-politica">Política de tratamiento de datos</button>
+          <span>Desarrollado por <b>{DESARROLLADOR}</b></span>
+        </div>
       </footer>
+
+      <PoliticaDatos direccion={f.direccion} />
 
      <CotizacionModal marca={nombre} wa={wa} slug={slug} />
 

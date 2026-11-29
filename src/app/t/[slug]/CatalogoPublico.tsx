@@ -1,7 +1,7 @@
 // 📁 RUTA: src/app/t/[slug]/CatalogoPublico.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { rutaFoto } from '@/lib/foto-url';
 import { ArmaMalla, type DatosMalla } from './SeccionesTaller';   // ⟵ el taller ya no va aquí
 
@@ -165,297 +165,458 @@ export function CarritoHeader() {
   );
 }
 
-/* ═════════════ Galería (foto + contador + puntos) ═════════════ */
-function Galeria({ fotos, alt, peso, extra, grande, onClick }: {
-  fotos: string[]; alt: string; peso?: string; extra?: ReactNode; grande?: boolean; onClick?: () => void;
-}) {
-  const caja = useRef<HTMLDivElement>(null);
-  const [idx, setIdx] = useState(0);
-  const [crudo, setCrudo] = useState<Record<number, boolean>>({});
-  const xIni = useRef<number | null>(null);
-
-  useEffect(() => { setIdx(0); setCrudo({}); }, [fotos.join('|')]);
-
-  const n = fotos.length;
-  const actual = fotos[idx] ?? '';
-  const src = crudo[idx] ? actual : srcFoto(actual);
-  const ir = (d: number) => setIdx((i) => (i + d + n) % n);
-
-  return (
-    <div className={`mc-foto${grande ? ' grande' : ''}`} ref={caja}
-      onClick={onClick}
-      onTouchStart={(e) => { xIni.current = e.touches[0].clientX; }}
-      onTouchEnd={(e) => {
-        if (xIni.current === null || n < 2) return;
-        const dx = e.changedTouches[0].clientX - xIni.current;
-        xIni.current = null;
-        if (Math.abs(dx) > 40) ir(dx < 0 ? 1 : -1);
-      }}>
-      {src
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img key={src} className="mc-base" src={src} alt={alt} loading="lazy" draggable={false}
-            onError={() => { if (!crudo[idx] && srcFoto(actual) !== actual) setCrudo((c) => ({ ...c, [idx]: true })); }} />
-        : <span className="mc-sinfoto">Sin foto</span>}
-
-      <div className="mc-vela" />
-
-      {n > 1 && <span className="mc-cont">{idx + 1} / {n}</span>}
-      {extra}
-
-      {n > 1 && (
-        <>
-          <button type="button" className="mc-flecha l" aria-label="Foto anterior" onClick={(e) => { e.stopPropagation(); ir(-1); }}><Chev dir="l" /></button>
-          <button type="button" className="mc-flecha r" aria-label="Foto siguiente" onClick={(e) => { e.stopPropagation(); ir(1); }}><Chev dir="r" /></button>
-          <div className="mc-puntos">
-            {fotos.map((_, i) => (
-              <button key={i} type="button" aria-label={`Foto ${i + 1}`} data-on={i === idx}
-                onClick={(e) => { e.stopPropagation(); setIdx(i); }} />
-            ))}
-          </div>
-        </>
-      )}
-
-      <div className="mc-pie-foto">
-        <span>Fotografía real</span>
-        {peso ? <b>{peso} g</b> : null}
-      </div>
-    </div>
-  );
-}
-
-/* ═════════════ Datos comunes de una pieza ═════════════ */
+/** Estado de stock de una variante */
 function estadoStock(stock: number) {
   if (stock <= 0) return { t: 'Agotado', c: 'ago' };
   if (stock === 1) return { t: 'Última unidad', c: 'ult' };
   return { t: `${stock} disponibles`, c: 'ok' };
 }
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+const varianteInicial = (p: PrendaP) => p.variantes.find((v) => v.stock > 0) ?? p.variantes[0];
+const portada = (p: PrendaP) => varianteInicial(p)?.fotos[0] || p.variantes.find((v) => v.fotos.length)?.fotos[0] || '';
+const sinMovimiento = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-type PropsPieza = {
-  p: PrendaP; liked: boolean; conteo: number;
-  onLike: () => void; onAdd: (v: VarianteP) => void; onFicha: () => void;
-  onSeparar: (v: VarianteP) => void;
-};
-
-function BotonLike({ liked, conteo, onLike }: { liked: boolean; conteo: number; onLike: () => void }) {
-  return (
-    <button type="button" className={`mc-like${liked ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); onLike(); }}
-      aria-pressed={liked} aria-label={liked ? 'Quitar de me encanta' : 'Me encanta'}>
-      <Heart on={liked} />{conteo > 0 && <span>{conteo}</span>}
-    </button>
-  );
+/** URL de cada foto; si la ruta optimizada falla, prueba con el valor original */
+function useFotos() {
+  const [rotas, setRotas] = useState<Record<string, boolean>>({});
+  return {
+    url: (f: string) => (rotas[f] ? f : srcFoto(f)),
+    falla: (f: string) => { if (!rotas[f] && srcFoto(f) !== f) setRotas((r) => ({ ...r, [f]: true })); },
+  };
 }
 
-function Variantes({ p, idx, setIdx }: { p: PrendaP; idx: number; setIdx: (i: number) => void }) {
-  if (p.variantes.length < 2) return null;
-  return (
-    <div className="mc-tams" role="group" aria-label="Tamaño">
-      {p.variantes.map((x, i) => (
-        <button key={i} type="button" disabled={x.stock <= 0} data-on={i === idx} onClick={() => setIdx(i)}>
-          {x.tamano || `Opción ${i + 1}`}
+function useEsMovil() {
+  const [movil, setMovil] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width: 760px)');
+    const f = () => setMovil(m.matches);
+    f();
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return movil;
+}
+
+/* ═════════════ RUEDA: disco con título y categorías + fotos en anillo que giran ═════════════ */
+type Geo = { w: number; h: number; cx: number; r1: number; r2: number; paso: number; hueco: number };
+/** Medidas del anillo (r1 = radio del disco, r2 = radio exterior, paso = grados por foto) */
+const GEO_WEB: Geo = { w: 1180, h: 700, cx: 40, r1: 330, r2: 690, paso: 38, hueco: 12 };
+const GEO_MOVIL: Geo = { w: 400, h: 580, cx: -35, r1: 210, r2: 445, paso: 40, hueco: 8 };
+
+/** Forma de un segmento del anillo centrado en el ángulo "a" */
+function segmento(g: Geo, a: number) {
+  const rad = Math.PI / 180;
+  const P = (r: number, d: number) => [g.cx + r * Math.cos(d * rad), g.h / 2 + r * Math.sin(d * rad)];
+  const medio = (r: number) => g.paso / 2 - Math.asin(g.hueco / 2 / r) / rad;
+  const A = P(g.r1, a - medio(g.r1)), B = P(g.r2, a - medio(g.r2)), C = P(g.r2, a + medio(g.r2)), D = P(g.r1, a + medio(g.r1));
+  const m = P((g.r1 + g.r2) / 2, a);
+  const lado = 2.08 * Math.max(...[A, B, C, D, P(g.r1, a), P(g.r2, a)].map((q) => Math.max(Math.abs(q[0] - m[0]), Math.abs(q[1] - m[1]))));
+  return { d: `M${A}L${B}A${g.r2} ${g.r2} 0 0 1 ${C}L${D}A${g.r1} ${g.r1} 0 0 0 ${A}Z`, m, lado };
+}
+
+type PropsRueda = {
+  lista: PrendaP[]; categoria: string; quieto: boolean; disco: ReactNode;
+  likes: string[]; conteos: Record<string, number>;
+  onAbrir: (p: PrendaP) => void; onLike: (p: PrendaP) => void; onAdd: (p: PrendaP) => void;
+};
+
+function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLike, onAdd }: PropsRueda) {
+  const movil = useEsMovil();
+  const g = movil ? GEO_MOVIL : GEO_WEB;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const fotos = useFotos();
+  const n = lista.length;
+  const circular = n >= 5;                       // con 5 o más piezas la rueda gira sin fin
+  const inicio = circular ? 0 : Math.floor((n - 1) / 2);
+
+  const [pos, setPos] = useState(inicio);
+  const [auto, setAuto] = useState(true);
+  const posRef = useRef(inicio);
+  const destino = useRef(inicio);
+  const raf = useRef(0);
+  const caja = useRef<HTMLDivElement>(null);
+  const encima = useRef(false);
+  const pausaHasta = useRef(0);
+  const arrastre = useRef<{ x: number; y: number; pos: number; movio: boolean } | null>(null);
+  const ignorarClic = useRef(false);
+
+  const limitar = useCallback((v: number) => (circular ? v : Math.max(0, Math.min(n - 1, v))), [circular, n]);
+  const poner = (v: number) => { posRef.current = v; setPos(v); };
+
+  const girarA = useCallback((meta: number) => {
+    cancelAnimationFrame(raf.current);
+    const fin = limitar(meta);
+    destino.current = fin;
+    const de = posRef.current;
+    if (sinMovimiento()) return poner(fin);
+    const t0 = performance.now();
+    const f = (t: number) => {
+      const k = Math.max(0, Math.min(1, (t - t0) / 700));
+      poner(de + (fin - de) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) raf.current = requestAnimationFrame(f);
+    };
+    raf.current = requestAnimationFrame(f);
+  }, [limitar]);
+
+  const mover = (d: number) => {
+    pausaHasta.current = Date.now() + PAUSA_MANUAL_MS;
+    const sig = destino.current + d;
+    girarA(!circular && (sig > n - 1 || sig < 0) ? mod(sig, n) : sig);
+  };
+
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  /* Giro automático (se detiene al pasar el mouse, al tocar, con una ventana abierta o fuera de pantalla) */
+  useEffect(() => {
+    if (!auto || quieto || n < 2 || sinMovimiento()) return;
+    const t = window.setInterval(() => {
+      const r = caja.current?.getBoundingClientRect();
+      if (!r || r.bottom < 80 || r.top > window.innerHeight - 80) return;
+      if (document.hidden || encima.current || arrastre.current || Date.now() < pausaHasta.current) return;
+      const sig = destino.current + 1;
+      girarA(!circular && sig > n - 1 ? 0 : sig);
+    }, AUTO_MS);
+    return () => window.clearInterval(t);
+  }, [auto, quieto, n, circular, girarA]);
+
+  /* Arrastrar: con el dedo de lado a lado (arriba/abajo sigue desplazando la página); con mouse en cualquier sentido */
+  const soltar = () => {
+    const a = arrastre.current;
+    arrastre.current = null;
+    if (!a) return;
+    if (!a.movio) return girarA(Math.round(posRef.current));   // un toque sin arrastrar: queda centrado
+    ignorarClic.current = true;
+    window.setTimeout(() => { ignorarClic.current = false; }, 80);
+    const delta = posRef.current - a.pos;
+    girarA(Math.abs(delta) > 0.15 && Math.abs(delta) < 0.5 ? Math.round(a.pos) + Math.sign(delta) : Math.round(posRef.current));
+  };
+
+  const actual = mod(Math.round(pos), n);
+  const pieza = lista[actual];
+  const v = varianteInicial(pieza);
+  const centro = Math.round(pos);
+  const slots = Array.from({ length: 9 }, (_, i) => centro - 4 + i).filter((k) => Math.abs((k - pos) * g.paso) < 135);
+
+  const info = (
+    <div className="rd-info" aria-live="off">
+      <small>{categoria} · {actual + 1} de {n}</small>
+      <div className="rd-info-txt" key={pieza.id}>
+        <h4>{pieza.nombre}</h4>
+        <b>{cop(v.precio)}</b>
+        <span>
+          {[pieza.quilate && `Oro ${pieza.quilate}K`, v.peso && `${v.peso} g`,
+            pieza.variantes.length > 1 && `${pieza.variantes.length} tamaños`].filter(Boolean).join(' · ')}
+        </span>
+        {v.stock <= 0 && <em>Agotado</em>}
+      </div>
+      <div className="rd-botones">
+        <button type="button" className="rd-ver" onClick={() => onAbrir(pieza)}>Ver detalle</button>
+        <button type="button" className="rd-icono" aria-label="Agregar al carrito" disabled={v.stock <= 0 || v.precio <= 0}
+          onClick={() => (pieza.variantes.length > 1 ? onAbrir(pieza) : onAdd(pieza))}><Cart s={18} /></button>
+        <button type="button" className={`rd-icono${likes.includes(pieza.id) ? ' on' : ''}`} aria-pressed={likes.includes(pieza.id)}
+          aria-label="Me encanta" onClick={() => onLike(pieza)}>
+          <Heart on={likes.includes(pieza.id)} s={18} />{(conteos[pieza.id] ?? 0) > 0 && <i>{conteos[pieza.id]}</i>}
         </button>
-      ))}
+      </div>
+      {n > 1 && (
+        <div className="rd-giro">
+          <button type="button" aria-label="Pieza anterior" onClick={() => mover(-1)}><Chev dir="l" /></button>
+          <button type="button" className="rd-pausa" aria-pressed={!auto} onClick={() => setAuto((x) => !x)}>
+            {auto ? 'Pausar giro' : 'Girar solo'}
+          </button>
+          <button type="button" aria-label="Pieza siguiente" onClick={() => mover(1)}><Chev dir="r" /></button>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="rd" ref={caja}
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') encima.current = true; }}
+      onPointerLeave={() => { encima.current = false; }}>
+      <div className={`rd-escena${movil ? ' movil' : ''}`} style={{ aspectRatio: `${g.w} / ${g.h}` }}>
+        <svg className="rd-svg" viewBox={`0 0 ${g.w} ${g.h}`} role="group" tabIndex={0}
+          aria-label={`Piezas de ${categoria}. Usa las flechas del teclado para girar.`}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); mover(1); }
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); mover(-1); }
+            if (e.key === 'Enter') onAbrir(pieza);
+          }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            cancelAnimationFrame(raf.current);
+            pausaHasta.current = Date.now() + PAUSA_MANUAL_MS;
+            arrastre.current = { x: e.clientX, y: e.clientY, pos: posRef.current, movio: false };
+          }}
+          onPointerMove={(e) => {
+            const a = arrastre.current;
+            if (!a || n < 2) return;
+            const dx = e.clientX - a.x, dy = e.clientY - a.y;
+            const d = e.pointerType === 'touch' || Math.abs(dx) > Math.abs(dy) ? dx : dy;
+            if (!a.movio) {
+              if (Math.abs(d) < 8) return;
+              a.movio = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }
+            const v2 = limitar(a.pos - d / (movil ? 130 : 190));
+            destino.current = v2;
+            poner(v2);
+          }}
+          onPointerUp={soltar} onPointerCancel={soltar}
+          onPointerLeave={() => { if (arrastre.current && !arrastre.current.movio) { arrastre.current = null; girarA(Math.round(posRef.current)); } }}>
+
+          <circle className="rd-aro" cx={g.cx} cy={g.h / 2} r={g.r1 - (movil ? 6 : 12)} />
+          <circle className="rd-aro puntos" cx={g.cx} cy={g.h / 2} r={g.r1 - (movil ? 12 : 24)} style={{ strokeDashoffset: pos * 60 }} />
+
+          {slots.map((k) => {
+            const s = segmento(g, (k - pos) * g.paso);
+            const p = circular || (k >= 0 && k < n) ? lista[mod(k, n)] : null;
+            const f = p ? portada(p) : '';
+            const lejos = Math.min(1, Math.abs(k - pos));
+            const clip = `${uid}s${k + 1000}`;
+            return (
+              <g key={k} className={p ? 'rd-seg' : 'rd-seg vacio'}
+                {...(p ? {
+                  role: 'button', 'aria-label': `Ver ${p.nombre}`,
+                  onClick: () => { if (ignorarClic.current) return; girarA(k); onAbrir(p); },
+                } : {})}>
+                <clipPath id={clip}><path d={s.d} /></clipPath>
+                <path d={s.d} className="rd-fondo" />
+                <g clipPath={`url(#${clip})`}>
+                  {f ? (
+                    <image className="rd-img" href={fotos.url(f)} x={s.m[0] - s.lado / 2} y={s.m[1] - s.lado / 2}
+                      width={s.lado} height={s.lado} preserveAspectRatio="xMidYMid slice" onError={() => fotos.falla(f)} />
+                  ) : (
+                    <path className="rd-gema" transform={`translate(${s.m[0] - 24} ${s.m[1] - 24}) scale(2)`}
+                      d="M6 4h12l4 5-10 11L2 9zM2 9h20M9 4l-2 5 5 11 5-11-2-5" />
+                  )}
+                </g>
+                <path d={s.d} className="rd-sombra" style={{ opacity: lejos * 0.42 }} />
+                <path d={s.d} className="rd-borde" style={{ opacity: p ? 1 - lejos * 0.8 : 0.2 }} />
+              </g>
+            );
+          })}
+        </svg>
+        <div className="rd-disco">{disco}</div>
+        {!movil && info}
+      </div>
+      {movil && info}
+      {movil && n > 1 && <p className="rd-pista">Desliza hacia los lados para girar · toca una pieza para verla</p>}
     </div>
   );
 }
 
-/* ═════════════ Tarjeta compacta: nombre, precio, carrito, "Ver detalle" y "Separar" ═════════════
-   (SKU, stock y demás datos están en la ficha completa) */
-function Tarjeta({ p, liked, conteo, onLike, onAdd, onFicha, onSeparar }: PropsPieza) {
-  const v = p.variantes.find((x) => x.stock > 0) ?? p.variantes[0];
-  const agotado = v.stock <= 0;
-
+/* ═════════════ "Ver todas": todas las piezas de la categoría ═════════════ */
+function Cuadricula({ lista, onAbrir }: { lista: PrendaP[]; onAbrir: (p: PrendaP) => void }) {
+  const fotos = useFotos();
   return (
-    <article className="mc-card">
-      <Galeria fotos={v.fotos} alt={p.nombre} peso={v.peso}
-        extra={<BotonLike liked={liked} conteo={conteo} onLike={onLike} />} onClick={onFicha} />
-
-      <div className="mc-cuerpo">
-        {agotado && <span className="mc-agot">Agotado</span>}
-        <h4 className="mc-nom">{p.nombre}</h4>
-
-        <div className="mc-fila">
-          <div className="mc-precio"><b>{cop(v.precio)}</b></div>
-          <button type="button" className="mc-bolsa" aria-label="Agregar al carrito"
-            disabled={agotado || v.precio <= 0}
-            onClick={(e) => { e.stopPropagation(); p.variantes.length > 1 ? onFicha() : onAdd(v); }}>
-            <Cart s={16} />
-          </button>
-        </div>
-
-        <div className="mc-acc">
-          <button type="button" className="mc-ver" onClick={(e) => { e.stopPropagation(); onFicha(); }}>
-            Ver detalle
-          </button>
-          <button type="button" className="mc-sep" disabled={agotado || v.precio <= 0}
-            onClick={(e) => { e.stopPropagation(); onSeparar(v); }}>
-            <Bookmark s={13} /> Separar
-          </button>
-        </div>
-      </div>
-    </article>
+    <ul className="rd-grid">
+      {lista.map((p) => {
+        const f = portada(p);
+        return (
+          <li key={p.id}>
+            <button type="button" onClick={() => onAbrir(p)}>
+              {f
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={fotos.url(f)} alt="" loading="lazy" onError={() => fotos.falla(f)} />
+                : <i />}
+              <span>{p.nombre}</span>
+              <b>{cop(varianteInicial(p).precio)}</b>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-/* ═════════════ Carrusel por categoría ═════════════
-   · Avanza solo cada pocos segundos (una "página" = las tarjetas visibles: 2 en celular).
-   · Indicadores (puntos) abajo y flechas arriba a la derecha para ir atrás / adelante a mano.
-   · Se pausa al tocar, pasar el mouse o usar las flechas; se reanuda solo.
-   · "Ver todo" muestra todas las piezas en cuadrícula (2 columnas en celular). */
-function GrupoCarrusel({ id, nombre, cuenta, children }: { id: string; nombre: string; cuenta: number; children: ReactNode }) {
-  const pista = useRef<HTMLDivElement>(null);
-  const [todo, setTodo] = useState(false);
-  const [pag, setPag] = useState(0);
-  const [paginas, setPaginas] = useState(1);
-  const paso = useRef(0);               // ancho de una página (px)
-  const pausaHasta = useRef(0);
-  const encima = useRef(false);
+/* ═════════════ Ficha detallada (ventana) ═════════════ */
+const RASGOS: { t: string; d: string }[] = [
+  { t: 'Oro certificado', d: 'M6 4h12l4 5-10 11L2 9zM2 9h20' },
+  { t: 'Garantía de por vida', d: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4' },
+  { t: 'Envío asegurado', d: 'M2 6h11v10H2zM13 10h5l3 3v3h-8M5 17.5a1.8 1.8 0 1 0 3.6 0M15 17.5a1.8 1.8 0 1 0 3.6 0' },
+  { t: 'Diseño a medida', d: 'M12 20h9M16.5 3.5l4 4L8 20l-5 1 1-5z' },
+];
 
-  const medir = useCallback(() => {
-    const el = pista.current;
-    if (!el) return;
-    const tarjeta = el.firstElementChild as HTMLElement | null;
-    if (!tarjeta) return;
-    const gap = parseFloat(getComputedStyle(el).columnGap) || 12;
-    const ancho = tarjeta.offsetWidth + gap;
-    const por = Math.max(1, Math.round((el.clientWidth + gap) / ancho));   // tarjetas visibles a la vez
-    const n = Math.max(1, Math.ceil(cuenta / por));
-    paso.current = ancho * por;
-    setPaginas(n);
-    const alFinal = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
-    setPag(alFinal ? n - 1 : Math.min(n - 1, Math.round(el.scrollLeft / (ancho * por))));
-  }, [cuenta]);
+type PropsFicha = {
+  p: PrendaP; liked: boolean; conteo: number; varias: boolean; wa: string;
+  enCarrito: (v: VarianteP) => number;
+  onLike: () => void; onAdd: (v: VarianteP, qty: number) => void; onComprar: (v: VarianteP, qty: number) => void;
+  onSeparar: (v: VarianteP) => void; onCompartir: () => void; onOtra: (d: 1 | -1) => void; onCerrar: () => void;
+};
 
-  useEffect(() => {
-    const el = pista.current;
-    if (!el) return;
-    medir();
-    const ro = new ResizeObserver(medir);
-    ro.observe(el);
-    el.addEventListener('scroll', medir, { passive: true });
-    return () => { ro.disconnect(); el.removeEventListener('scroll', medir); };
-  }, [medir]);
+function Ficha({ p, liked, conteo, varias, wa, enCarrito, onLike, onAdd, onComprar, onSeparar, onCompartir, onOtra, onCerrar }: PropsFicha) {
+  const [idx, setIdx] = useState(Math.max(0, p.variantes.findIndex((x) => x.stock > 0)));
+  const [foto, setFoto] = useState(0);
+  const [qty, setQty] = useState(1);
+  const [girando, setGirando] = useState(false);
+  const [zoom, setZoom] = useState<string | null>(null);
+  const fotos = useFotos();
+  const xIni = useRef<number | null>(null);
+  const deslizo = useRef(false);
+  const cerrar = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => { medir(); }, [todo, medir]);
-
-  const irA = (p: number, manual = true) => {
-    const el = pista.current;
-    if (!el) return;
-    if (manual) pausaHasta.current = Date.now() + PAUSA_MANUAL_MS;
-    el.scrollTo({ left: p * paso.current, behavior: 'smooth' });
-  };
-  const mover = (dir: 1 | -1) => irA((pag + dir + paginas) % paginas);
-
-  /* Avance automático */
-  useEffect(() => {
-    if (todo || paginas < 2) return;
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = window.setInterval(() => {
-      const el = pista.current;
-      if (!el || document.hidden || encima.current || Date.now() < pausaHasta.current) return;
-      const r = el.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > window.innerHeight) return;               // fuera de pantalla: no avanza
-      const alFinal = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
-      const actual = Math.round(el.scrollLeft / (paso.current || 1));
-      const sig = alFinal ? 0 : Math.min(paginas - 1, actual + 1);
-      el.scrollTo({ left: sig * paso.current, behavior: 'smooth' });
-    }, AUTO_MS);
-    return () => window.clearInterval(t);
-  }, [todo, paginas]);
-
-  const alternarTodo = () => {
-    const el = pista.current;
-    if (todo && el) el.scrollLeft = 0;
-    setTodo((t) => !t);
-  };
-
-  const pausar = () => { pausaHasta.current = Date.now() + PAUSA_MANUAL_MS; };
-
-  return (
-    <section className="mc-grupo" id={`cat-${id}`}
-      onPointerDown={pausar} onWheel={pausar}
-      onMouseEnter={() => { encima.current = true; }} onMouseLeave={() => { encima.current = false; }}>
-      <div className="mc-grupo-tit">
-        <h4>{nombre}</h4>
-        <span>{cuenta} {cuenta === 1 ? 'pieza' : 'piezas'}</span>
-        <i aria-hidden="true" />
-        {!todo && paginas > 1 && (
-          <div className="mc-nav">
-            <button type="button" aria-label={`${nombre}: anteriores`} onClick={() => mover(-1)}><Chev dir="l" /></button>
-            <button type="button" aria-label={`${nombre}: siguientes`} onClick={() => mover(1)}><Chev dir="r" /></button>
-          </div>
-        )}
-      </div>
-
-      <div className={`mc-track${todo ? ' todo' : ''}`} ref={pista} tabIndex={0} role="group" aria-label={`Carrusel de ${nombre}`}>
-        {children}
-      </div>
-
-      {paginas > 1 && (
-        <div className="mc-pie-car">
-          {!todo && (
-            <div className="mc-dots" role="tablist" aria-label={`Páginas de ${nombre}`}>
-              {Array.from({ length: paginas }, (_, i) => (
-                <button key={i} type="button" role="tab" aria-selected={i === pag} aria-label={`Página ${i + 1} de ${paginas}`}
-                  data-on={i === pag} onClick={() => irA(i)} />
-              ))}
-            </div>
-          )}
-          <button type="button" className="mc-vertodo" aria-expanded={todo} onClick={alternarTodo}>
-            {todo ? 'Ver menos' : `Ver todo (${cuenta})`}
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/* ═════════════ Ficha completa (ventana) ═════════════ */
-function Ficha({ p, liked, conteo, onLike, onAdd, onSeparar, onCerrar }: Omit<PropsPieza, 'onFicha'> & { onCerrar: () => void }) {
-  const [idx, setIdx] = useState(Math.max(0, p.variantes.findIndex((v) => v.stock > 0)));
   const v = p.variantes[idx] ?? p.variantes[0];
+  const lista = v.fotos.length ? v.fotos : [portada(p)].filter(Boolean);
+  const f = lista[Math.min(foto, lista.length - 1)] ?? '';
   const est = estadoStock(v.stock);
-  const agotado = v.stock <= 0;
+  const disp = Math.max(0, v.stock - enCarrito(v));          // lo que aún se puede agregar
+  const cant = Math.min(qty, Math.max(1, disp));
+  const puede = disp > 0 && v.precio > 0;
+  const categoria = etiquetaCat(p.categoria);
 
+  const pasar = (d: number) => { setZoom(null); setFoto((i) => mod(i + d, lista.length)); };
+  const elegir = (i: number) => { setIdx(i); setFoto(0); setQty(1); setZoom(null); setGirando(false); };
+
+  useEffect(() => { cerrar.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCerrar();
+      if (e.key === 'ArrowRight' && lista.length > 1) pasar(1);
+      if (e.key === 'ArrowLeft' && lista.length > 1) pasar(-1);
+    };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [onCerrar]);
+  });
+  /* "Girar fotos": recorre las fotos de la pieza una tras otra */
+  useEffect(() => {
+    if (!girando || lista.length < 2) return;
+    const t = window.setInterval(() => setFoto((i) => mod(i + 1, lista.length)), 1300);
+    return () => window.clearInterval(t);
+  }, [girando, lista.length]);
+
+  const wsp = wa !== '#' ? `${wa}${wa.includes('?') ? '&' : '?'}text=${encodeURIComponent(`Hola, quiero consultar el precio de ${p.nombre}${v.tamano ? ` (${v.tamano})` : ''}.`)}` : '';
 
   return (
     <>
-      <div className="mc-back" onClick={onCerrar} />
-      <div className="mc-modal" role="dialog" aria-label={p.nombre}>
-        <button type="button" className="mc-x mc-modal-x" aria-label="Cerrar" onClick={onCerrar}><Close /></button>
-        <Galeria fotos={v.fotos} alt={p.nombre} peso={v.peso} grande
-          extra={<BotonLike liked={liked} conteo={conteo} onLike={onLike} />} />
-        <div className="mc-cuerpo mc-cuerpo-modal">
-          <div className="mc-top">
-            <span className="mc-sku">{p.codigo ? `SKU: ${p.codigo}` : 'Pieza'}</span>
-            <span className={`mc-est ${est.c}`}><i />{est.t}</span>
-          </div>
-          <h4 className="mc-nom grande">{p.nombre}</h4>
-          {p.descripcion && <p className="mc-desc completa">{p.descripcion}</p>}
+      <div className="fx-back" onClick={onCerrar} />
+      <div className="fx" role="dialog" aria-modal="true" aria-label={p.nombre}>
+        <button ref={cerrar} type="button" className="fx-x" aria-label="Cerrar" onClick={onCerrar}><Close /></button>
 
-          <div className="mc-datos tres">
-            <div><small>Material</small><b>Oro {p.quilate}K</b></div>
+        {/* ── Fotos ── */}
+        <div className="fx-media">
+          <div className={`fx-escaparate${lista.length > 1 ? ' con-minis' : ''}`}>
+            <span className={`fx-sello ${est.c}`}>{est.c === 'ok' ? categoria : est.t}</span>
+            {lista.length > 1 && (
+              <div className="fx-minis" role="group" aria-label="Fotos">
+                {lista.map((m, i) => (
+                  <button key={`${m}-${i}`} type="button" data-on={i === foto} aria-label={`Foto ${i + 1}`}
+                    onClick={() => { setGirando(false); setZoom(null); setFoto(i); }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={fotos.url(m)} alt="" loading="lazy" onError={() => fotos.falla(m)} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="fx-vitrina">
+              <div className={`fx-foto${zoom ? ' zoom' : ''}`}
+                onTouchStart={(e) => { xIni.current = e.touches[0].clientX; deslizo.current = false; }}
+                onTouchEnd={(e) => {
+                  if (xIni.current === null || lista.length < 2) return;
+                  const dx = e.changedTouches[0].clientX - xIni.current;
+                  xIni.current = null;
+                  if (Math.abs(dx) > 40) { deslizo.current = true; setGirando(false); pasar(dx < 0 ? 1 : -1); }
+                }}
+                onClick={(e) => {
+                  if (deslizo.current) { deslizo.current = false; return; }
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setGirando(false);
+                  setZoom(zoom ? null : `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`);
+                }}>
+                {f
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img key={f} className={girando ? 'gira' : ''} src={fotos.url(f)} alt={p.nombre} draggable={false}
+                      style={zoom ? { transformOrigin: zoom } : undefined} onError={() => fotos.falla(f)} />
+                  : <span>Sin foto</span>}
+              </div>
+              <div className="fx-pedestal" aria-hidden />
+            </div>
+            {lista.length > 1 && (
+              <button type="button" className="fx-girar" aria-pressed={girando} onClick={() => { setZoom(null); setGirando((x) => !x); }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4" /></svg>
+                {girando ? 'Detener' : 'Girar fotos'}
+              </button>
+            )}
+          </div>
+          <ul className="fx-rasgos">
+            {RASGOS.map((r) => (
+              <li key={r.t}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={r.d} /></svg>
+                <span>{r.t}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* ── Datos ── */}
+        <div className="fx-panel">
+          <small className="fx-ceja">{categoria}{p.codigo ? ` · SKU ${p.codigo}` : ''}</small>
+          <h3>{p.nombre}</h3>
+          {p.descripcion && <p className="fx-desc">{p.descripcion}</p>}
+
+          <div className="fx-precio"><b>{cop(v.precio)}</b></div>
+          <span className={`fx-stock ${est.c}`}><i />{est.c === 'ok' ? `En stock · ${est.t}` : est.t}</span>
+
+          <div className="fx-datos">
+            {p.quilate && <div><small>Material</small><b>Oro {p.quilate}K</b></div>}
             <div><small>Peso exacto</small><b>{v.peso ? `${v.peso} g` : '—'}</b></div>
-            <div><small>Tamaño</small><b>{v.tamano || '—'}</b></div>
-          </div>
-          <Variantes p={p} idx={idx} setIdx={setIdx} />
-          {p.categoria && <p className="mc-cat-ficha">Categoría: {etiquetaCat(p.categoria)}</p>}
-
-          <div className="mc-fila">
-            <div className="mc-precio"><small>Precio público</small><b>{cop(v.precio)}</b></div>
-            <button type="button" className="mc-add" disabled={agotado || v.precio <= 0} onClick={() => onAdd(v)}>
-              <Cart s={17} /><span>Agregar</span>
-            </button>
+            <div><small>Tamaño</small><b>{v.tamano || 'Único'}</b></div>
           </div>
 
-          {/* separar la pieza 20–30 días */}
-          <button type="button" className="mc-sep grande" disabled={agotado || v.precio <= 0} onClick={() => onSeparar(v)}>
-            <Bookmark s={16} /> Separar esta pieza ({DIAS_MIN}–{DIAS_MAX} días)
+          {p.variantes.length > 1 && (
+            <div className="fx-bloque">
+              <span>Elige el tamaño</span>
+              <div className="fx-tams" role="group" aria-label="Tamaño">
+                {p.variantes.map((x, i) => (
+                  <button key={i} type="button" data-on={i === idx} data-ago={x.stock <= 0} aria-pressed={i === idx} onClick={() => elegir(i)}>
+                    <b>{x.tamano || `Opción ${i + 1}`}</b>
+                    <small>{x.stock <= 0 ? 'Agotado' : cop(x.precio)}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="fx-linea">
+            <div className="fx-bloque">
+              <span>Cantidad</span>
+              <div className="fx-cant">
+                <button type="button" aria-label="Quitar uno" disabled={cant <= 1} onClick={() => setQty(cant - 1)}>−</button>
+                <b>{cant}</b>
+                <button type="button" aria-label="Agregar uno" disabled={cant >= disp} onClick={() => setQty(cant + 1)}>+</button>
+              </div>
+            </div>
+            <div className="fx-redondos">
+              <button type="button" aria-label="Compartir" onClick={onCompartir}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="18" cy="5" r="2.6" /><circle cx="6" cy="12" r="2.6" /><circle cx="18" cy="19" r="2.6" /><path d="m8.4 10.8 7.2-4.5M8.4 13.2l7.2 4.5" /></svg>
+              </button>
+              <button type="button" className={liked ? 'on' : ''} aria-pressed={liked} aria-label="Me encanta" onClick={onLike}>
+                <Heart on={liked} s={18} />{conteo > 0 && <i>{conteo}</i>}
+              </button>
+            </div>
+          </div>
+          {v.stock > 0 && disp === 0 && <p className="fx-aviso">Ya tienes en el carrito todas las unidades disponibles.</p>}
+
+          <div className="fx-acciones">
+            {v.precio <= 0 && wsp ? (
+              <a className="fx-oro" href={wsp} target="_blank" rel="noopener noreferrer">Consultar por WhatsApp</a>
+            ) : (
+              <>
+                <button type="button" className="fx-oro" disabled={!puede} onClick={() => onAdd(v, cant)}><Cart s={17} /> Agregar</button>
+                <button type="button" className="fx-linea-btn" disabled={v.stock <= 0 || v.precio <= 0} onClick={() => onComprar(v, cant)}>Comprar ahora</button>
+              </>
+            )}
+          </div>
+          <button type="button" className="fx-separar" disabled={v.stock <= 0 || v.precio <= 0} onClick={() => onSeparar(v)}>
+            <Bookmark s={15} /> Separar esta pieza ({DIAS_MIN}–{DIAS_MAX} días)
           </button>
+
+          {varias && (
+            <div className="fx-otras">
+              <button type="button" onClick={() => onOtra(-1)}><Chev dir="l" /> Anterior</button>
+              <button type="button" onClick={() => onOtra(1)}>Siguiente <Chev dir="r" /></button>
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -634,7 +795,7 @@ function Separar({ p, idxIni, tienda, slug, wa, onCerrar }: {
 }
 
 /* ═════════════ Catálogo + carrito ═════════════ */
-export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel's", slug, zonas = [], domicilio = 0 }: {
+export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Sprockel's", slug, zonas = [], domicilio = 0 }: {
   prendas: PrendaP[]; wa: string; logo?: string; tienda?: string;
   slug?: string;        // slug de la tienda para guardar el apartado; si no llega se usa "tienda"
   zonas?: string[];     // fila "cobertura" de Configuración
@@ -648,6 +809,7 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   const [separando, setSeparando] = useState<{ p: PrendaP; idx: number } | null>(null);
   const [vista, setVista] = useState<Vista>('catalogo');
   const [cat, setCat] = useState('todas'); // clave de categoría ('todas' = sin filtro)
+  const [verTodas, setVerTodas] = useState(false);
   const [aviso, setAviso] = useState('');
   const [cupon, setCupon] = useState<Cupon | null>(null);
   const [paso, setPaso] = useState(0);
@@ -702,20 +864,47 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
 
   const avisar = (t: string) => { setAviso(t); window.setTimeout(() => setAviso(''), 1800); };
 
-  const agregar = (p: PrendaP, v: VarianteP) => {
+  const enCarrito = (p: PrendaP, v: VarianteP) => items.find((i) => i.key === `${p.id}|${v.tamano}`)?.qty ?? 0;
+
+  const agregar = (p: PrendaP, v: VarianteP, cantidad = 1) => {
+    if (v.stock <= 0 || v.precio <= 0) return;
     const key = `${p.id}|${v.tamano}`;
     const ex = items.find((i) => i.key === key);
     if (ex) {
       if (ex.qty >= v.stock) return avisar('Ya tienes todo el stock disponible');
-      persistir(items.map((i) => (i.key === key ? { ...i, qty: i.qty + 1 } : i)));
+      persistir(items.map((i) => (i.key === key ? { ...i, qty: Math.min(v.stock, i.qty + cantidad) } : i)));
     } else {
       persistir([...items, {
         key, id: p.id, nombre: p.nombre, tamano: v.tamano, precio: v.precio,
-        qty: 1, max: v.stock, foto: srcFoto(v.fotos[0]),
+        qty: Math.min(v.stock, cantidad), max: v.stock, foto: srcFoto(v.fotos[0]),
       }]);
     }
     avisar('Agregado al carrito');
   };
+
+  /** "Comprar ahora": agrega (si aún cabe) y abre el carrito */
+  const comprar = (p: PrendaP, v: VarianteP, cantidad: number) => {
+    if (enCarrito(p, v) < v.stock) agregar(p, v, cantidad);
+    setFicha(null);
+    window.dispatchEvent(new Event(EV_ABRIR));
+  };
+
+  /** Comparte el enlace directo de una pieza (…?pieza=ID) */
+  const compartir = async (p: PrendaP) => {
+    const url = `${window.location.origin}${window.location.pathname}?pieza=${encodeURIComponent(p.id)}`;
+    try {
+      if (navigator.share) await navigator.share({ title: `${p.nombre} · ${tienda}`, url });
+      else { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); }
+    } catch (e) {
+      if (!(e instanceof Error && e.name === 'AbortError')) avisar('No se pudo compartir');
+    }
+  };
+
+  /* Si llegan con un enlace compartido, se abre esa pieza */
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('pieza');
+    if (id && prendas.some((p) => p.id === id)) setFicha(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Abre el formulario de apartado para una pieza (y la variante elegida) */
   const abrirSeparar = (p: PrendaP, v: VarianteP) => {
@@ -797,19 +986,26 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
 
   const visibles = cat === 'todas' ? prendas : prendas.filter((p) => claveCat(p.categoria) === cat);
 
-  /* Piezas agrupadas por categoría: cada categoría nueva aparece sola como "Nombre · N pieza(s)" */
-  const grupos = useMemo(() => {
-    const m = new Map<string, { nombre: string; lista: PrendaP[] }>();
-    for (const p of visibles) {
-      const clave = claveCat(p.categoria);
-      const g = m.get(clave);
-      if (g) g.lista.push(p);
-      else m.set(clave, { nombre: etiquetaCat(p.categoria), lista: [p] });
-    }
-    return Array.from(m.entries())
-      .sort((a, b) => rangoCat(a[0]) - rangoCat(b[0]))
-      .map(([clave, g]) => ({ clave, ...g }));
-  }, [visibles]);
+  /* Los enlaces "#cat-anillos" (colecciones y pie de página) eligen la categoría en la rueda */
+  useEffect(() => {
+    const elegir = (hash: string) => {
+      if (!hash.startsWith('#cat-')) return;
+      setCat(decodeURIComponent(hash.slice(5)));
+      setVista('catalogo');
+      setVerTodas(false);
+    };
+    const clic = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('a[href^="#cat-"]');
+      if (a) elegir(a.getAttribute('href') ?? '');
+    };
+    const cambio = () => elegir(window.location.hash);
+    cambio();
+    document.addEventListener('click', clic);
+    window.addEventListener('hashchange', cambio);
+    return () => { document.removeEventListener('click', clic); window.removeEventListener('hashchange', cambio); };
+  }, []);
+
+  const etiquetaActual = cat === 'todas' ? 'Colección' : categorias.find((c) => c.clave === cat)?.etiqueta ?? 'Colección';
 
   const subtotal = items.reduce((a, i) => a + i.precio * i.qty, 0);
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
@@ -827,6 +1023,12 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
     window.dispatchEvent(new Event(EV_CARRITO));
   };
   const pFicha = ficha ? prendas.find((p) => p.id === ficha) : undefined;
+  /** Pieza anterior / siguiente dentro de la categoría elegida */
+  const otraPieza = (d: 1 | -1) => {
+    const lista = visibles.some((p) => p.id === ficha) ? visibles : prendas;
+    const i = lista.findIndex((p) => p.id === ficha);
+    setFicha(lista[mod(i + d, lista.length)].id);
+  };
 
   /* ---- Datos de envío ---- */
   const errores = useMemo(() => validarEnvio(envio, zonas), [envio, zonas]);
@@ -927,144 +1129,191 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   return (
     <>
       <style>{`
-        .mc-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px; margin: 0 0 18px; border-radius: 14px; background: #f1ece0; scrollbar-width: none; }
-        .mc-tabs::-webkit-scrollbar { display: none; }
-        .mc-tabs button { flex: 1 0 auto; border: 0; border-radius: 10px; padding: 11px 16px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; background: transparent; color: #5d6f68; }
-        .mc-tabs button[aria-selected="true"] { background: var(--v); color: #f3e2a6; box-shadow: 0 4px 12px rgba(11,74,46,.25); }
+        /* ── Pestañas ── */
+        .mc-tabs { display: flex; gap: 6px; width: fit-content; max-width: 100%; margin: 0 auto 22px; padding: 5px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(224,183,63,.28); }
+        .mc-tabs button { border: 0; border-radius: 999px; padding: 10px 22px; font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .06em; white-space: nowrap; cursor: pointer; background: transparent; color: #aebdb3; }
+        .mc-tabs button[aria-selected="true"] { background: linear-gradient(135deg, #f0d680, #e0b73f 55%, #b08d3c); color: #1a1405; }
+        .rd-ancla { display: block; height: 0; scroll-margin-top: 90px; }
+        .rd-malla { padding: 18px 14px; border-radius: 20px; background: #eceeec; color: var(--tx); }
 
-        .mc-cats { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 16px; margin: 0 -2px; scrollbar-width: none; }
-        .mc-cats::-webkit-scrollbar { display: none; }
-        .mc-chip { flex-shrink: 0; border: 1px solid var(--vm); background: #fff; color: var(--v); border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer; }
-        .mc-chip.on { background: var(--v); color: #fff; border-color: var(--v); }
+        /* ══ RUEDA DEL CATÁLOGO ══ */
+        .rd { position: relative; width: 100%; max-width: max(860px, min(1180px, calc((100vh - 130px) * 1.685))); margin: 0 auto; color: #ece7d4; }
+        .rd-escena { position: relative; width: 100%; overflow: hidden; container-type: inline-size; border-radius: 24px; border: 1px solid rgba(224,183,63,.22);
+          background: radial-gradient(ellipse 45% 70% at 82% 50%, rgba(15,95,59,.38), transparent 75%), #08110d; box-shadow: 0 30px 70px rgba(0,0,0,.45); }
+        .rd-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; outline: none; }
+        .rd-svg:active { cursor: grabbing; }
+        .rd-svg:focus-visible { outline: 2px solid #e0b73f; outline-offset: -3px; border-radius: 24px; }
+        .rd-aro { fill: none; stroke: rgba(224,183,63,.28); stroke-width: 1; pointer-events: none; }
+        .rd-aro.puntos { stroke: rgba(224,183,63,.45); stroke-dasharray: 2 13; stroke-width: 2; stroke-linecap: round; }
+        .rd-seg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .rd-seg.vacio { cursor: default; }
+        .rd-fondo { fill: #12241b; stroke: none; }
+        .rd-img { transform-box: fill-box; transform-origin: center; transition: transform .6s cubic-bezier(.2,.7,.2,1); -webkit-user-drag: none; }
+        .rd-seg:hover .rd-img { transform: scale(1.07); }
+        .rd-gema { fill: none; stroke: rgba(240,214,128,.25); stroke-width: 1; }
+        .rd-sombra { fill: #030a07; stroke: none; pointer-events: none; }
+        .rd-borde { fill: none; stroke: #e0b73f; stroke-width: 1.4; pointer-events: none; }
 
-        .mc-grupo { scroll-margin-top: 80px; }
-        .mc-grupo + .mc-grupo { margin-top: 30px; }
-        .mc-grupo-tit { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-        .mc-grupo-tit h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 26px; color: var(--tx); }
-        .mc-grupo-tit span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--o); white-space: nowrap; }
-        .mc-grupo-tit i { flex: 1; height: 1px; align-self: center; background: linear-gradient(90deg, #cfc7ae, transparent); }
+        /* Texto dentro del disco */
+        .rd-disco { position: absolute; left: 2.6%; top: 50%; transform: translateY(-50%); width: 20.5%; max-height: 90%; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+        .rd-disco > * { pointer-events: auto; }
+        .rd-logo { width: clamp(48px, 6cqw, 70px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1.5px solid #e0b73f; flex: 0 0 auto; }
+        .rd-raya { width: 70%; height: 1px; flex: 0 0 auto; margin: clamp(8px, 1.4cqw, 18px) 0; background: linear-gradient(90deg, transparent, #e0b73f, transparent); }
+        .rd-disco h3 { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300; font-size: clamp(22px, 2.9cqw, 34px); letter-spacing: .14em; margin-right: -.14em; text-transform: uppercase; color: #fbf6e6; line-height: 1.1; }
+        .rd-disco > small { margin-top: 6px; font-family: var(--serif), Georgia, serif; font-variant: small-caps; font-size: clamp(13px, 1.5cqw, 18px); letter-spacing: .08em; color: #e9c552; }
+        .rd-cats { list-style: none; margin: 0; padding: 0 2px; width: 100%; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(224,183,63,.4) transparent; }
+        .rd-cats button { position: relative; width: 100%; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: clamp(5px, .7cqw, 8px) 4px; border: 0; background: none; cursor: pointer; font-family: var(--serif), Georgia, serif; font-size: clamp(14px, 1.45cqw, 17px); line-height: 1.2; color: #aebdb3; transition: color .2s; }
+        .rd-cats button sup { font: 600 9.5px/1 system-ui, sans-serif; color: #6f8277; }
+        .rd-cats button:hover { color: #fbf6e6; }
+        .rd-cats button[aria-pressed="true"] { color: #f0d680; }
+        .rd-cats button[aria-pressed="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 1px; height: 1px; background: #e0b73f; }
+        .rd-contacto { margin-top: clamp(10px, 1.4cqw, 18px); font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: #8fa397 !important; flex: 0 0 auto; }
+        .rd-contacto:hover { color: #f0d680 !important; }
 
-        /* ── Carrusel por categoría: siempre tarjetas completas (4 en PC, 3 en tablet, 2 en celular) ── */
-        .mc-nav { display: flex; gap: 8px; flex: 0 0 auto; }
-        .mc-nav button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #e0b73f; background: rgba(4,23,15,.8); border: 1px solid rgba(224,183,63,.55); transition: background .2s, color .2s; -webkit-tap-highlight-color: transparent; }
-        .mc-nav button:hover { background: #e0b73f; color: #1a1405; }
-        .mc-nav button svg { width: 17px; height: 17px; }
+        /* Datos de la pieza que está al centro */
+        .rd-escena .rd-info { position: absolute; left: 63.5%; right: 3%; top: 50%; transform: translateY(-50%); }
+        .rd-info { display: flex; flex-direction: column; gap: 14px; }
+        .rd-info > small { font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; color: #e0b73f; }
+        .rd-info-txt { display: grid; gap: 8px; animation: rd-entra .45s ease both; }
+        @keyframes rd-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        .rd-info h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(20px, 2.8cqw, 34px); line-height: 1.15; color: #fbf6e6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .rd-info-txt > b { font: 700 clamp(19px, 2.3cqw, 28px)/1.2 system-ui, sans-serif; color: #f0d680; font-variant-numeric: lining-nums tabular-nums; }
+        .rd-info-txt > span { font-size: 13px; color: #9fb1a5; }
+        .rd-info-txt > em { font-style: normal; font-size: 12px; color: #ff8a80; }
+        .rd-botones { display: flex; gap: 8px; }
+        .rd-ver { flex: 1; min-height: 46px; border: 0; border-radius: 10px; cursor: pointer; font: 700 11.5px/1 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #1a1405; background: linear-gradient(135deg, #f0d680, #e0b73f 55%, #b08d3c); }
+        .rd-ver:hover { filter: brightness(1.08); }
+        .rd-icono { position: relative; flex: 0 0 46px; height: 46px; display: grid; place-items: center; border-radius: 10px; cursor: pointer; color: #f0d680; background: rgba(255,255,255,.04); border: 1px solid rgba(224,183,63,.45); }
+        .rd-icono.on { color: #ff5d8f; } .rd-icono:disabled { opacity: .35; cursor: not-allowed; }
+        .rd-icono i, .fx-redondos i { position: absolute; top: -6px; right: -5px; min-width: 17px; padding: 2px 4px; border-radius: 9px; font: 700 9.5px/1.3 system-ui, sans-serif; background: #e0b73f; color: #1a1405; }
+        .rd-giro { display: flex; align-items: center; gap: 10px; }
+        .rd-giro button { height: 40px; min-width: 40px; display: grid; place-items: center; border-radius: 999px; cursor: pointer; color: #f0d680; background: transparent; border: 1px solid rgba(224,183,63,.4); }
+        .rd-giro button:hover { background: rgba(224,183,63,.14); }
+        .rd-giro .rd-pausa { padding: 0 16px; font: 600 11px/1 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #aebdb3; }
+        .rd-pista { margin: 10px 0 0; text-align: center; font-size: 11.5px; color: #7f9086; }
 
-        .mc-track { --g: 12px; --cols: 4; --w: calc((100% - (var(--cols) - 1) * var(--g)) / var(--cols));
-          display: flex; gap: var(--g); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-left: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-          padding: 6px 2px 14px; margin: -6px -2px 0; outline: none; }
-        .mc-track::-webkit-scrollbar { display: none; }
-        .mc-track:focus-visible { outline: 2px solid #e0b73f; outline-offset: 2px; border-radius: 12px; }
-        .mc-track > .mc-card { flex: 0 0 var(--w); min-width: 0; scroll-snap-align: start; }
-        @media (max-width: 900px) { .mc-track { --cols: 3; } }
-        @media (max-width: 600px) { .mc-track { --cols: 2; --g: 10px; } }
+        /* "Ver todas": cuadrícula */
+        .rd-todas { display: flex; justify-content: center; margin-top: 20px; }
+        .rd-todas button { min-height: 42px; padding: 0 24px; border-radius: 999px; cursor: pointer; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #f0d680; background: transparent; border: 1px solid rgba(224,183,63,.55); }
+        .rd-todas button:hover { background: #e0b73f; color: #1a1405; }
+        .rd-grid { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+        .rd-grid button { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 0 0 12px; overflow: hidden; cursor: pointer; text-align: center; border-radius: 16px; border: 1px solid rgba(224,183,63,.25); background: #0c1812; color: #f4efdc; transition: transform .3s, border-color .3s; }
+        .rd-grid button:hover { transform: translateY(-4px); border-color: #e0b73f; }
+        .rd-grid img, .rd-grid i { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #12241b; }
+        .rd-grid span { padding: 0 10px; font-family: var(--serif), Georgia, serif; font-size: 14.5px; line-height: 1.25; }
+        .rd-grid b { margin-top: auto; font: 700 15px/1.2 system-ui, sans-serif; color: #f0d680; }
 
-        /* "Ver todo": todas las piezas en cuadrícula (2 columnas en celular) */
-        .mc-track.todo { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); overflow: visible; scroll-snap-type: none; padding-bottom: 6px; }
+        /* Rueda en celular: misma composición, en vertical */
+        .rd-escena.movil { border-radius: 20px; }
+        .rd-escena.movil .rd-disco { left: 1.5%; width: 34%; }
+        .rd-escena.movil .rd-logo { width: 12cqw; }
+        .rd-escena.movil .rd-raya { margin: 2.6cqw 0; }
+        .rd-escena.movil .rd-disco h3 { font-size: 5.1cqw; letter-spacing: .1em; margin-right: -.1em; }
+        .rd-escena.movil .rd-disco > small { margin-top: 3px; font-size: max(11px, 3.4cqw); }
+        .rd-escena.movil .rd-cats { max-height: 62cqw; }
+        .rd-escena.movil .rd-cats button { padding: 1.7cqw 0; font-size: max(12.5px, 3.8cqw); gap: 3px; }
+        .rd-escena.movil .rd-contacto { display: none; }
+        .rd-escena.movil ~ .rd-info { align-items: center; text-align: center; padding: 18px 4px 0; gap: 12px; }
+        .rd-escena.movil ~ .rd-info .rd-info-txt { justify-items: center; }
+        .rd-escena.movil ~ .rd-info h4 { font-size: 21px; }
+        .rd-escena.movil ~ .rd-info .rd-botones { width: 100%; max-width: 360px; }
 
-        /* Indicadores + "Ver todo" */
-        .mc-pie-car { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; min-height: 36px; }
-        .mc-dots { display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
-        .mc-dots button { min-width: 16px; height: 22px; padding: 0 2px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
-        .mc-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #cfc7ae; transition: width .25s, background .25s; }
-        .mc-dots button[data-on="true"]::before { width: 22px; border-radius: 4px; background: linear-gradient(90deg, #b08d3c, #e0b73f); }
-        .mc-vertodo { margin-left: auto; border: 1px solid var(--v); background: transparent; color: var(--v); border-radius: 999px; padding: 7px 15px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; }
-        .mc-vertodo:hover { background: var(--v); color: #f3e2a6; }
+        /* ══ FICHA DETALLADA ══ */
+        .fx-back { position: fixed; inset: 0; z-index: 999; background: rgba(0,0,0,.75); backdrop-filter: blur(6px); }
+        .fx { position: fixed; z-index: 1000; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1080px, calc(100% - 28px)); height: min(700px, calc(100vh - 28px)); height: min(700px, calc(100dvh - 28px));
+          display: grid; grid-template-columns: 1.2fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 14px; padding: 14px; overflow: hidden; border-radius: 24px; color: #ece7d4; background: #070d0a; border: 1px solid rgba(224,183,63,.35); box-shadow: 0 40px 100px rgba(0,0,0,.7); animation: fx-entra .3s ease both; }
+        @keyframes fx-entra { from { opacity: 0; transform: translate(-50%, -47%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+        .fx-x { position: absolute; top: 24px; right: 24px; z-index: 8; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: #f0d680; background: rgba(0,0,0,.65); border: 1px solid rgba(224,183,63,.5); }
+        .fx-x:hover { background: #e0b73f; color: #1a1405; }
+        .fx-media { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        .fx-escaparate { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 18px;
+          background: linear-gradient(118deg, transparent 38%, rgba(240,214,128,.09) 52%, transparent 66%), radial-gradient(ellipse 70% 60% at 58% 42%, #1d4331, #0a1710 70%, #050b08); }
+        .fx-sello { position: absolute; top: 12px; left: 12px; z-index: 3; padding: 7px 13px; border-radius: 8px; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; background: linear-gradient(135deg, #f0d680, #b08d3c); color: #1a1405; }
+        .fx-sello.ago { background: #ff8a80; }
+        .fx-minis { position: absolute; left: 12px; top: 52px; bottom: 60px; z-index: 3; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; scrollbar-width: none; }
+        .fx-minis button { flex: 0 0 auto; width: 62px; height: 62px; padding: 0; overflow: hidden; border-radius: 12px; cursor: pointer; background: #0c1812; border: 1px solid rgba(255,255,255,.14); opacity: .7; }
+        .fx-minis button[data-on="true"] { opacity: 1; border: 2px solid #e0b73f; }
+        .fx-minis img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .fx-vitrina { position: absolute; inset: 22px 22px 20px 22px; display: flex; flex-direction: column; align-items: center; }
+        .con-minis .fx-vitrina { left: 90px; }
+        .fx-foto { position: relative; z-index: 2; flex: 1; width: 100%; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: 16px; cursor: zoom-in; touch-action: pan-y; perspective: 900px; }
+        .fx-foto.zoom { cursor: zoom-out; }
+        .fx-foto img { position: absolute; inset: 0; margin: auto auto 0; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 16px; box-shadow: 0 22px 40px rgba(0,0,0,.5); transition: transform .35s ease; animation: fx-foto .45s ease both; -webkit-user-drag: none; }
+        .fx-foto.zoom img { transform: scale(2.1); }
+        .fx-foto img.gira { animation: fx-gira .55s ease both; }
+        @keyframes fx-foto { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fx-gira { from { opacity: .2; transform: rotateY(-55deg) scale(.94); } to { opacity: 1; transform: none; } }
+        .fx-pedestal { flex: 0 0 auto; width: 68%; height: 30px; margin-top: 12px; border-radius: 50%; background: linear-gradient(180deg, #1b2a22, #060b08); border-bottom: 3px solid #f0d680; box-shadow: 0 8px 26px rgba(240,214,128,.55), inset 0 1px 0 rgba(255,255,255,.1); }
+        .fx-girar { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 999px; cursor: pointer; font: 600 11.5px/1 system-ui, sans-serif; color: #f4efdc; background: rgba(0,0,0,.65); border: 1px solid rgba(224,183,63,.4); }
+        .fx-girar[aria-pressed="true"] { background: #e0b73f; color: #1a1405; }
+        .fx-rasgos { flex: 0 0 auto; list-style: none; margin: 0; padding: 14px 0 2px; display: grid; grid-template-columns: repeat(4, 1fr); }
+        .fx-rasgos li { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 0 4px; text-align: center; font-size: 11px; line-height: 1.3; color: #c3cdc6; }
+        .fx-rasgos li + li { border-left: 1px solid rgba(255,255,255,.08); }
+        .fx-rasgos svg { color: #e0b73f; stroke-width: 1.5; }
 
-        /* ── Tarjeta oscura ── */
-        .mc-card { background: #0c1511; color: #ece7d4; border: 1px solid rgba(224,183,63,.18); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+        .fx-panel { display: flex; flex-direction: column; gap: 13px; min-width: 0; min-height: 0; overflow-y: auto; padding: 24px 24px 20px; border-radius: 18px; background: linear-gradient(165deg, #121d17, #090f0c); border: 1px solid rgba(255,255,255,.07); scrollbar-width: thin; scrollbar-color: rgba(224,183,63,.35) transparent; }
+        .fx-panel > * { flex-shrink: 0; }
+        .fx-ceja { padding-right: 46px; font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: #e0b73f; }
+        .fx-panel h3 { font-size: clamp(25px, 3vw, 34px); line-height: 1.15; color: #fbf6e6; padding-right: 30px; }
+        .fx-desc { margin: 0; font-size: 13.5px; line-height: 1.6; color: #aebbb2; white-space: pre-line; }
+        .fx-precio b { font: 700 31px/1.1 system-ui, sans-serif; color: #fbf6e6; font-variant-numeric: lining-nums tabular-nums; }
+        .fx-stock { display: inline-flex; align-items: center; gap: 8px; margin-top: -6px; font-size: 12.5px; color: #c3cdc6; }
+        .fx-stock i { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; } .fx-stock.ult i { background: #e0b73f; } .fx-stock.ago i { background: #ff8a80; }
+        .fx-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+        .fx-datos div { min-width: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+        .fx-datos small { display: block; margin-bottom: 4px; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: #7f9086; }
+        .fx-datos b { font-size: 14px; font-weight: 600; color: #f4efdc; overflow-wrap: anywhere; }
+        .fx-bloque > span { display: block; margin-bottom: 8px; font-size: 12px; color: #c3cdc6; }
+        .fx-tams { display: flex; flex-wrap: wrap; gap: 8px; }
+        .fx-tams button { min-width: 62px; display: grid; gap: 2px; justify-items: center; padding: 8px 12px; border-radius: 11px; cursor: pointer; color: #d6ded8; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.12); }
+        .fx-tams b { font-size: 13.5px; } .fx-tams small { font-size: 10px; color: #8fa397; }
+        .fx-tams button[data-on="true"] { border-color: #e0b73f; background: rgba(224,183,63,.12); color: #f0d680; box-shadow: 0 0 0 1px #e0b73f; }
+        .fx-tams button[data-ago="true"] { opacity: .5; } .fx-tams button[data-ago="true"] b { text-decoration: line-through; }
+        .fx-linea { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+        .fx-cant { display: inline-flex; align-items: center; border-radius: 11px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.12); }
+        .fx-cant button { width: 40px; height: 40px; border: 0; background: none; cursor: pointer; font-size: 19px; color: #f0d680; } .fx-cant button:disabled { opacity: .3; cursor: not-allowed; }
+        .fx-cant b { min-width: 34px; text-align: center; font-size: 14px; }
+        .fx-redondos { display: flex; gap: 10px; }
+        .fx-redondos button { position: relative; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: #f0d680; background: rgba(255,255,255,.04); border: 1px solid rgba(224,183,63,.4); }
+        .fx-redondos button.on { color: #ff5d8f; }
+        .fx-aviso { margin: 0; font-size: 12px; color: #e9c552; }
+        .fx-acciones { display: flex; gap: 10px; margin-top: auto; padding-top: 4px; }
+        .fx-oro, .fx-linea-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 10px; border-radius: 12px; cursor: pointer; font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+        .fx-oro { border: 0; background: linear-gradient(135deg, #f0d680, #e0b73f 55%, #b08d3c); color: #1a1405 !important; }
+        .fx-linea-btn { background: #050907; color: #f4efdc; border: 1px solid rgba(224,183,63,.45); }
+        .fx-oro:disabled, .fx-linea-btn:disabled { opacity: .4; cursor: not-allowed; }
+        .fx-separar { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border-radius: 12px; cursor: pointer; font: 600 12.5px/1 system-ui, sans-serif; color: #e0b73f; background: transparent; border: 1px dashed rgba(224,183,63,.5); }
+        .fx-separar:disabled { opacity: .35; cursor: not-allowed; }
+        .fx-otras { display: flex; justify-content: space-between; gap: 10px; }
+        .fx-otras button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 2px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12.5px; color: #9fb1a5; }
+        .fx-otras button:hover { color: #f0d680; }
 
-        .mc-foto { position: relative; aspect-ratio: 1 / 1; background: #000; overflow: hidden; cursor: zoom-in; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-        .mc-foto.grande { aspect-ratio: auto; height: 100%; min-height: 360px; cursor: default; }
-        .mc-base { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transform-origin: 50% 45%; will-change: transform; animation: mc-fade .5s ease both, mc-respira 11s ease-in-out .5s infinite; -webkit-user-drag: none; }
-        .mc-foto:hover .mc-base { animation-play-state: running, paused; }
-        @keyframes mc-respira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
-        @keyframes mc-fade { from { opacity: 0; } to { opacity: 1; } }
-        .mc-sinfoto { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: #6f7a72; }
-        .mc-vela { position: absolute; inset: auto 0 0 0; height: 34%; background: linear-gradient(to top, rgba(0,0,0,.78), transparent); pointer-events: none; }
+        /* Ficha en celular: pantalla completa, mismas partes en una columna */
+        @media (max-width: 820px) {
+          .fx { left: 0; top: 0; transform: none; width: 100%; height: 100vh; height: 100dvh; display: block; overflow-y: auto; overscroll-behavior: contain; padding: 10px 10px 0; border: 0; border-radius: 0; animation: fx-sube .3s ease both; }
+          .fx-x { position: fixed; top: 20px; right: 20px; }
+          .fx-escaparate { height: min(58vh, 125vw); height: min(58dvh, 125vw); min-height: 320px; flex: none; }
+          .fx-minis { left: 8px; gap: 7px; } .fx-minis button { width: 48px; height: 48px; border-radius: 10px; }
+          .fx-vitrina { inset: 52px 12px 14px 12px; } .con-minis .fx-vitrina { left: 66px; }
+          .fx-pedestal { height: 22px; margin-top: 8px; } .con-minis .fx-pedestal { width: 46%; margin-left: 24%; }
+          .fx-girar { left: 8px; bottom: 8px; height: 32px; padding: 0 10px; }
+          .con-minis .fx-minis { bottom: 50px; }
+          .fx-rasgos { padding: 14px 0; } .fx-rasgos li { font-size: 10.5px; }
+          .fx-panel { overflow: visible; padding: 20px 16px 0; border-radius: 18px 18px 0 0; }
+          .fx-ceja, .fx-panel h3 { padding-right: 0; }
+          .fx-acciones { position: sticky; bottom: 0; z-index: 5; order: 20; margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(7,13,10,.96); border-top: 1px solid rgba(224,183,63,.3); }
+          .fx-otras { order: 10; }
+        }
+        @keyframes fx-sube { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
 
-        .mc-cont { position: absolute; top: 10px; left: 10px; z-index: 4; font-size: 11px; padding: 5px 10px; border-radius: 999px; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.14); color: #f1ecd8; }
-        .mc-like { position: absolute; top: 10px; right: 10px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.6); color: #f1ecd8; font-size: 12px; cursor: pointer; transition: transform .15s; }
-        .mc-like:hover { transform: scale(1.06); }
-        .mc-like.on { color: #ff5d8f; }
-        .mc-flecha { position: absolute; top: 50%; z-index: 4; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.55); color: #f1ecd8; display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .2s; }
-        .mc-flecha.l { left: 8px; } .mc-flecha.r { right: 8px; }
-        .mc-foto:hover .mc-flecha, .mc-flecha:focus-visible { opacity: 1; }
-        @media (hover: none) { .mc-flecha { opacity: .85; } }
-        .mc-puntos { position: absolute; left: 0; right: 0; bottom: 34px; z-index: 4; display: flex; justify-content: center; gap: 7px; }
-        .mc-puntos button { width: 18px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
-        .mc-puntos button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.35); transition: all .2s; }
-        .mc-puntos button[data-on="true"]::before { width: 20px; border-radius: 4px; background: #e0b73f; }
-        .mc-pie-foto { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 4; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #cfc9b4; pointer-events: none; }
-        .mc-pie-foto b { color: #e0b73f; font-weight: 600; letter-spacing: .04em; }
-
-        /* cuerpo */
-        .mc-cuerpo { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-        .mc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .mc-sku { font: 500 10.5px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .14em; color: #7f8a82; text-transform: uppercase; }
-        .mc-est { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(224,183,63,.45); color: #e9c552; background: rgba(224,183,63,.08); white-space: nowrap; }
-        .mc-est i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-        .mc-est.ok { border-color: rgba(143,214,168,.4); color: #8fd6a8; background: rgba(143,214,168,.07); }
-        .mc-est.ago { border-color: rgba(255,138,128,.4); color: #ff8a80; background: rgba(255,138,128,.07); }
-        .mc-nom { font-family: var(--serif), Georgia, serif !important; font-weight: 500 !important; font-size: 19px !important; line-height: 1.15; margin: 2px 0 0; color: #f4efdc; }
-        .mc-nom.grande { font-size: 27px !important; }
-        .mc-desc { margin: 0; font-size: 13px; line-height: 1.5; color: #b9b9aa; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-        .mc-desc.completa { -webkit-line-clamp: unset; display: block; font-size: 14px; }
-        .mc-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
-        .mc-datos.tres { grid-template-columns: repeat(3, 1fr); }
-        .mc-datos div { background: #101c16; border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 10px 12px; min-width: 0; }
-        .mc-datos small { display: block; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: #7f8a82; margin-bottom: 4px; }
-        .mc-datos b { font-size: 15px; font-weight: 600; color: #f4efdc; overflow-wrap: anywhere; }
-        .mc-tams { display: flex; flex-wrap: wrap; gap: 6px; }
-        .mc-tams button { border: 1px solid rgba(255,255,255,.14); background: transparent; color: #d6d1bd; border-radius: 8px; padding: 5px 11px; font-size: 12px; cursor: pointer; }
-        .mc-tams button[data-on="true"] { border-color: #e0b73f; color: #e0b73f; background: rgba(224,183,63,.1); }
-        .mc-tams button:disabled { opacity: .35; text-decoration: line-through; cursor: not-allowed; }
-        .mc-cat-ficha { margin: 0; font-size: 12px; color: #7f8a82; }
-
-        .mc-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.07); }
-        .mc-precio small { display: block; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: #7f8a82; margin-bottom: 3px; }
-        .mc-precio b { font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 22px; color: #f0c24a; }
-        .mc-add { display: inline-flex; align-items: center; gap: 8px; background: #f0c24a; color: #1a1405; border: 0; border-radius: 10px; padding: 11px 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: filter .2s, transform .1s; }
-        .mc-add:hover:not(:disabled) { filter: brightness(1.07); }
-        .mc-add:active:not(:disabled) { transform: translateY(1px); }
-        .mc-add:disabled { opacity: .4; cursor: not-allowed; }
-
-        /* Botón del carrito en la tarjeta */
-        .mc-bolsa { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: #f0c24a; color: #1a1405; cursor: pointer; }
-        .mc-bolsa:disabled { opacity: .4; cursor: not-allowed; }
-
-        /* Botón "Separar" (apartado 20–30 días) */
-        .mc-sep { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(224,183,63,.55); background: transparent; color: #e0b73f; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
-        .mc-sep:hover:not(:disabled) { background: #e0b73f; color: #1a1405; }
-        .mc-sep:disabled { opacity: .35; cursor: not-allowed; }
-        .mc-sep.grande { margin-top: 2px; padding: 12px 14px; font-size: 13.5px; }
-
-        /* ── Tarjeta del catálogo: compacta (la ficha completa no cambia) ── */
-        .mc-card .mc-cuerpo { padding: 9px 10px 10px; gap: 6px; }
-        .mc-card .mc-nom { font-size: 15px !important; line-height: 1.2; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-        .mc-card .mc-fila { padding-top: 8px; gap: 8px; }
-        .mc-card .mc-precio b { font-size: 17px; }
-        .mc-card .mc-pie-foto { font-size: 10px; }
-        .mc-agot { align-self: flex-start; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,138,128,.4); color: #ff8a80; background: rgba(255,138,128,.07); }
-        .mc-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-        .mc-card .mc-acc .mc-sep, .mc-ver { width: 100%; margin: 0; padding: 7px 6px; border-radius: 9px; font: inherit; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-        .mc-card .mc-acc .mc-sep { gap: 5px; }
-        .mc-ver { display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #d6d1bd; cursor: pointer; transition: background .2s; }
-        .mc-ver:hover { background: rgba(255,255,255,.08); }
-
-        /* ── Ficha completa ── */
-        .mc-modal { position: fixed; z-index: 52; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(920px, calc(100% - 24px)); max-height: calc(100dvh - 24px); background: #0c1511; color: #ece7d4; border: 1px solid rgba(224,183,63,.25); border-radius: 20px; overflow: hidden; display: grid; grid-template-columns: 1.05fr 1fr; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
-        .mc-cuerpo-modal { padding: 22px 22px 20px; overflow-y: auto; max-height: calc(100dvh - 24px); }
-        .mc-modal-x { position: absolute; top: 10px; right: 10px; z-index: 6; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.65) !important; color: #f1ecd8 !important; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.15) !important; }
-        .mc-modal .mc-like { right: 54px; }
 
         /* Carrito de la cabecera (único botón del carrito) */
         .mc-hbtn { position: relative; border: 0; background: none; color: var(--v); cursor: pointer; padding: 6px; display: grid; place-items: center; }
         .mc-badge { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--o); color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; }
 
         /* ── Carrito (3 pasos) ── */
-        .mc-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 50; }
-        .mc-dr { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: #fff; z-index: 51; display: flex; flex-direction: column; box-shadow: -10px 0 40px rgba(0,0,0,.18); color: var(--tx); }
+        .mc-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 990; }
+        .mc-dr { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: #fff; z-index: 991; display: flex; flex-direction: column; box-shadow: -10px 0 40px rgba(0,0,0,.18); color: var(--tx); }
         .mc-dh { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px; border-bottom: 1px solid #e6e2d6; }
         .mc-dh-t { display: flex; align-items: center; gap: 6px; min-width: 0; }
         .mc-dh b { font-size: 18px; font-family: var(--serif), Georgia, serif; font-weight: 500; color: var(--v); }
@@ -1141,10 +1390,10 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-rl { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: #35493f; }
         .mc-rl b { white-space: nowrap; color: var(--tx); }
 
-        .mc-aviso { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--tx); color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 999px; z-index: 60; }
+        .mc-aviso { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--tx); color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 999px; z-index: 1020; }
 
         /* ── Separar (apartado) ── */
-        .mc-sp { position: fixed; z-index: 53; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; background: #fff; color: var(--tx); border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.5); animation: mc-sp-in .25s ease both; }
+        .mc-sp { position: fixed; z-index: 1010; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; background: #fff; color: var(--tx); border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.5); animation: mc-sp-in .25s ease both; }
         @keyframes mc-sp-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
         .mc-sp-x { position: absolute; top: 10px; right: 12px; z-index: 2; }
         .mc-sp-asa { display: none; width: 44px; height: 5px; border-radius: 99px; background: #d8d0b8; margin: 8px auto 0; }
@@ -1164,43 +1413,10 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .sp-vence { margin: 2px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 13px; color: #6b5214; background: #faf3dc; border: 1px dashed #c9a24a; }
         .sp-vence b { color: #6b5214; }
 
-       @media (max-width: 820px) {
-  .mc-modal { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
-  .mc-modal .mc-foto.grande {
-    flex: 0 0 auto; width: 100%;
-    aspect-ratio: auto; height: min(52dvh, 105vw); min-height: 0; max-height: none;
-  }
-  .mc-cuerpo-modal { flex: 0 0 auto; max-height: none; overflow: visible; }
-}
-
         @media (max-width: 600px) {
-          /* Título de sección: nombre + cantidad + flechas arriba a la derecha */
-          .mc-grupo-tit { gap: 8px; }
-          .mc-grupo-tit h4 { flex: 1; min-width: 0; font-size: 22px; }
-          .mc-grupo-tit span { font-size: 10px; letter-spacing: .12em; }
-          .mc-grupo-tit i { display: none; }
-          .mc-nav { gap: 6px; }
-          .mc-nav button { width: 32px; height: 32px; }
-          .mc-grupo + .mc-grupo { margin-top: 24px; }
-
-          /* Tarjeta más corta y con letra más pequeña */
-          .mc-card { border-radius: 14px; }
-          .mc-card .mc-cuerpo { padding: 8px 9px 9px; gap: 5px; }
-          .mc-card .mc-nom { font-size: 13px !important; }
-          .mc-card .mc-fila { padding-top: 7px; }
-          .mc-card .mc-precio b { font-size: 15px; }
-          .mc-bolsa { width: 30px; height: 30px; border-radius: 9px; }
-          .mc-card .mc-pie-foto span { display: none; }       /* oculta "Fotografía real", deja el peso */
-          .mc-card .mc-pie-foto { left: 9px; right: 9px; bottom: 7px; }
-          .mc-card .mc-puntos { bottom: 26px; }
-          .mc-card .mc-flecha { display: none; }              /* las fotos se deslizan con el dedo */
-          .mc-card .mc-like { top: 7px; right: 7px; height: 26px; padding: 0 8px; }
-          .mc-card .mc-cont { top: 7px; left: 7px; }
-          .mc-card .mc-acc { gap: 5px; }
-          .mc-card .mc-acc .mc-sep, .mc-ver { padding: 6px 4px; font-size: 11px; }
-          .mc-card .mc-acc .mc-sep svg { display: none; }
-
-          .mc-datos.tres { grid-template-columns: 1fr 1fr; }
+          .rd-escena.movil { width: calc(100% + 16px); margin: 0 -8px; }
+          .rd-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+          .mc-tabs button { padding: 9px 16px; }
           .mc-dos { grid-template-columns: 1fr; }
           .mc-pasos span { font-size: 10.5px; gap: 5px; }
           /* "Separar" como hoja inferior en el celular */
@@ -1210,10 +1426,12 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         }
         @keyframes mc-sp-sube { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
         @media (prefers-reduced-motion: reduce) {
-          .mc-base, .mc-sp { animation: none; }
-          .mc-track { scroll-behavior: auto; }
+          .mc-sp, .fx, .fx-foto img, .rd-info-txt { animation: none; }
+          .rd-img, .fx-foto img { transition: none; }
         }
       `}</style>
+
+      {categorias.slice(1).map((c) => <span key={c.clave} id={`cat-${c.clave}`} className="rd-ancla" aria-hidden />)}
 
       <div className="mc-tabs" role="tablist" aria-label="Secciones de la tienda">
         {TABS.map((t) => (
@@ -1221,34 +1439,52 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         ))}
       </div>
 
-      {vista === 'catalogo' && (
+      {vista === 'catalogo' && visibles.length > 0 && (
         <>
-          {categorias.length > 2 && (
-            <div className="mc-cats" role="tablist">
-              {categorias.map((c) => (
-                <button key={c.clave} type="button" className={`mc-chip${c.clave === cat ? ' on' : ''}`} onClick={() => setCat(c.clave)}>{c.etiqueta}</button>
-              ))}
-            </div>
-          )}
+          <Rueda key={cat} lista={visibles} categoria={etiquetaActual} quieto={!!ficha || !!separando || abierto}
+            likes={likes} conteos={conteos} onAbrir={(p) => setFicha(p.id)} onLike={alternarLike}
+            onAdd={(p) => agregar(p, varianteInicial(p))}
+            disco={(
+              <>
+                {logo && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="rd-logo" src={logo} alt={tienda} />
+                )}
+                <span className="rd-raya" aria-hidden />
+                <h3>Catálogo</h3>
+                <small>{tienda}</small>
+                <span className="rd-raya" aria-hidden />
+                <ul className="rd-cats" aria-label="Categorías">
+                  {categorias.map((c) => (
+                    <li key={c.clave}>
+                      <button type="button" aria-pressed={c.clave === cat} onClick={() => { setCat(c.clave); setVerTodas(false); }}>
+                        {c.etiqueta}
+                        <sup>{c.clave === 'todas' ? prendas.length : prendas.filter((p) => claveCat(p.categoria) === c.clave).length}</sup>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {waOk && <a className="rd-contacto" href={wa} target="_blank" rel="noopener noreferrer">Contacto · WhatsApp</a>}
+              </>
+            )} />
 
-          {grupos.map(({ clave, nombre, lista }) => (
-            <GrupoCarrusel key={clave} id={clave} nombre={nombre} cuenta={lista.length}>
-              {lista.map((p) => (
-                <Tarjeta key={p.id} p={p} liked={likes.includes(p.id)} conteo={conteos[p.id] ?? 0}
-                  onLike={() => alternarLike(p)} onAdd={(v) => agregar(p, v)} onFicha={() => setFicha(p.id)}
-                  onSeparar={(v) => abrirSeparar(p, v)} />
-              ))}
-            </GrupoCarrusel>
-          ))}
+          <div className="rd-todas">
+            <button type="button" aria-expanded={verTodas} onClick={() => setVerTodas((x) => !x)}>
+              {verTodas ? 'Ocultar lista' : `Ver todas (${visibles.length})`}
+            </button>
+          </div>
+          {verTodas && <Cuadricula lista={visibles} onAbrir={(p) => setFicha(p.id)} />}
         </>
       )}
 
-      {vista === 'malla' && <ArmaMalla onAdd={agregarMalla} wa={wa} />}
+      {vista === 'malla' && <div className="rd-malla"><ArmaMalla onAdd={agregarMalla} wa={wa} /></div>}
 
       {pFicha && (
-        <Ficha p={pFicha} liked={likes.includes(pFicha.id)} conteo={conteos[pFicha.id] ?? 0}
-          onLike={() => alternarLike(pFicha)} onAdd={(v) => agregar(pFicha, v)}
-          onSeparar={(v) => abrirSeparar(pFicha, v)} onCerrar={() => setFicha(null)} />
+        <Ficha key={pFicha.id} p={pFicha} wa={wa} liked={likes.includes(pFicha.id)} conteo={conteos[pFicha.id] ?? 0}
+          varias={prendas.length > 1} enCarrito={(v) => enCarrito(pFicha, v)}
+          onLike={() => alternarLike(pFicha)} onAdd={(v, q) => agregar(pFicha, v, q)} onComprar={(v, q) => comprar(pFicha, v, q)}
+          onSeparar={(v) => abrirSeparar(pFicha, v)} onCompartir={() => compartir(pFicha)}
+          onOtra={otraPieza} onCerrar={() => setFicha(null)} />
       )}
 
       {separando && (
