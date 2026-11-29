@@ -752,7 +752,9 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
   const descuento = cuponOk && subtotal > 0
     ? Math.min(subtotal, cuponOk.tipo === 'porcentaje' ? Math.round((subtotal * cuponOk.valor) / 100) : cuponOk.valor)
     : 0;
-  const costoDom = envio.entrega === 'domicilio' ? domicilio : 0;
+  // El domicilio solo se cobra (y se muestra su valor) cuando el cliente ya eligió su zona
+  const zonaOk = zonas.length ? zonas.some((z) => mismaZona(z, envio.zona)) : envio.zona.trim().length >= 2;
+  const costoDom = envio.entrega === 'domicilio' && zonaOk ? domicilio : 0;
   const total = subtotal - descuento + costoDom;   // prendas − cupón + domicilio
   const quitarCupon = () => {
     try { localStorage.removeItem(LS_CUPON); } catch { /* */ }
@@ -843,8 +845,8 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
       {descuento <= 0 && <div className="mc-sub"><span>Prendas</span><span>{cop(subtotal)}</span></div>}
       {/* domicilio según la zona elegida */}
       <div className="mc-sub">
-        <span>{envio.entrega === 'recoger' ? 'Recoger en tienda' : `Domicilio${envio.zona ? ` · ${envio.zona}` : ''}`}</span>
-        <span>{envio.entrega === 'recoger' ? '$0' : domicilio > 0 ? cop(domicilio) : 'Por confirmar'}</span>
+        <span>{envio.entrega === 'recoger' ? 'Recoger en tienda' : `Domicilio${zonaOk ? ` · ${envio.zona}` : ''}`}</span>
+        <span>{envio.entrega === 'recoger' ? '$0' : !zonaOk ? 'Según tu zona' : domicilio > 0 ? cop(domicilio) : 'Por confirmar'}</span>
       </div>
       <div className="mc-tot"><span>Total</span><b>{cop(total)}</b></div>
     </>
@@ -886,16 +888,16 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-nav button:disabled { opacity: .28; cursor: default; }
         .mc-nav button svg { width: 18px; height: 18px; }
 
-        .mc-track { --g: 14px; --w: calc((100% - 4 * var(--g)) / 4.2);
+        .mc-track { --g: 12px; --w: calc((100% - 5 * var(--g)) / 5.2);
           display: flex; gap: var(--g); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-left: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
           padding: 6px 2px 26px; margin: -6px -2px -12px; outline: none; }
         .mc-track::-webkit-scrollbar { display: none; }
         .mc-track:focus-visible { outline: 2px solid #e0b73f; outline-offset: 2px; border-radius: 12px; }
         .mc-track > .mc-card { flex: 0 0 var(--w); min-width: 0; scroll-snap-align: start; }
-        @media (max-width: 1100px) { .mc-track { --w: calc((100% - 3 * var(--g)) / 3.2); } }
-        @media (max-width: 860px) { .mc-track { --w: calc((100% - 2 * var(--g)) / 2.2); } }
+        @media (max-width: 1100px) { .mc-track { --w: calc((100% - 4 * var(--g)) / 4.2); } }
+        @media (max-width: 860px) { .mc-track { --w: calc((100% - 3 * var(--g)) / 3.2); } }
         @media (max-width: 600px) {
-          .mc-track { --g: 12px; --w: 80%; margin: -6px -16px -12px; padding: 6px 16px 26px; scroll-padding-left: 16px; }
+          .mc-track { --g: 10px; --w: 64%; margin: -6px -16px -12px; padding: 6px 16px 26px; scroll-padding-left: 16px; }
           .mc-grupo-tit { gap: 8px; }
           .mc-grupo-tit span { font-size: 10px; letter-spacing: .12em; }
           .mc-grupo-tit i { display: none; }
@@ -968,6 +970,17 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         .mc-sep:hover:not(:disabled) { background: #e0b73f; color: #1a1405; }
         .mc-sep:disabled { opacity: .35; cursor: not-allowed; }
         .mc-sep.grande { margin-top: 2px; padding: 12px 14px; font-size: 13.5px; }
+
+        /* Tarjeta del catálogo más compacta (la ficha completa no cambia) */
+        .mc-card { border-radius: 16px; }
+        .mc-card .mc-cuerpo { padding: 10px 12px 12px; gap: 6px; }
+        .mc-card .mc-nom { font-size: 16.5px !important; }
+        .mc-card .mc-precio b { font-size: 19px; }
+        .mc-card .mc-fila { padding-top: 9px; }
+        .mc-card .mc-sku { font-size: 9.5px; letter-spacing: .1em; }
+        .mc-card .mc-est { font-size: 10px; padding: 3px 8px; }
+        .mc-card .mc-sep { margin-top: 8px; padding: 8px 10px; font-size: 12px; }
+        .mc-card .mc-pie-foto { font-size: 10px; }
 
         /* ── Ficha completa ── */
         .mc-modal { position: fixed; z-index: 52; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(920px, calc(100% - 24px)); max-height: calc(100dvh - 24px); background: #0c1511; color: #ece7d4; border: 1px solid rgba(224,183,63,.25); border-radius: 20px; overflow: hidden; display: grid; grid-template-columns: 1.05fr 1fr; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
@@ -1089,7 +1102,8 @@ export default function CatalogoPublico({ prendas, wa, tienda = "Karen Sprockel'
         @media (max-width: 600px) {
           .mc-grupo-tit h4 { font-size: 22px; }
           .mc-grupo + .mc-grupo { margin-top: 26px; }
-          .mc-nom { font-size: 18px !important; }
+          .mc-card .mc-nom { font-size: 15.5px !important; }
+          .mc-card .mc-precio b { font-size: 18px; }
           .mc-datos.tres { grid-template-columns: 1fr 1fr; }
           .mc-dos { grid-template-columns: 1fr; }
           .mc-pasos span { font-size: 10.5px; gap: 5px; }
