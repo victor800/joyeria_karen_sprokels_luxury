@@ -1,83 +1,39 @@
 // 📁 RUTA: src/app/dashboard/proveedores/ProveedoresPanel.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import './proveedores.css';
+import { CATEGORIAS, METODOS, type Compra, type DatosProveedores, type Proveedor, type TiendaTicket } from '@/types/proveedor';
 import {
-  CATEGORIAS,
-  METODOS,
-  type Compra,
-  type DatosProveedores,
-  type Proveedor,
-  type TiendaTicket,
-} from '@/types/proveedor';
-
-/* ───────────── Utilidades ───────────── */
-
-const cop = (n: number) => n.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
-const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
-const hora = (d: Date) => d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Bogota' });
-
-const saldoDe = (c: Compra) => (c.estado === 'anulada' ? 0 : c.total - c.pagado);
-const vencida = (c: Compra) => c.estado !== 'anulada' && saldoDe(c) > 0 && !!c.vence && c.vence < hoy();
-const estadoVisible = (c: Compra) => (vencida(c) ? 'vencida' : c.estado);
-
-/** WhatsApp: toma el contacto o el teléfono; si son 10 dígitos le antepone 57 */
-function waLink(p: Proveedor): string | null {
-  for (const raw of [p.contacto, p.telefono]) {
-    const d = (raw || '').replace(/\D/g, '');
-    if (d.length === 10 && d.startsWith('3')) return `https://wa.me/57${d}`;
-    if (d.length === 12 && d.startsWith('57')) return `https://wa.me/${d}`;
-  }
-  return null;
-}
-
-function imprimirTicket(c: Compra, t: TiendaTicket | null) {
-  const w = window.open('', '_blank', 'width=380,height=640');
-  if (!w) return;
-  const filas = c.items
-    .map((i) => `<tr><td>${esc(i.d)}<br><small>${i.c} x ${cop(i.v)}</small></td><td style="text-align:right">${cop(Math.round(i.c * i.v))}</td></tr>`)
-    .join('');
-  w.document.write(`<html><head><title>${esc(c.id)}</title><style>
-    body{font-family:monospace;width:72mm;margin:0 auto;padding:8px;font-size:12px}
-    h1{font-size:14px;text-align:center;margin:4px 0} td{vertical-align:top;padding:2px 0}
-    hr{border:0;border-top:1px dashed #000} .c{text-align:center}
-  </style></head><body>
-    ${t?.logo ? `<div class="c"><img src="${esc(t.logo)}" style="max-width:120px"/></div>` : ''}
-    <h1>${esc(t?.nombre || 'Compra a proveedor')}</h1>
-    <div class="c">${esc(t?.nit ? 'NIT ' + t.nit : '')}</div>
-    <hr/><div>Compra: ${esc(c.id)}<br>Fecha: ${esc(c.fecha)}<br>Proveedor: ${esc(c.proveedor)}<br>${c.factura ? 'Factura: ' + esc(c.factura) + '<br>' : ''}</div>
-    <hr/><table style="width:100%">${filas}</table><hr/>
-    <div>Total: <b>${cop(c.total)}</b><br>Pagado: ${cop(c.pagado)}<br>Saldo: <b>${cop(saldoDe(c))}</b></div>
-    ${t?.qr ? `<div class="c"><img src="${t.qr}" style="width:90px"/></div>` : ''}
-    <script>window.onload=()=>{window.print()}</script></body></html>`);
-  w.document.close();
-}
+  PRESETS, cop, csvAbonos, csvCompras, csvItems, csvProveedores, descargarCSV, diasVencida, estadoCuentaHTML,
+  estadoVisible, ETIQUETA, fmtFecha, horaAhora, hoy, imprimir, informeHTML, rangoPreset, saldoDe, statsProveedor,
+  textoRango, ticketCompra, vencida, waLink, type Preset, type StatsProv,
+} from '@/lib/proveedores-util';
+import { Detalle, FormCompra, FormPago, FormProveedor } from './ProveedoresForms';
+import ProveedoresResumen from './ProveedoresResumen';
 
 /* ───────────── Iconos ───────────── */
 
 const Ico = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" aria-hidden>
-    <path d={d} />
-  </svg>
+  <svg viewBox="0 0 24 24" aria-hidden><path d={d} /></svg>
 );
 const D_EDIT = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z';
 const D_DEL = 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6';
 const D_REF = 'M21 12a9 9 0 1 1-3-6.7M21 4v5h-5';
 const D_WA = 'M21 12a9 9 0 0 1-13.4 7.8L3 21l1.3-4.4A9 9 0 1 1 21 12z';
-
-/* ───────────── Panel ───────────── */
+const D_CHEV = 'M6 9l6 6 6-6';
+const D_PRINT = 'M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z';
+const D_DOWN = 'M12 3v12M7 10l5 5 5-5M4 21h16';
 
 type Modal =
   | { t: 'prov'; p?: Proveedor }
-  | { t: 'compra'; c?: Compra }
+  | { t: 'compra'; c?: Compra; proveedorId?: string }
   | { t: 'pago'; c: Compra }
   | { t: 'detalle'; c: Compra }
   | null;
 
-type Tab = 'compras' | 'proveedores';
+type Tab = 'compras' | 'proveedores' | 'resumen';
+const PAGINA = 40;
 
 export default function ProveedoresPanel() {
   const [datos, setDatos] = useState<DatosProveedores | null>(null);
@@ -85,10 +41,25 @@ export default function ProveedoresPanel() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [actualizado, setActualizado] = useState<Date | null>(null);
+  const [modal, setModal] = useState<Modal>(null);
+  const [menu, setMenu] = useState(false);
+
+  // Filtros
   const [tab, setTab] = useState<Tab>('compras');
   const [q, setQ] = useState('');
   const [estado, setEstado] = useState('todos');
-  const [modal, setModal] = useState<Modal>(null);
+  const [preset, setPreset] = useState<Preset | 'custom'>('todo');
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
+  const [provF, setProvF] = useState('');
+  const [cat, setCat] = useState('');
+  const [metodo, setMetodo] = useState('');
+  const [ordenC, setOrdenC] = useState('fecha_desc');
+  const [ordenP, setOrdenP] = useState('nombre');
+  const [limite, setLimite] = useState(PAGINA);
+  const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
+
+  /* ───── Carga ───── */
 
   const cargar = useCallback(async (silencioso = false, conTienda = true) => {
     if (!silencioso) setCargando(true);
@@ -108,14 +79,12 @@ export default function ProveedoresPanel() {
 
   useEffect(() => {
     cargar();
-    // Refresco automático cada 30 s (sin parpadeo) mientras la pestaña esté visible
     const t = setInterval(() => {
       if (document.visibilityState === 'visible') cargar(true, false);
     }, 30000);
     return () => clearInterval(t);
   }, [cargar]);
 
-  /** Envía una acción; true si salió bien */
   async function enviar(body: Record<string, unknown>): Promise<boolean> {
     setGuardando(true);
     setError('');
@@ -131,7 +100,7 @@ export default function ProveedoresPanel() {
         setDatos((d) => ({ proveedores: j.proveedores, compras: j.compras, tienda: d?.tienda ?? null }));
         setActualizado(new Date());
       } else {
-        await cargar(true, false); // guardado OK; solo falló la relectura
+        await cargar(true, false);
       }
       return true;
     } catch (e) {
@@ -142,79 +111,173 @@ export default function ProveedoresPanel() {
     }
   }
 
-  const proveedores = datos?.proveedores ?? [];
-  const compras = datos?.compras ?? [];
+  /* ───── Datos derivados ───── */
 
-  const resumen = useMemo(() => {
-    const activas = compras.filter((c) => c.estado !== 'anulada');
-    return {
-      activos: proveedores.filter((p) => p.estado === 'activo').length,
-      comprado: activas.reduce((s, c) => s + c.total, 0),
-      porPagar: activas.reduce((s, c) => s + (c.total - c.pagado), 0),
-      nPorPagar: activas.filter((c) => c.total - c.pagado > 0).length,
-      vencidas: compras.filter(vencida).length,
-    };
+  const proveedores = useMemo(() => datos?.proveedores ?? [], [datos]);
+  const compras = useMemo(() => datos?.compras ?? [], [datos]);
+  const tienda: TiendaTicket | null = datos?.tienda ?? null;
+  const provPorId = useMemo(() => new Map(proveedores.map((p) => [p.id, p])), [proveedores]);
+
+  const stats = useMemo(() => {
+    const m = new Map<string, StatsProv>();
+    proveedores.forEach((p) => m.set(p.id, statsProveedor(p.id, compras)));
+    return m;
   }, [proveedores, compras]);
 
-  const porPagarProv = useMemo(() => {
-    const m = new Map<string, number>();
-    compras.forEach((c) => m.set(c.proveedorId, (m.get(c.proveedorId) ?? 0) + saldoDe(c)));
-    return m;
-  }, [compras]);
-
-  const listaCompras = useMemo(() => {
+  /** Compras con TODOS los filtros menos el estado (de aquí salen las tarjetas y el resumen) */
+  const baseCompras = useMemo(() => {
     const t = q.trim().toLowerCase();
     return compras.filter((c) => {
-      if (t && !`${c.id} ${c.proveedor} ${c.factura} ${c.concepto}`.toLowerCase().includes(t)) return false;
+      if (desde && c.fecha < desde) return false;
+      if (hasta && c.fecha > hasta) return false;
+      if (provF && c.proveedorId !== provF) return false;
+      if (cat && provPorId.get(c.proveedorId)?.categoria !== cat) return false;
+      if (metodo && !(c.metodo === metodo || c.pagos.some((p) => p.m === metodo))) return false;
+      if (t) {
+        const hay = `${c.id} ${c.proveedor} ${c.factura} ${c.concepto} ${c.nota} ${c.items.map((i) => i.d).join(' ')}`.toLowerCase();
+        if (!hay.includes(t)) return false;
+      }
+      return true;
+    });
+  }, [compras, q, desde, hasta, provF, cat, metodo, provPorId]);
+
+  const listaCompras = useMemo(() => {
+    const l = baseCompras.filter((c) => {
       if (estado === 'todos') return true;
       if (estado === 'porpagar') return saldoDe(c) > 0;
       return estadoVisible(c) === estado;
     });
-  }, [compras, q, estado]);
+    const ord: Record<string, (a: Compra, b: Compra) => number> = {
+      fecha_desc: (a, b) => (b.fecha + b.creado).localeCompare(a.fecha + a.creado),
+      fecha_asc: (a, b) => (a.fecha + a.creado).localeCompare(b.fecha + b.creado),
+      total_desc: (a, b) => b.total - a.total,
+      saldo_desc: (a, b) => saldoDe(b) - saldoDe(a),
+      vence_asc: (a, b) => (a.vence || '9999').localeCompare(b.vence || '9999'),
+    };
+    return [...l].sort(ord[ordenC] ?? ord.fecha_desc);
+  }, [baseCompras, estado, ordenC]);
 
   const listaProv = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return proveedores.filter((p) => {
-      if (t && !`${p.nombre} ${p.nit} ${p.contacto} ${p.producto} ${p.ciudad} ${p.categoria}`.toLowerCase().includes(t)) return false;
-      return estado === 'todos' || p.estado === estado;
+    const l = proveedores.filter((p) => {
+      if (provF && p.id !== provF) return false;
+      if (cat && p.categoria !== cat) return false;
+      if (t && !`${p.nombre} ${p.nit} ${p.contacto} ${p.telefono} ${p.correo} ${p.producto} ${p.ciudad} ${p.categoria}`.toLowerCase().includes(t)) return false;
+      const s = stats.get(p.id);
+      if (estado === 'activo' || estado === 'inactivo') return p.estado === estado;
+      if (estado === 'condeuda') return (s?.saldo ?? 0) > 0;
+      if (estado === 'vencidas') return (s?.vencidas ?? 0) > 0;
+      return true;
     });
-  }, [proveedores, q, estado]);
+    const ord: Record<string, (a: Proveedor, b: Proveedor) => number> = {
+      nombre: (a, b) => a.nombre.localeCompare(b.nombre, 'es'),
+      deuda_desc: (a, b) => (stats.get(b.id)?.saldo ?? 0) - (stats.get(a.id)?.saldo ?? 0),
+      total_desc: (a, b) => (stats.get(b.id)?.total ?? 0) - (stats.get(a.id)?.total ?? 0),
+      ultima_desc: (a, b) => (stats.get(b.id)?.ultima ?? '').localeCompare(stats.get(a.id)?.ultima ?? ''),
+    };
+    return [...l].sort(ord[ordenP] ?? ord.nombre);
+  }, [proveedores, q, provF, cat, estado, ordenP, stats]);
 
+  // Tarjetas: en la pestaña Proveedores usan todo el historial; en las demás, los filtros activos
+  const kpiCompras = tab === 'proveedores' ? compras : baseCompras;
+  const kpi = useMemo(() => {
+    const act = kpiCompras.filter((c) => c.estado !== 'anulada');
+    return {
+      activos: proveedores.filter((p) => p.estado === 'activo').length,
+      comprado: act.reduce((s, c) => s + c.total, 0),
+      porPagar: act.reduce((s, c) => s + (c.total - c.pagado), 0),
+      nPorPagar: act.filter((c) => c.total - c.pagado > 0).length,
+      vencidas: kpiCompras.filter(vencida).length,
+    };
+  }, [kpiCompras, proveedores]);
+
+  useEffect(() => {
+    setLimite(PAGINA);
+  }, [tab, q, estado, desde, hasta, provF, cat, metodo, ordenC, ordenP]);
+
+  const lista = tab === 'compras' ? listaCompras : listaProv;
+  const hayFiltros = !!(q || desde || hasta || provF || cat || metodo || estado !== 'todos');
+  const filtrosTexto = [
+    provF && `Proveedor: ${provPorId.get(provF)?.nombre ?? provF}`,
+    cat && `Categoría: ${cat}`,
+    metodo && `Método: ${metodo}`,
+    estado !== 'todos' && tab === 'compras' && `Estado: ${estado}`,
+    q && `Búsqueda: “${q}”`,
+  ].filter(Boolean) as string[];
+
+  /* ───── Acciones ───── */
+
+  const aplicarPreset = (p: Preset) => {
+    const r = rangoPreset(p);
+    setPreset(p);
+    setDesde(r.desde);
+    setHasta(r.hasta);
+  };
+  const limpiar = () => {
+    setQ(''); setEstado('todos'); setProvF(''); setCat(''); setMetodo(''); aplicarPreset('todo');
+  };
   const irA = (t: Tab, e = 'todos') => {
     setTab(t);
     setEstado(e);
-    setQ('');
+  };
+  const alternar = (id: string) =>
+    setAbiertos((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+
+  const exportar = (que: 'compras' | 'items' | 'abonos' | 'proveedores') => {
+    setMenu(false);
+    const f = hoy();
+    if (que === 'compras') descargarCSV(`compras_proveedores_${f}.csv`, csvCompras(listaCompras));
+    if (que === 'items') descargarCSV(`compras_items_${f}.csv`, csvItems(listaCompras));
+    if (que === 'abonos') descargarCSV(`compras_abonos_${f}.csv`, csvAbonos(listaCompras));
+    if (que === 'proveedores') descargarCSV(`proveedores_${f}.csv`, csvProveedores(listaProv, compras));
+  };
+  const informe = () => {
+    setMenu(false);
+    imprimir(
+      informeHTML({ rango: textoRango(desde, hasta), filtros: filtrosTexto, compras: listaCompras, proveedores, tienda }),
+      980, 760,
+    );
   };
 
-  const n = tab === 'compras' ? listaCompras.length : listaProv.length;
+  const cantidad = lista.length;
+  const nombreLista = tab === 'proveedores' ? (cantidad === 1 ? 'proveedor' : 'proveedores') : cantidad === 1 ? 'compra' : 'compras';
+
+  const sumas = useMemo(() => {
+    const a = listaCompras.filter((c) => c.estado !== 'anulada');
+    return { total: a.reduce((s, c) => s + c.total, 0), pagado: a.reduce((s, c) => s + c.pagado, 0) };
+  }, [listaCompras]);
+
+  /* ───── Render ───── */
 
   return (
     <div className="pv">
       <div className="pv-cab">
         <div>
           <h1>Proveedores y compras</h1>
-          <p>Proveedores, compras de mercancía y cuentas por pagar.</p>
+          <p>Proveedores, compras de mercancía, abonos y cuentas por pagar.</p>
         </div>
         <div className="pv-cab-acc">
           <button className="pv-btn" onClick={() => setModal({ t: 'prov' })}>+ Proveedor</button>
-          <button className="pv-btn pri" onClick={() => setModal({ t: 'compra' })} disabled={!proveedores.length}>
-            + Compra
-          </button>
+          <button className="pv-btn pri" onClick={() => setModal({ t: 'compra' })} disabled={!proveedores.length}>+ Compra</button>
         </div>
       </div>
 
       <div className="pv-kpis">
         <button className={`pv-kpi ${tab === 'proveedores' && estado === 'activo' ? 'on' : ''}`} onClick={() => irA('proveedores', 'activo')}>
-          <small>Proveedores activos</small><b>{resumen.activos}</b><em>Ver solo estos</em>
+          <small>Proveedores activos</small><b>{kpi.activos}</b><em>Ver solo estos</em>
         </button>
         <button className={`pv-kpi ${tab === 'compras' && estado === 'todos' ? 'on' : ''}`} onClick={() => irA('compras')}>
-          <small>Total comprado</small><b>{cop(resumen.comprado)}</b><em>Ver todas las compras</em>
+          <small>Total comprado{tab !== 'proveedores' && desde ? ' (período)' : ''}</small><b>{cop(kpi.comprado)}</b><em>Ver todas las compras</em>
         </button>
-        <button className={`pv-kpi ${estado === 'porpagar' ? 'on' : ''}`} onClick={() => irA('compras', 'porpagar')}>
-          <small>Por pagar ({resumen.nPorPagar})</small><b>{cop(resumen.porPagar)}</b><em>Ver solo estas</em>
+        <button className={`pv-kpi ${tab === 'compras' && estado === 'porpagar' ? 'on' : ''}`} onClick={() => irA('compras', 'porpagar')}>
+          <small>Por pagar ({kpi.nPorPagar})</small><b>{cop(kpi.porPagar)}</b><em>Ver solo estas</em>
         </button>
-        <button className={`pv-kpi ${estado === 'vencida' ? 'on' : ''}`} onClick={() => irA('compras', 'vencida')}>
-          <small>Compras vencidas</small><b>{resumen.vencidas}</b><em>Ver solo estas</em>
+        <button className={`pv-kpi ${tab === 'compras' && estado === 'vencida' ? 'on' : ''}`} onClick={() => irA('compras', 'vencida')}>
+          <small>Compras vencidas</small><b>{kpi.vencidas}</b><em>Ver solo estas</em>
         </button>
       </div>
 
@@ -228,12 +291,32 @@ export default function ProveedoresPanel() {
       <div className="pv-caja">
         <div className="pv-barra">
           <div>
-            <b>{n} {tab === 'compras' ? (n === 1 ? 'compra' : 'compras') : n === 1 ? 'proveedor' : 'proveedores'}</b>
-            {actualizado && <span className="pv-act">Actualizado {hora(actualizado)}</span>}
+            <b>{tab === 'resumen' ? `Resumen · ${baseCompras.length} compras` : `${cantidad} ${nombreLista}`}</b>
+            {actualizado && <span className="pv-act">Actualizado {horaAhora(actualizado)}</span>}
           </div>
-          <button className="pv-ico" onClick={() => cargar()} title="Recargar" aria-label="Recargar" disabled={cargando}>
-            <Ico d={D_REF} />
-          </button>
+          <div className="pv-barra-acc">
+            {tab !== 'proveedores' && (
+              <button className="pv-btn" onClick={informe}><span className="pv-btn-i"><Ico d={D_PRINT} /></span>Informe PDF</button>
+            )}
+            <div className="pv-menu-caja">
+              <button className="pv-btn" onClick={() => setMenu((m) => !m)}><span className="pv-btn-i"><Ico d={D_DOWN} /></span>Exportar</button>
+              {menu && (
+                <>
+                  <div className="pv-menu-fondo" onClick={() => setMenu(false)} />
+                  <div className="pv-menu">
+                    <small>Excel (CSV) · según filtros actuales</small>
+                    <button onClick={() => exportar('compras')}>Compras (resumen)</button>
+                    <button onClick={() => exportar('items')}>Compras con detalle de ítems</button>
+                    <button onClick={() => exportar('abonos')}>Abonos / pagos</button>
+                    <button onClick={() => exportar('proveedores')}>Proveedores (con saldos)</button>
+                    <small>PDF</small>
+                    <button onClick={informe}>Informe de compras</button>
+                  </div>
+                </>
+              )}
+            </div>
+            <button className="pv-ico" onClick={() => cargar()} title="Recargar" aria-label="Recargar" disabled={cargando}><Ico d={D_REF} /></button>
+          </div>
         </div>
 
         <div className="pv-tabs">
@@ -243,146 +326,242 @@ export default function ProveedoresPanel() {
           <button className={`pv-tab ${tab === 'proveedores' ? 'on' : ''}`} onClick={() => irA('proveedores')}>
             Proveedores<span className="pv-n">{proveedores.length}</span>
           </button>
+          <button className={`pv-tab ${tab === 'resumen' ? 'on' : ''}`} onClick={() => irA('resumen')}>Resumen e informes</button>
         </div>
 
+        {/* ───── Filtros ───── */}
         <div className="pv-filtros">
-          <input
-            className="pv-inp"
-            placeholder={tab === 'compras' ? 'Buscar por proveedor, factura, concepto o CMP-…' : 'Buscar por nombre, NIT, contacto o producto…'}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <span>Estado</span>
-          <select className="pv-inp" value={estado} onChange={(e) => setEstado(e.target.value)}>
-            <option value="todos">Todos ({n})</option>
-            {tab === 'compras' ? (
+          <div className="pv-f-fila">
+            <input
+              className="pv-inp pv-buscar"
+              placeholder={tab === 'proveedores' ? 'Buscar por nombre, NIT, contacto, producto, ciudad…' : 'Buscar por proveedor, factura, concepto, ítem o CMP-…'}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            {hayFiltros && <button className="pv-btn" onClick={limpiar}>Limpiar filtros</button>}
+          </div>
+
+          {tab !== 'proveedores' && (
+            <div className="pv-f-fila">
+              <div className="pv-chips">
+                {PRESETS.map((p) => (
+                  <button key={p.id} className={`pv-chipbtn ${preset === p.id ? 'on' : ''}`} onClick={() => aplicarPreset(p.id)}>{p.t}</button>
+                ))}
+              </div>
+              <label className="pv-fecha">Desde
+                <input type="date" className="pv-inp" value={desde} onChange={(e) => { setDesde(e.target.value); setPreset('custom'); }} />
+              </label>
+              <label className="pv-fecha">Hasta
+                <input type="date" className="pv-inp" value={hasta} onChange={(e) => { setHasta(e.target.value); setPreset('custom'); }} />
+              </label>
+            </div>
+          )}
+
+          <div className="pv-f-fila">
+            <select className="pv-inp pv-sel" value={provF} onChange={(e) => setProvF(e.target.value)}>
+              <option value="">Todos los proveedores</option>
+              {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </select>
+            <select className="pv-inp pv-sel" value={cat} onChange={(e) => setCat(e.target.value)}>
+              <option value="">Todas las categorías</option>
+              {CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+            </select>
+            {tab !== 'proveedores' && (
+              <select className="pv-inp pv-sel" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
+                <option value="">Cualquier método de pago</option>
+                {METODOS.map((m) => <option key={m}>{m}</option>)}
+              </select>
+            )}
+            {tab === 'compras' && (
               <>
-                <option value="porpagar">Por pagar</option>
-                <option value="pendiente">Pendiente</option>
-                <option value="parcial">Con abono</option>
-                <option value="pagado">Pagada</option>
-                <option value="vencida">Vencida</option>
-                <option value="anulada">Anulada</option>
-              </>
-            ) : (
-              <>
-                <option value="activo">Activos</option>
-                <option value="inactivo">Inactivos</option>
+                <select className="pv-inp pv-sel" value={estado} onChange={(e) => setEstado(e.target.value)}>
+                  <option value="todos">Todos los estados</option>
+                  <option value="porpagar">Por pagar</option>
+                  <option value="pendiente">Pendiente</option>
+                  <option value="parcial">Con abono</option>
+                  <option value="pagado">Pagada</option>
+                  <option value="vencida">Vencida</option>
+                  <option value="anulada">Anulada</option>
+                </select>
+                <select className="pv-inp pv-sel" value={ordenC} onChange={(e) => setOrdenC(e.target.value)}>
+                  <option value="fecha_desc">Más recientes</option>
+                  <option value="fecha_asc">Más antiguas</option>
+                  <option value="total_desc">Mayor valor</option>
+                  <option value="saldo_desc">Mayor saldo</option>
+                  <option value="vence_asc">Vencen primero</option>
+                </select>
               </>
             )}
-          </select>
+            {tab === 'proveedores' && (
+              <>
+                <select className="pv-inp pv-sel" value={estado} onChange={(e) => setEstado(e.target.value)}>
+                  <option value="todos">Todos</option>
+                  <option value="activo">Activos</option>
+                  <option value="inactivo">Inactivos</option>
+                  <option value="condeuda">Con saldo por pagar</option>
+                  <option value="vencidas">Con compras vencidas</option>
+                </select>
+                <select className="pv-inp pv-sel" value={ordenP} onChange={(e) => setOrdenP(e.target.value)}>
+                  <option value="nombre">Nombre (A-Z)</option>
+                  <option value="deuda_desc">Mayor deuda</option>
+                  <option value="total_desc">Más comprado</option>
+                  <option value="ultima_desc">Última compra</option>
+                </select>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="pv-tabla">
-          {cargando && !datos ? (
-            <div className="pv-vacio">Cargando…</div>
-          ) : tab === 'compras' ? (
+        {/* ───── Contenido ───── */}
+        {cargando && !datos ? (
+          <div className="pv-tabla"><div className="pv-vacio">Cargando…</div></div>
+        ) : tab === 'resumen' ? (
+          <ProveedoresResumen compras={baseCompras} proveedores={proveedores} />
+        ) : tab === 'compras' ? (
+          <div className="pv-tabla">
             <table>
               <thead>
                 <tr>
-                  <th>Proveedor</th><th>Detalle</th><th>Total</th><th>Saldo</th><th>Vence</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th>
+                  <th>Fecha</th><th>Proveedor</th><th>Detalle</th><th className="n">Total</th><th className="n">Pagado</th>
+                  <th className="n">Saldo</th><th>Vence</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {listaCompras.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <b>{c.proveedor}</b>
-                      <span className="pv-chip">{c.id}</span>
-                      <span className="pv-sub">{c.fecha}</span>
-                    </td>
-                    <td>
-                      {c.concepto || c.items[0]?.d || '—'}
-                      <span className="pv-sub">{c.factura ? `Factura ${c.factura}` : `${c.items.length} ítem(s)`}</span>
-                    </td>
-                    <td><b>{cop(c.total)}</b></td>
-                    <td>
-                      {cop(saldoDe(c))}
-                      {c.pagado > 0 && <span className="pv-sub">Pagado {cop(c.pagado)}</span>}
-                    </td>
-                    <td>{c.vence || '—'}</td>
-                    <td><span className={`pv-pill ${estadoVisible(c)}`}>{estadoVisible(c)}</span></td>
-                    <td>
-                      <div className="pv-acc">
-                        {saldoDe(c) > 0 && <button className="pv-btn" onClick={() => setModal({ t: 'pago', c })}>Abonar</button>}
-                        <button className="pv-btn" onClick={() => setModal({ t: 'detalle', c })}>Ver detalles</button>
-                        {c.estado !== 'anulada' && (
-                          <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'compra', c })}><Ico d={D_EDIT} /></button>
-                        )}
-                        <button
-                          className="pv-ico rojo"
-                          title="Eliminar"
-                          aria-label="Eliminar"
-                          onClick={async () => {
-                            if (confirm(`¿Eliminar la compra ${c.id}?`)) await enviar({ accion: 'eliminar_compra', id: c.id });
-                          }}
-                        >
-                          <Ico d={D_DEL} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {!listaCompras.length && (
-                  <tr><td colSpan={7} className="pv-vacio">{compras.length ? 'Ninguna compra coincide con el filtro.' : 'Aún no hay compras. Crea la primera con “+ Compra”.'}</td></tr>
-                )}
-              </tbody>
-            </table>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Proveedor</th><th>Contacto</th><th>Qué le compras</th><th>Condiciones</th><th>Por pagar</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {listaProv.map((p) => {
-                  const wa = waLink(p);
-                  const deuda = porPagarProv.get(p.id) ?? 0;
+                {listaCompras.slice(0, limite).map((c) => {
+                  const ev = estadoVisible(c);
                   return (
-                    <tr key={p.id}>
+                    <tr key={c.id}>
+                      <td>{fmtFecha(c.fecha)}</td>
+                      <td><b>{c.proveedor}</b><span className="pv-chip">{c.id}</span></td>
                       <td>
-                        <b>{p.nombre}</b>
-                        <span className="pv-chip">{p.categoria}</span>
-                        <span className="pv-sub">{p.nit ? `NIT ${p.nit}` : p.id}{p.ciudad && ` · ${p.ciudad}`}</span>
+                        {c.concepto || c.items[0]?.d || '—'}
+                        <span className="pv-sub">{c.factura ? `Factura ${c.factura} · ` : ''}{c.items.length} ítem{c.items.length === 1 ? '' : 's'}</span>
                       </td>
+                      <td className="n"><b>{cop(c.total)}</b></td>
+                      <td className="n">{c.pagado > 0 ? cop(c.pagado) : '—'}</td>
+                      <td className="n">{saldoDe(c) > 0 ? <b>{cop(saldoDe(c))}</b> : '—'}</td>
                       <td>
-                        {p.contacto || '—'}
-                        <span className="pv-sub">{[p.telefono, p.correo].filter(Boolean).join(' · ')}</span>
+                        {c.vence ? fmtFecha(c.vence) : '—'}
+                        {vencida(c) && <span className="pv-sub rojo">hace {diasVencida(c)} d</span>}
                       </td>
-                      <td>{p.producto || '—'}</td>
-                      <td>{p.condiciones === 'credito' ? `Crédito ${p.diasCredito} d` : 'Contado'}</td>
-                      <td>{deuda > 0 ? <b>{cop(deuda)}</b> : '—'}</td>
-                      <td><span className={`pv-pill ${p.estado}`}>{p.estado}</span></td>
+                      <td><span className={`pv-pill ${ev}`}>{ETIQUETA[ev]}</span></td>
                       <td>
                         <div className="pv-acc">
-                          <button className="pv-btn" onClick={() => { irA('compras', 'todos'); setQ(p.nombre); }}>Ver compras</button>
-                          {wa && (
-                            <a className="pv-ico wa" href={wa} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp"><Ico d={D_WA} /></a>
+                          {saldoDe(c) > 0 && <button className="pv-btn" onClick={() => setModal({ t: 'pago', c })}>Abonar</button>}
+                          <button className="pv-btn" onClick={() => setModal({ t: 'detalle', c })}>Ver detalles</button>
+                          <button className="pv-ico" title="Ticket con QR" aria-label="Ticket" onClick={() => imprimir(ticketCompra(c, tienda, provPorId.get(c.proveedorId)))}><Ico d={D_PRINT} /></button>
+                          {c.estado !== 'anulada' && (
+                            <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'compra', c })}><Ico d={D_EDIT} /></button>
                           )}
-                          <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'prov', p })}><Ico d={D_EDIT} /></button>
                           <button
-                            className="pv-ico rojo"
-                            title="Eliminar"
-                            aria-label="Eliminar"
-                            onClick={async () => {
-                              if (confirm(`¿Eliminar a ${p.nombre}?`)) await enviar({ accion: 'eliminar_proveedor', id: p.id });
-                            }}
-                          >
-                            <Ico d={D_DEL} />
-                          </button>
+                            className="pv-ico rojo" title="Eliminar" aria-label="Eliminar"
+                            onClick={async () => { if (confirm(`¿Eliminar la compra ${c.id}?`)) await enviar({ accion: 'eliminar_compra', id: c.id }); }}
+                          ><Ico d={D_DEL} /></button>
                         </div>
                       </td>
                     </tr>
                   );
                 })}
+                {!listaCompras.length && (
+                  <tr><td colSpan={9} className="pv-vacio">{compras.length ? 'Ninguna compra coincide con los filtros.' : 'Aún no hay compras. Crea la primera con “+ Compra”.'}</td></tr>
+                )}
+              </tbody>
+              {listaCompras.length > 0 && (
+                <tfoot>
+                  <tr>
+                    <td colSpan={3}>Totales ({listaCompras.length}, sin anuladas)</td>
+                    <td className="n">{cop(sumas.total)}</td>
+                    <td className="n">{cop(sumas.pagado)}</td>
+                    <td className="n">{cop(sumas.total - sumas.pagado)}</td>
+                    <td colSpan={3} />
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+            {listaCompras.length > limite && (
+              <div className="pv-mas"><button className="pv-btn" onClick={() => setLimite((l) => l + PAGINA)}>Mostrar más ({listaCompras.length - limite} restantes)</button></div>
+            )}
+          </div>
+        ) : (
+          <div className="pv-tabla">
+            <table>
+              <thead>
+                <tr>
+                  <th>Proveedor</th><th>Contacto</th><th>Qué le compras</th><th>Condiciones</th><th className="n">Compras</th>
+                  <th className="n">Total comprado</th><th className="n">Por pagar</th><th>Última compra</th><th>Estado</th>
+                  <th style={{ textAlign: 'right' }}>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listaProv.slice(0, limite).map((p) => {
+                  const s = stats.get(p.id) ?? statsProveedor(p.id, compras);
+                  const abierto = abiertos.has(p.id);
+                  const wa = waLink(p);
+                  return (
+                    <Fragment key={p.id}>
+                      <tr className={abierto ? 'pv-abierta' : ''}>
+                        <td>
+                          <button className="pv-desplegar" onClick={() => alternar(p.id)} aria-expanded={abierto} title="Ver historial de compras">
+                            <span className={`pv-chev ${abierto ? 'on' : ''}`}><Ico d={D_CHEV} /></span>
+                            <span>
+                              <b>{p.nombre}</b>
+                              <span className="pv-chip">{p.categoria}</span>
+                              <span className="pv-sub">{p.nit ? `NIT ${p.nit}` : p.id}{p.ciudad && ` · ${p.ciudad}`}</span>
+                            </span>
+                          </button>
+                        </td>
+                        <td>{p.contacto || '—'}<span className="pv-sub">{[p.telefono, p.correo].filter(Boolean).join(' · ')}</span></td>
+                        <td>{p.producto || '—'}</td>
+                        <td>{p.condiciones === 'credito' ? `Crédito ${p.diasCredito} d` : 'Contado'}</td>
+                        <td className="n">{s.n}</td>
+                        <td className="n">{s.total > 0 ? cop(s.total) : '—'}</td>
+                        <td className="n">{s.saldo > 0 ? <b>{cop(s.saldo)}</b> : '—'}{s.vencidas > 0 && <span className="pv-sub rojo">{s.vencidas} vencida{s.vencidas === 1 ? '' : 's'}</span>}</td>
+                        <td>{s.ultima ? fmtFecha(s.ultima) : '—'}</td>
+                        <td><span className={`pv-pill ${p.estado}`}>{ETIQUETA[p.estado]}</span></td>
+                        <td>
+                          <div className="pv-acc">
+                            <button className="pv-btn" onClick={() => alternar(p.id)}>{abierto ? 'Ocultar historial' : 'Historial'}</button>
+                            {wa && <a className="pv-ico wa" href={wa} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp"><Ico d={D_WA} /></a>}
+                            <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'prov', p })}><Ico d={D_EDIT} /></button>
+                            <button
+                              className="pv-ico rojo" title="Eliminar" aria-label="Eliminar"
+                              onClick={async () => { if (confirm(`¿Eliminar a ${p.nombre}?`)) await enviar({ accion: 'eliminar_proveedor', id: p.id }); }}
+                            ><Ico d={D_DEL} /></button>
+                          </div>
+                        </td>
+                      </tr>
+                      {abierto && (
+                        <tr className="pv-hist-fila">
+                          <td colSpan={10}>
+                            <Historial
+                              p={p}
+                              s={s}
+                              compras={compras.filter((c) => c.proveedorId === p.id).sort((a, b) => (b.fecha + b.creado).localeCompare(a.fecha + a.creado))}
+                              onVer={(c) => setModal({ t: 'detalle', c })}
+                              onAbonar={(c) => setModal({ t: 'pago', c })}
+                              onTicket={(c) => imprimir(ticketCompra(c, tienda, p))}
+                              onNueva={() => setModal({ t: 'compra', proveedorId: p.id })}
+                              onEstadoCuenta={() => imprimir(estadoCuentaHTML(p, compras, tienda), 980, 760)}
+                              onExportar={() =>
+                                descargarCSV(`historial_${p.nombre.replace(/\W+/g, '_')}_${hoy()}.csv`, csvCompras(compras.filter((c) => c.proveedorId === p.id)))
+                              }
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
                 {!listaProv.length && (
-                  <tr><td colSpan={7} className="pv-vacio">{proveedores.length ? 'Ningún proveedor coincide con el filtro.' : 'Aún no hay proveedores. Crea el primero con “+ Proveedor”.'}</td></tr>
+                  <tr><td colSpan={10} className="pv-vacio">{proveedores.length ? 'Ningún proveedor coincide con los filtros.' : 'Aún no hay proveedores. Crea el primero con “+ Proveedor”.'}</td></tr>
                 )}
               </tbody>
             </table>
-          )}
-        </div>
+            {listaProv.length > limite && (
+              <div className="pv-mas"><button className="pv-btn" onClick={() => setLimite((l) => l + PAGINA)}>Mostrar más ({listaProv.length - limite} restantes)</button></div>
+            )}
+          </div>
+        )}
       </div>
 
       {modal?.t === 'prov' && (
@@ -399,7 +578,8 @@ export default function ProveedoresPanel() {
       {modal?.t === 'compra' && (
         <FormCompra
           c={modal.c}
-          proveedores={proveedores.filter((p) => p.estado === 'activo' || p.id === modal.c?.proveedorId)}
+          proveedorId={modal.proveedorId}
+          proveedores={proveedores.filter((p) => p.estado === 'activo' || p.id === modal.c?.proveedorId || p.id === modal.proveedorId)}
           guardando={guardando}
           onClose={() => setModal(null)}
           onSave={async (f) => {
@@ -422,259 +602,79 @@ export default function ProveedoresPanel() {
       {modal?.t === 'detalle' && (
         <Detalle
           c={compras.find((x) => x.id === modal.c.id) ?? modal.c}
-          tienda={datos?.tienda ?? null}
+          proveedor={provPorId.get(modal.c.proveedorId) ?? null}
+          tienda={tienda}
           onClose={() => setModal(null)}
           onEditar={(c) => setModal({ t: 'compra', c })}
+          onAbonar={(c) => setModal({ t: 'pago', c })}
           onQuitarPago={(c, pagoId) => enviar({ accion: 'quitar_pago', id: c.id, pagoId })}
-          onAnular={async (c) => {
-            if (confirm('¿Anular esta compra?')) await enviar({ accion: 'anular_compra', id: c.id });
-          }}
+          onAnular={async (c) => { if (confirm('¿Anular esta compra?')) await enviar({ accion: 'anular_compra', id: c.id }); }}
         />
       )}
     </div>
   );
 }
 
-/* ───────────── Ventanas y formularios ───────────── */
+/* ───────────── Historial de compras de un proveedor (colapsable) ───────────── */
 
-function Ventana({ titulo, onClose, children }: { titulo: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="pv pv-fondo" onClick={onClose} style={{ padding: undefined }}>
-      <div className="pv-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="pv-modal-cab">
-          <h2>{titulo}</h2>
-          <button className="pv-btn" onClick={onClose}>Cerrar</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Campo({ label, full, children }: { label: string; full?: boolean; children: React.ReactNode }) {
-  return (
-    <label className={`pv-lbl ${full ? 'full' : ''}`}>
-      {label}
-      <div>{children}</div>
-    </label>
-  );
-}
-
-type Cambio = React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
-
-function FormProveedor({
-  p, guardando, onClose, onSave,
-}: { p?: Proveedor; guardando: boolean; onClose: () => void; onSave: (f: Record<string, unknown>) => void }) {
-  const [f, setF] = useState({
-    nombre: p?.nombre ?? '', nit: p?.nit ?? '', contacto: p?.contacto ?? '', telefono: p?.telefono ?? '',
-    correo: p?.correo ?? '', direccion: p?.direccion ?? '', ciudad: p?.ciudad ?? '',
-    categoria: p?.categoria ?? 'Otro', producto: p?.producto ?? '', condiciones: p?.condiciones ?? 'contado',
-    diasCredito: String(p?.diasCredito ?? 0), estado: p?.estado ?? 'activo', nota: p?.nota ?? '',
-  });
-  const set = (k: keyof typeof f) => (e: Cambio) => setF((s) => ({ ...s, [k]: e.target.value }));
-
-  return (
-    <Ventana titulo={p ? 'Editar proveedor' : 'Nuevo proveedor'} onClose={onClose}>
-      <div className="pv-grid">
-        <Campo label="Nombre *"><input className="pv-inp" value={f.nombre} onChange={set('nombre')} /></Campo>
-        <Campo label="NIT"><input className="pv-inp" value={f.nit} onChange={set('nit')} /></Campo>
-        <Campo label="Persona de contacto / celular"><input className="pv-inp" value={f.contacto} onChange={set('contacto')} /></Campo>
-        <Campo label="Teléfono"><input className="pv-inp" value={f.telefono} onChange={set('telefono')} /></Campo>
-        <Campo label="Correo"><input className="pv-inp" value={f.correo} onChange={set('correo')} /></Campo>
-        <Campo label="Ciudad"><input className="pv-inp" value={f.ciudad} onChange={set('ciudad')} /></Campo>
-        <Campo label="Dirección"><input className="pv-inp" value={f.direccion} onChange={set('direccion')} /></Campo>
-        <Campo label="Qué le compras"><input className="pv-inp" value={f.producto} onChange={set('producto')} /></Campo>
-        <Campo label="Categoría">
-          <select className="pv-inp" value={f.categoria} onChange={set('categoria')}>
-            {CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </Campo>
-        <Campo label="Estado">
-          <select className="pv-inp" value={f.estado} onChange={set('estado')}>
-            <option value="activo">Activo</option>
-            <option value="inactivo">Inactivo</option>
-          </select>
-        </Campo>
-        <Campo label="Condiciones">
-          <select className="pv-inp" value={f.condiciones} onChange={set('condiciones')}>
-            <option value="contado">Contado</option>
-            <option value="credito">Crédito</option>
-          </select>
-        </Campo>
-        {f.condiciones === 'credito' && (
-          <Campo label="Días de crédito">
-            <input className="pv-inp" inputMode="numeric" value={f.diasCredito} onChange={set('diasCredito')} />
-          </Campo>
-        )}
-        <Campo label="Nota" full><textarea className="pv-inp" rows={2} value={f.nota} onChange={set('nota')} /></Campo>
-      </div>
-      <div className="pv-pie">
-        <button className="pv-btn" onClick={onClose}>Cancelar</button>
-        <button className="pv-btn pri" disabled={guardando || !f.nombre.trim()} onClick={() => onSave(f)}>
-          {guardando ? 'Guardando…' : 'Guardar'}
-        </button>
-      </div>
-    </Ventana>
-  );
-}
-
-type ItemForm = { d: string; c: string; v: string };
-
-function FormCompra({
-  c, proveedores, guardando, onClose, onSave,
-}: { c?: Compra; proveedores: Proveedor[]; guardando: boolean; onClose: () => void; onSave: (f: Record<string, unknown>) => void }) {
-  const [f, setF] = useState({
-    fecha: c?.fecha ?? hoy(), proveedorId: c?.proveedorId ?? proveedores[0]?.id ?? '', factura: c?.factura ?? '',
-    concepto: c?.concepto ?? '', vence: c?.vence ?? '', metodo: c?.metodo || 'Efectivo', nota: c?.nota ?? '',
-    pagoInicial: '',
-  });
-  const [items, setItems] = useState<ItemForm[]>(
-    c?.items.map((i) => ({ d: i.d, c: String(i.c), v: String(i.v) })) ?? [{ d: '', c: '1', v: '' }],
-  );
-  const set = (k: keyof typeof f) => (e: Cambio) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const setItem = (i: number, k: keyof ItemForm, v: string) =>
-    setItems((arr) => arr.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
-
-  const total = items.reduce((s, i) => {
-    const cant = Number(i.c.replace(',', '.')) || 0;
-    const val = Number(i.v.replace(/[^\d]/g, '')) || 0;
-    return s + Math.round(cant * val);
-  }, 0);
-
-  return (
-    <Ventana titulo={c ? `Editar compra ${c.id}` : 'Nueva compra'} onClose={onClose}>
-      <div className="pv-grid">
-        <Campo label="Proveedor">
-          <select className="pv-inp" value={f.proveedorId} onChange={set('proveedorId')}>
-            {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-          </select>
-        </Campo>
-        <Campo label="Fecha"><input type="date" className="pv-inp" value={f.fecha} onChange={set('fecha')} /></Campo>
-        <Campo label="N° factura / remisión"><input className="pv-inp" value={f.factura} onChange={set('factura')} /></Campo>
-        <Campo label="Vence (opcional)"><input type="date" className="pv-inp" value={f.vence} onChange={set('vence')} /></Campo>
-        <Campo label="Concepto" full><input className="pv-inp" value={f.concepto} onChange={set('concepto')} /></Campo>
-      </div>
-
-      <div className="pv-lbl" style={{ marginTop: 16 }}>Ítems (cantidad admite decimales, ej. gramos)</div>
-      <div className="pv-items">
-        {items.map((it, i) => (
-          <div key={i} className="pv-item">
-            <input className="pv-inp" placeholder="Descripción" value={it.d} onChange={(e) => setItem(i, 'd', e.target.value)} />
-            <input className="pv-inp" placeholder="Cant." value={it.c} onChange={(e) => setItem(i, 'c', e.target.value)} />
-            <input className="pv-inp" placeholder="Valor unit." inputMode="numeric" value={it.v} onChange={(e) => setItem(i, 'v', e.target.value)} />
-            <button className="pv-ico rojo" title="Quitar" onClick={() => setItems((a) => (a.length > 1 ? a.filter((_, j) => j !== i) : a))}>×</button>
-          </div>
-        ))}
-        <div><button className="pv-btn" onClick={() => setItems((a) => [...a, { d: '', c: '1', v: '' }])}>+ Ítem</button></div>
-      </div>
-      <div className="pv-total">Total: {cop(total)}</div>
-
-      {!c && (
-        <div className="pv-grid" style={{ marginTop: 12 }}>
-          <Campo label="Pago inicial (opcional)">
-            <input className="pv-inp" inputMode="numeric" value={f.pagoInicial} onChange={set('pagoInicial')} />
-          </Campo>
-          <Campo label="Método de pago">
-            <select className="pv-inp" value={f.metodo} onChange={set('metodo')}>
-              {METODOS.map((m) => <option key={m}>{m}</option>)}
-            </select>
-          </Campo>
-        </div>
-      )}
-      <div style={{ marginTop: 12 }}>
-        <Campo label="Nota"><textarea className="pv-inp" rows={2} value={f.nota} onChange={set('nota')} /></Campo>
-      </div>
-
-      <div className="pv-pie">
-        <button className="pv-btn" onClick={onClose}>Cancelar</button>
-        <button className="pv-btn pri" disabled={guardando || !f.proveedorId || total <= 0} onClick={() => onSave({ ...f, items })}>
-          {guardando ? 'Guardando…' : 'Guardar'}
-        </button>
-      </div>
-    </Ventana>
-  );
-}
-
-function FormPago({
-  c, guardando, onClose, onSave,
-}: { c: Compra; guardando: boolean; onClose: () => void; onSave: (f: Record<string, unknown>) => void }) {
-  const [f, setF] = useState({ v: String(saldoDe(c)), f: hoy(), m: 'Efectivo', n: '' });
-  const set = (k: keyof typeof f) => (e: Cambio) => setF((s) => ({ ...s, [k]: e.target.value }));
-  return (
-    <Ventana titulo={`Abonar a ${c.proveedor}`} onClose={onClose}>
-      <p style={{ margin: '0 0 12px', fontSize: 13 }}>Saldo pendiente: <b>{cop(saldoDe(c))}</b></p>
-      <div className="pv-grid">
-        <Campo label="Valor"><input className="pv-inp" inputMode="numeric" value={f.v} onChange={set('v')} /></Campo>
-        <Campo label="Fecha"><input type="date" className="pv-inp" value={f.f} onChange={set('f')} /></Campo>
-        <Campo label="Método">
-          <select className="pv-inp" value={f.m} onChange={set('m')}>
-            {METODOS.map((m) => <option key={m}>{m}</option>)}
-          </select>
-        </Campo>
-        <Campo label="Nota"><input className="pv-inp" value={f.n} onChange={set('n')} /></Campo>
-      </div>
-      <div className="pv-pie">
-        <button className="pv-btn" onClick={onClose}>Cancelar</button>
-        <button className="pv-btn pri" disabled={guardando} onClick={() => onSave(f)}>
-          {guardando ? 'Guardando…' : 'Registrar abono'}
-        </button>
-      </div>
-    </Ventana>
-  );
-}
-
-function Detalle({
-  c, tienda, onClose, onEditar, onQuitarPago, onAnular,
+function Historial({
+  p, s, compras, onVer, onAbonar, onTicket, onNueva, onEstadoCuenta, onExportar,
 }: {
-  c: Compra;
-  tienda: TiendaTicket | null;
-  onClose: () => void;
-  onEditar: (c: Compra) => void;
-  onQuitarPago: (c: Compra, pagoId: string) => void;
-  onAnular: (c: Compra) => void;
+  p: Proveedor; s: StatsProv; compras: Compra[];
+  onVer: (c: Compra) => void; onAbonar: (c: Compra) => void; onTicket: (c: Compra) => void;
+  onNueva: () => void; onEstadoCuenta: () => void; onExportar: () => void;
 }) {
   return (
-    <Ventana titulo={`${c.id} · ${c.proveedor}`} onClose={onClose}>
-      <div style={{ fontSize: 13, lineHeight: 1.7 }}>
-        <span className={`pv-pill ${estadoVisible(c)}`}>{estadoVisible(c)}</span>{' '}
-        Fecha {c.fecha}{c.vence && ` · Vence ${c.vence}`}
-        {c.factura && <div>Factura: {c.factura}</div>}
-        {c.concepto && <div>Concepto: {c.concepto}</div>}
-        {c.nota && <div>Nota: {c.nota}</div>}
-      </div>
-
-      <div style={{ marginTop: 12 }}>
-        {c.items.map((i, k) => (
-          <div key={k} className="pv-fila">
-            <span>{i.d}<span className="pv-sub">{i.c} × {cop(i.v)}</span></span>
-            <b>{cop(Math.round(i.c * i.v))}</b>
-          </div>
-        ))}
-      </div>
-      <div className="pv-total">
-        Total {cop(c.total)} · Pagado {cop(c.pagado)} · Saldo {cop(saldoDe(c))}
-      </div>
-
-      {c.pagos.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <div className="pv-lbl">Abonos</div>
-          {c.pagos.map((p) => (
-            <div key={p.id} className="pv-fila">
-              <span>{p.f} · {p.m}{p.n && ` · ${p.n}`}</span>
-              <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <b>{cop(p.v)}</b>
-                <button className="pv-btn" onClick={() => onQuitarPago(c, p.id)}>Quitar</button>
-              </span>
-            </div>
-          ))}
+    <div className="pv-hist">
+      <div className="pv-hist-top">
+        <div className="pv-mini">
+          <div><small>Compras</small><b>{s.n}</b></div>
+          <div><small>Total comprado</small><b>{cop(s.total)}</b></div>
+          <div><small>Pagado</small><b>{cop(s.pagado)}</b></div>
+          <div><small>Por pagar</small><b>{cop(s.saldo)}</b></div>
+          <div><small>Compra promedio</small><b>{cop(s.promedio)}</b></div>
+          <div><small>Última compra</small><b>{s.ultima ? fmtFecha(s.ultima) : '—'}</b></div>
         </div>
-      )}
-
-      <div className="pv-pie">
-        <button className="pv-btn" onClick={() => imprimirTicket(c, tienda)}>Imprimir ticket</button>
-        {c.estado !== 'anulada' && <button className="pv-btn" onClick={() => onEditar(c)}>Editar</button>}
-        {c.estado !== 'anulada' && <button className="pv-btn" onClick={() => onAnular(c)}>Anular</button>}
+        <div className="pv-hist-acc">
+          <button className="pv-btn pri" onClick={onNueva}>+ Compra a {p.nombre.split(' ')[0]}</button>
+          <button className="pv-btn" onClick={onEstadoCuenta}>Estado de cuenta (PDF)</button>
+          <button className="pv-btn" onClick={onExportar}>Exportar historial</button>
+        </div>
       </div>
-    </Ventana>
+      {compras.length ? (
+        <table className="pv-hist-tabla">
+          <thead>
+            <tr><th>Fecha</th><th>Compra</th><th>Factura</th><th>Concepto</th><th className="n">Total</th><th className="n">Pagado</th><th className="n">Saldo</th><th>Vence</th><th>Estado</th><th /></tr>
+          </thead>
+          <tbody>
+            {compras.map((c) => {
+              const ev = estadoVisible(c);
+              return (
+                <tr key={c.id}>
+                  <td>{fmtFecha(c.fecha)}</td>
+                  <td><span className="pv-chip" style={{ marginTop: 0 }}>{c.id}</span></td>
+                  <td>{c.factura || '—'}</td>
+                  <td>{c.concepto || c.items.map((i) => i.d).join(', ')}</td>
+                  <td className="n">{cop(c.total)}</td>
+                  <td className="n">{c.pagado > 0 ? cop(c.pagado) : '—'}</td>
+                  <td className="n">{saldoDe(c) > 0 ? <b>{cop(saldoDe(c))}</b> : '—'}</td>
+                  <td>{c.vence ? fmtFecha(c.vence) : '—'}</td>
+                  <td><span className={`pv-pill ${ev}`}>{ETIQUETA[ev]}</span></td>
+                  <td>
+                    <div className="pv-acc">
+                      {saldoDe(c) > 0 && <button className="pv-btn" onClick={() => onAbonar(c)}>Abonar</button>}
+                      <button className="pv-btn" onClick={() => onVer(c)}>Ver</button>
+                      <button className="pv-ico" title="Ticket con QR" aria-label="Ticket" onClick={() => onTicket(c)}><Ico d={D_PRINT} /></button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <div className="pv-vacio">Todavía no le has hecho compras a este proveedor.</div>
+      )}
+    </div>
   );
 }
