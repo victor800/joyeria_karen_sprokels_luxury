@@ -50,8 +50,8 @@ const VIDEOS_HERO = ['/sprokel-web.mp4', '/exhibicion40-web.mp4', '/exhibicion41
 const POSTERS_HERO = ['/sprokel-poster.jpg', '/exhibicion40-poster.jpg', '/exhibicion41-poster.jpg'];
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
 const FOTO_BANNER = '/pieza13.jpeg';
-const LOGO_JKS = '/logo-jks.jpeg';
-const LOGO_HANS = '/hans.jpeg';
+const LOGO_JKS = '/logo-jks.webp';
+const LOGO_HANS = '/hans.webp';
 /** Video liviano de la bienvenida (720p, sin audio, faststart) y la foto que se ve mientras carga.
     Si todavía no generaste esos archivos, deja: '/exhibicion41.mp4' y POSTER_BIENVENIDA = '' */
 const VIDEO_BIENVENIDA = '/bienvenida.mp4';
@@ -765,6 +765,14 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
   .mw-tile, .mw-pol, .hr-web::before { animation: none !important; }
 }
+  .hr-pre { position: absolute; z-index: 0; object-fit: cover; pointer-events: none; }
+@media (max-width: 600px) { .hr-pre { inset: 0; width: 100%; height: 100%; object-position: 62% 30%; } }
+@media (min-width: 601px) {
+  .hr-pre { top: 28px; height: calc(100% - 178px); width: auto; aspect-ratio: .72 / 1; max-width: 44vw;
+    right: max(4vw, calc((100% - 1260px) / 2)); border-radius: 999px 999px 30px 30px; }
+}
+
+
 `;
 
 /* ═══════════════════════════════════════════════

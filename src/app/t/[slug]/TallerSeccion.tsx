@@ -1,9 +1,13 @@
 // 📁 RUTA: src/app/t/[slug]/TallerSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// Optimizado: el video "fundido" ya no se descarga al abrir la página (VideoPerezoso: carga cerca de pantalla y se pausa al salir).
+// Requiere haber creado antes: public/taller-web.mp4, public/fundido-web.mp4, public/fundido-poster.webp (comandos ffmpeg) y public/logo-jks.webp.
 import SeccionHero from './SeccionHero';
+import VideoPerezoso from './VideoPerezoso';
 
-const LOGO = '/logo-jks.jpeg';
-const VIDEO_HERO = '/taller.mp4';
-const VIDEO_FUNDIDO = '/fundido.mp4';
+const LOGO = '/logo-jks.webp';
+const VIDEO_HERO = '/taller-web.mp4';
+const VIDEO_FUNDIDO = '/fundido-pro.mp4';
+const POSTER_FUNDIDO = '/fundido-poster-pro.webp';
 
 /** Edita aquí los textos del taller */
 const SERVICIOS = [
@@ -94,6 +98,8 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
           .tl-s:hover { transform: none; }
           .tl-fis { padding: 22px 18px; }
           .tl-fis .mw-cta, .tl-fis .mw-btn { width: 100%; }
+          /* en celular se apaga el zoom lento del video: ahorra procesador */
+          .tl-vid-in video { animation: none; transform: none; }
         }
         @media (prefers-reduced-motion: reduce) {
           .tl-vid, .tl-s { transition: none; }
@@ -106,7 +112,7 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
       <div className="tl-grid">
         <figure className="tl-vid">
           <div className="tl-vid-in">
-            <video src={VIDEO_FUNDIDO} autoPlay muted loop playsInline preload="auto" aria-label="Proceso de fundición del oro" />
+            <VideoPerezoso src={VIDEO_FUNDIDO} poster={POSTER_FUNDIDO} label="Proceso de fundición del oro" />
             <span className="tl-live">En el taller</span>
             <figcaption>
               <small>Hecho a mano</small>

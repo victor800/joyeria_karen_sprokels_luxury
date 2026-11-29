@@ -4,13 +4,14 @@
 // - Las barras de progreso y el cambio automático van con CSS (sin un bucle de JavaScript corriendo 60 veces por segundo).
 // - Los brillos se animan con transform/opacity (los mueve la tarjeta gráfica, no repinta la página).
 // - En computador ya no descarga también los videos del celular (y al revés).
+// - NUEVO: mientras se decide web/móvil se dibuja el poster en el HTML inicial (LCP rápido), en vez de no pintar nada.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import HeroVideo from './HeroVideo';
 
 /** Logos que se turnan en el medallón (deben estar en /public) */
-const LOGOS = ['/logo-jks.jpeg', '/hans.jpeg'];
+const LOGOS = ['/logo-jks.webp', '/hans.webp'];
 const AUTO_MS = 7000;   // cuánto dura cada video antes de pasar al siguiente
 const PRECARGA_MS = 2500; // espera tras arrancar el video actual antes de precargar el siguiente
 const sinMov = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -236,7 +237,9 @@ function Arco({ srcs, logos = LOGOS, posters = [] }: { srcs: string[]; logos?: s
 }
 
 /** Móvil: el HeroVideo de siempre. Web (≥601px): arco vitrina con un video protagonista.
-    Hasta saber el tamaño de pantalla no se monta ninguno, para no descargar los dos juegos de videos. */
+    Hasta saber el tamaño de pantalla no se monta ninguno de los dos (para no descargar los dos juegos de videos),
+    pero SÍ se dibuja el poster en el HTML inicial: así el LCP no espera al JavaScript.
+    Necesita la clase .hr-pre en el css de page.tsx (ver instrucciones). */
 export default function HeroRueda({ srcs, logos, srcsMovil, posters }: { srcs: string[]; logos?: string[]; srcsMovil?: string[]; posters?: string[] }) {
   const [web, setWeb] = useState<boolean | null>(null);
   useEffect(() => {
@@ -246,7 +249,13 @@ export default function HeroRueda({ srcs, logos, srcsMovil, posters }: { srcs: s
     m.addEventListener('change', f);
     return () => m.removeEventListener('change', f);
   }, []);
-  if (web === null) return null;
+  if (web === null) {
+    const p = posters?.[0];
+    return p ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={p} alt="" fetchPriority="high" decoding="async" className="hr-pre" />
+    ) : null;
+  }
   return web
     ? <Arco srcs={srcs} logos={logos} posters={posters} />
     : <div className="hr-movil"><HeroVideo srcs={srcsMovil ?? srcs} /></div>;
