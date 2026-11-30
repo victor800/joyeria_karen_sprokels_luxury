@@ -14,7 +14,7 @@ export type Resultado =
   | { ok: false; errores: Errores };
 
 // Solo se aceptan URLs cortas con la forma  [https://dominio]/f/<8 caracteres>
-const PATRON_URL_FOTO = /^(https?:\/\/[^\s/]+)?\/f\/[A-Za-z0-9_-]{8}$/;
+const PATRON_URL_FOTO = /^((https?:\/\/[^\s/]+)?\/f\/[A-Za-z0-9_-]{8}|https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[^\s]+)$/i;
 
 function urlFoto(v: unknown): string | null {
   const t = typeof v === 'string' ? v.trim() : '';

@@ -1,11 +1,14 @@
-// 📁 RUTA: src/lib/validar-promocion.ts
+// 📁 RUTA: src/lib/validar-promocion.ts   (REEMPLAZA TODO EL ARCHIVO)
 import type { PromocionInput, TipoDescuento } from '@/types/promocion';
 
 export type ErroresPromo = Partial<Record<keyof PromocionInput, string>>;
 export type ResultadoPromo = { ok: true; data: PromocionInput } | { ok: false; errores: ErroresPromo };
 
-// Solo URLs cortas con la forma  [https://dominio]/f/<8 caracteres>
+// Fotos aceptadas:
+//  - las antiguas guardadas en la hoja:  [https://dominio]/f/<8 caracteres>
+//  - las nuevas en Vercel Blob:          https://<id>.public.blob.vercel-storage.com/...
 const PATRON_URL_FOTO = /^(https?:\/\/[^\s/]+)?\/f\/[A-Za-z0-9_-]{8}$/;
+const PATRON_URL_BLOB = /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[^\s]+$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 function fechaValida(v: string) {
@@ -42,7 +45,7 @@ export function validarPromocion(body: unknown): ResultadoPromo {
   const usosMax = b.usosMax === undefined || b.usosMax === '' ? 0 : Number(b.usosMax);
   if (!Number.isInteger(usosMax) || usosMax < 0) errores.usosMax = 'Número entero mayor o igual a 0 (0 = ilimitado).';
 
-  if (fotoUrl && !PATRON_URL_FOTO.test(fotoUrl)) errores.fotoUrl = 'Foto inválida.';
+  if (fotoUrl && !PATRON_URL_FOTO.test(fotoUrl) && !PATRON_URL_BLOB.test(fotoUrl)) errores.fotoUrl = 'Foto inválida.';
 
   if (Object.keys(errores).length > 0) return { ok: false, errores };
   return {
