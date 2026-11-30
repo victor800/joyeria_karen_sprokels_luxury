@@ -1,3 +1,4 @@
+// 📁 RUTA: src/app/layout.tsx   (REEMPLAZA TODO EL ARCHIVO)
 import type { Metadata } from 'next';
 import { Playfair_Display, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
@@ -25,6 +26,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es" className={`${playfair.variable} ${jakarta.variable}`}>
       <head>
+        {/* Conexión anticipada a Google Fonts: ahorra el tiempo de abrir la conexión */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* Iconos Material Symbols */}
         <link
           rel="stylesheet"

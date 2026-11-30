@@ -47,7 +47,7 @@ const GRUPOS: Grupo[] = [
       { href: '/dashboard/pedidos', t: 'Pedidos', i: 'pedidos', contador: 'pedidos' },
       { href: '/dashboard/domiciliarios', t: 'Domiciliarios', i: 'domi', contador: 'domiciliarios' },
       { href: '/dashboard/web-domiciliarios', t: 'Web domiciliarios', i: 'webdomi' },
-      { href: '/dashboard/pagos', t: 'Pagos', i: 'pagos' },
+      
     ],
   },
   {

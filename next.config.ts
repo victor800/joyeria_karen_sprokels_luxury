@@ -40,6 +40,8 @@ const nextConfig: NextConfig = {
     ];
   },
 
+ 
+
   turbopack: {
     rules: {
       "*.css": {

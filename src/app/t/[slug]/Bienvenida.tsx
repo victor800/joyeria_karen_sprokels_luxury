@@ -1,4 +1,5 @@
 // 📁 RUTA: src/app/t/[slug]/Bienvenida.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// Optimizado: en celular NO descarga el video (solo el poster); en computador el video entra 1.2 s después del poster.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,12 +8,13 @@ type Logo = { src: string; alt: string };
 type Props = {
   logos: Logo[];      // se muestran de a uno en el mismo lugar, turnándose (ej. JKS y luego Hans)
   video: string;      // video de fondo, ej: '/exhibicion41-web.mp4'
-  poster?: string;    // foto que se ve al instante mientras carga el video, ej: '/bienvenida-poster.jpg'
+  poster?: string;    // foto que se ve al instante mientras carga el video, ej: '/bienvenida-poster.webp'
   ms?: number;        // cuánto dura la bienvenida antes de entrar sola (por defecto 11 s)
 };
 
 const LS = 'mw-bienvenida';   // se muestra una vez por sesión del navegador
 const SALIDA_MS = 900;
+const VIDEO_DELAY_MS = 1200;  // espera tras pintar el poster antes de pedir el video
 
 const PARRAFOS = [
   'Aquí no solo encuentras joyas… encuentras piezas que cuentan historias, celebran logros y sellan momentos inolvidables.',
@@ -23,7 +25,7 @@ const PARRAFOS = [
 
 /**
  * Bienvenida
- * - Celular: todo centrado, logo arriba y mensaje abajo, con el video al medio.
+ * - Celular: todo centrado, logo arriba y mensaje abajo, con el poster al medio (el video no se descarga).
  * - Computador: texto a la izquierda y el video a plena vista a la derecha (estilo editorial).
  * - Mientras el video carga se ve el poster (si hay) o un brillo dorado animado, nunca una caja vacía.
  */
@@ -32,6 +34,7 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
   const [salir, setSalir] = useState(false);
   const [on, setOn] = useState(false);
   const [logo, setLogo] = useState(0);
+  const [videoSrc, setVideoSrc] = useState<string | undefined>(undefined); // undefined = no descargar el video
   const cerrando = useRef(false);
   const vid = useRef<HTMLVideoElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -74,6 +77,18 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
     return () => window.clearInterval(t);
   }, [abierto, logos.length, ms]);
 
+  // El video solo se descarga en pantallas grandes, sin "ahorro de datos" y sin "reducir movimiento",
+  // y un momento después de pintar el poster, para no competir con la primera imagen.
+  useEffect(() => {
+    if (!abierto) return;
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    const grande = window.matchMedia?.('(min-width: 900px)').matches;
+    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!grande || quieto || nav.connection?.saveData) return;
+    const t = window.setTimeout(() => setVideoSrc(video), VIDEO_DELAY_MS);
+    return () => window.clearTimeout(t);
+  }, [abierto, video]);
+
   // Video: silenciado + playsinline antes de play() (necesario en iPhone)
   useEffect(() => {
     const v = vid.current;
@@ -87,7 +102,7 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
     if (v.readyState >= 3) setOn(true); // ya estaba en caché del navegador
     const p = v.play();
     if (p && typeof p.catch === 'function') p.catch(() => { /* si lo bloquea, queda el poster o el brillo */ });
-  }, [abierto]);
+  }, [abierto, videoSrc]);
 
   if (!abierto) return null;
 
@@ -206,24 +221,26 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
         // eslint-disable-next-line @next/next/no-img-element
         ? <img className="bv-poster" src={poster} alt="" aria-hidden="true" fetchPriority="high" decoding="async" />
         : <div className="bv-luz" aria-hidden="true" />}
-      <video
-        ref={vid}
-        className="bv-video"
-        src={video}
-        poster={poster}
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        controls={false}
-        disablePictureInPicture
-        disableRemotePlayback
-        aria-hidden="true"
-        tabIndex={-1}
-        onCanPlay={() => setOn(true)}
-        onPlaying={() => setOn(true)}
-      />
+      {videoSrc && (
+        <video
+          ref={vid}
+          className="bv-video"
+          src={videoSrc}
+          poster={poster}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          controls={false}
+          disablePictureInPicture
+          disableRemotePlayback
+          aria-hidden="true"
+          tabIndex={-1}
+          onCanPlay={() => setOn(true)}
+          onPlaying={() => setOn(true)}
+        />
+      )}
       <div className="bv-vela" />
 
       <div className="bv-in">

@@ -1,7 +1,11 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: los datos salen de la caché (src/lib/tienda-datos.ts) y se leen en paralelo; la página se sirve estática y se refresca sola cada 60 s.
+// Rendimiento: posters/fotos en WebP, logos y mosaico con next/image, primer poster precargado,
+// secciones de abajo con content-visibility y sin animaciones/blur pesados en móvil.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import Image from 'next/image';
+import { preload } from 'react-dom';
 import { Playfair_Display } from 'next/font/google';
 import { configTienda, prendasTienda, hansTienda, promosTienda, slugTienda } from '@/lib/tienda-datos';
 import CatalogoPublico, { CarritoHeader } from './CatalogoPublico';
@@ -46,16 +50,16 @@ type Params = { params: Promise<{ slug: string }> };
 const MARCA = "Karen Sprockel's";
 /** Los 3 videos del hero se reproducen uno tras otro en bucle. Deben estar en /public con estos nombres (cámbialos por los tuyos). */
 const VIDEOS_HERO = ['/sprokel-web.mp4', '/exhibicion40-web.mp4', '/exhibicion41-web.mp4'];
-/** Foto de cada video (misma posición): se ve al instante mientras el video carga */
-const POSTERS_HERO = ['/sprokel-poster.jpg', '/exhibicion40-poster.jpg', '/exhibicion41-poster.jpg'];
+/** Foto de cada video (misma posición): se ve al instante mientras el video carga (WebP: generado por scripts/optimizar-medios.sh) */
+const POSTERS_HERO = ['/sprokel-poster.webp', '/exhibicion40-poster.webp', '/exhibicion41-poster.webp'];
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
-const FOTO_BANNER = '/pieza13.jpeg';
+const FOTO_BANNER = '/pieza13.webp';
 const LOGO_JKS = '/logo-jks.webp';
 const LOGO_HANS = '/hans.webp';
 /** Video liviano de la bienvenida (720p, sin audio, faststart) y la foto que se ve mientras carga.
     Si todavía no generaste esos archivos, deja: '/exhibicion41.mp4' y POSTER_BIENVENIDA = '' */
 const VIDEO_BIENVENIDA = '/bienvenida.mp4';
-const POSTER_BIENVENIDA = '/bienvenida-poster.jpg';
+const POSTER_BIENVENIDA = '/bienvenida-poster.webp';
 /** Crédito del desarrollador (aparece al final de la página) */
 const DESARROLLADOR = 'VA_LABS Engineering';
 /* Datos para la política de tratamiento de datos  ← COMPLÉTALOS (los vacíos no se muestran) */
@@ -92,6 +96,8 @@ const waLink = (tel?: string) => {
 };
 const slugCat = (k: string) =>
   k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** Foto propia de /public (sin parámetros): se puede optimizar con next/image. Las externas se dejan como <img>. */
+const esFotoLocal = (src: string) => /^\/[^?#]+\.(jpe?g|png|webp|avif)$/i.test(src);
 
 /* ═══════════════════════════════════════════════
    PROMOCIONES ACTIVAS
@@ -353,9 +359,11 @@ body { margin: 0; background: #030c08; }
 .mw-hero-in { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; width: 100%; padding-top: 48px; padding-bottom: 40px; }
 .mw .mw-hero-in { max-width: none; margin: 0; padding-left: clamp(24px, 6vw, 96px); padding-right: 24px; }
 .mw-hero-txt { max-width: 560px; }
-.mw-hero-txt > * { animation: mw-up 1s cubic-bezier(.2,.7,.2,1) both; }
+/* Solo se desliza (sin arrancar invisible): el texto cuenta como visible desde el primer instante */
+.mw-hero-txt > * { animation: mw-sube 1s cubic-bezier(.2,.7,.2,1) both; }
 .mw-hero-txt > :nth-child(2) { animation-delay: .1s; } .mw-hero-txt > :nth-child(3) { animation-delay: .2s; } .mw-hero-txt > :nth-child(4) { animation-delay: .3s; } .mw-hero-txt > :nth-child(5) { animation-delay: .4s; }
 @keyframes mw-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes mw-sube { from { transform: translateY(18px); } to { transform: none; } }
 .mw-tag { display: inline-flex; align-items: center; gap: 14px; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--o2); }
 .mw-tag::before { content: ""; width: 36px; height: 1px; background: var(--o2); }
 .mw-hero h2 { font-size: clamp(34px, 4.4vw, 60px); line-height: 1.06; letter-spacing: .05em; text-transform: uppercase; margin: 20px 0 22px; color: #fbf6e6; text-shadow: 0 4px 30px rgba(0,0,0,.45); }
@@ -372,7 +380,7 @@ body { margin: 0; background: #030c08; }
 
 /* Logo flotante en el hero */
 .mw-hero-logo { margin: 0 0 22px 7px; }
-.mw-hero-logo img { display: block; width: clamp(88px, 8vw, 120px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--vd); border: 2px solid var(--o2);
+.mw-hero-logo img { display: block; width: clamp(88px, 8vw, 120px); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--vd); border: 2px solid var(--o2);
   box-shadow: 0 0 0 6px rgba(224,183,63,.14), 0 0 0 7px rgba(224,183,63,.38), 0 14px 34px rgba(0,0,0,.5); animation: mw-flota 7s ease-in-out infinite; }
 @keyframes mw-flota { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 
@@ -772,7 +780,20 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
     right: max(4vw, calc((100% - 1260px) / 2)); border-radius: 999px 999px 30px 30px; }
 }
 
-
+/* ───────── 13. RENDIMIENTO ───────── */
+/* Lo que está fuera de pantalla no se dibuja hasta que te acercas (menos trabajo al abrir la tienda) */
+.mw-col, .mw-ban, .mw-pie { content-visibility: auto; contain-intrinsic-size: auto 800px; }
+/* Móvil: sin desenfoques de fondo ni animaciones decorativas continuas (son lo que más traba los toques) */
+@media (max-width: 860px) {
+  .mw-head { background: rgba(3,12,8,.97); backdrop-filter: none; }
+  .mw-oro-in, .mw-tile-lbl, .mw-tile-go, .mw-paso, .hr-ctl button { backdrop-filter: none; }
+  .mw-oro-in { background: linear-gradient(135deg, #082a1b, #030c08); }
+  .mw-tile-lbl, .mw-tile-go { background: rgba(3,12,8,.78); }
+  .mw-atelier .mw-spk, .mw-ban .mw-spk { display: none; }
+  .mw-oroTxt { animation: none; background-position: 30% 0; }
+  .mw-btn.solid::after, .mw-hero-logo img, .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .hr-web::before { animation: none; }
+  .mw-vit-stage { transform: none; }
+}
 `;
 
 /* ═══════════════════════════════════════════════
@@ -794,10 +815,17 @@ function ColeccionesBento({ cats }: { cats: { n: string; c: number; foto: string
         <div className="mw-bento">
           {cats.map((c, i) => (
             <a key={c.n} className={`mw-tile ${claseTile(i, cats.length)}`} href={`#cat-${slugCat(c.n)}`} aria-label={`${c.n}, ${c.c} piezas`}>
-              {c.foto
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={c.foto} alt="" loading="lazy" />
-                : <span className="mw-tile-vacio"><Ic n="gem" s={56} /></span>}
+              {c.foto ? (
+                esFotoLocal(c.foto) ? (
+                  // Optimizada: WebP/AVIF y al tamaño del mosaico
+                  <Image src={c.foto} alt="" fill sizes="(max-width: 600px) 50vw, 40vw" quality={70} />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.foto} alt="" loading="lazy" decoding="async" />
+                )
+              ) : (
+                <span className="mw-tile-vacio"><Ic n="gem" s={56} /></span>
+              )}
               <span className="mw-tile-go"><Ic n="arrow" s={16} /></span>
               <span className="mw-tile-lbl"><b>{c.n}</b><small>{c.c} {c.c === 1 ? 'pieza' : 'piezas'}</small></span>
             </a>
@@ -838,15 +866,17 @@ export default async function TiendaPublica({ params }: Params) {
   const wa = WA_JKS ? waLink(WA_JKS) : waLink(f.telefono);
   const wa2 = waLink(WA_JKS_2);
   const waHans = waLink(WA_HANS);
-  const logo = (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={LOGO_JKS} alt={nombre} className="mw-logo" />
-  );
+  // Logo optimizado: se descarga a su tamaño real en pantalla (pocos KB), no el archivo completo
+  const logo = <Image src={LOGO_JKS} alt={nombre} width={128} height={128} sizes="64px" className="mw-logo" />;
 
   /* Videos del hero: si Configuración trae un video_url va primero, y después siguen los 3 de VIDEOS_HERO.
      Para usar SOLO los 3, deja: const videos = VIDEOS_HERO; */
   const videoCfg = String((f as unknown as Record<string, unknown>).video_url ?? '').trim();
   const videos = Array.from(new Set([...(videoCfg ? [videoCfg] : []), ...VIDEOS_HERO]));
+  const posters = videoCfg ? ['', ...POSTERS_HERO] : POSTERS_HERO;
+
+  // Lo primero que se ve: el navegador empieza a bajar el poster del hero antes que todo lo demás
+  if (posters[0]) preload(posters[0], { as: 'image', fetchPriority: 'high' });
 
   /* Categorías reales con la foto de su primera pieza */
   const cm = new Map<string, { n: string; c: number; foto: string }>();
@@ -889,14 +919,13 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero ───── */}
       <section className="mw-hero" id="inicio">
-        <HeroRueda srcs={videos} logos={[LOGO_JKS, LOGO_HANS]} posters={videoCfg ? ['', ...POSTERS_HERO] : POSTERS_HERO} />
+        <HeroRueda srcs={videos} logos={[LOGO_JKS, LOGO_HANS]} posters={posters} />
         <div className="mw-shade" />
         <Chispas />
         <div className="mw-wrap mw-hero-in">
           <div className="mw-hero-txt">
             <div className="mw-hero-logo">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={LOGO_JKS} alt={nombre} />
+              <Image src={LOGO_JKS} alt={nombre} width={240} height={240} sizes="120px" />
             </div>
             <span className="mw-tag">Oro certificado</span>
             <h2>Hechas para<br /><span className="mw-oroTxt">brillar siempre</span></h2>
@@ -1020,7 +1049,7 @@ export default async function TiendaPublica({ params }: Params) {
             <div className="mw-vit-anillo" />
             <div className="mw-vit-stage">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={FOTO_BANNER} alt={`Joya de ${nombre}`} loading="lazy" />
+              <img src={FOTO_BANNER} alt={`Joya de ${nombre}`} loading="lazy" decoding="async" />
             </div>
             <div className="mw-vit-piso" />
           </div>
