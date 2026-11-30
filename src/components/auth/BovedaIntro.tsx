@@ -18,7 +18,7 @@ const T_JKS = 2400; // ms mostrando el logo JKS (ya abierta la puerta)
 const T_HANS = 3000; // ms mostrando el logo Hans
 const T_SALIDA = 1000; // ms de desvanecimiento final
 const T_AUTO = 1100; // ms: se abre sola, sin tocar nada
-const LOGO_HANS = '/hans.jpeg'; // archivo en /public
+const LOGO_HANS = '/hans.webp'; // archivo en /public
 
 /** Combinación nueva en cada apertura: 3 números distintos entre 10 y 99 */
 function nuevaCombinacion(): number[] {

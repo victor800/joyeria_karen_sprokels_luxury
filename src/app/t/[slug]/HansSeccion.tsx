@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SeccionHero from './SeccionHero';
 import type { HansPub } from '@/lib/hans-publico';
 
-const LOGO_HANS = '/hans.jpeg';
+const LOGO_HANS = '/hans.webp';
 /** Video del hero de Hans. Provisional: cámbialo por '/hans.mp4' cuando lo subas a /public */
 const VIDEO_HANS = '/fundido.mp4';
 const LS_KEY = 'hans-carrito-v1';

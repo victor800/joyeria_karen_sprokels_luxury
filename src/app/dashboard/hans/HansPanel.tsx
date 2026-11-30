@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import HansConfig, { type PF } from './HansConfig';
 import HansPedidos, { type Pedido } from './HansPedidos';
 
-const LOGO_HANS = '/hans.jpeg';
+const LOGO_HANS = '/hans.webp';
 
 type Tipo = 'menudeo' | 'mayorista' | 'ambos' | 'tejida';
 type Oro = '' | '18k' | '24k';
