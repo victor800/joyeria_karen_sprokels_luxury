@@ -1,17 +1,10 @@
 // 📁 RUTA: src/app/t/[slug]/HansSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import SeccionHero from './SeccionHero';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { HansPub } from '@/lib/hans-publico';
 
 const LOGO_HANS = '/hans.webp';
-/** Video del hero de Hans. Debe estar en /public con este nombre. */
-const VIDEO_HANS = '/hans-luciendo-web.mp4';
-/** Velocidad del video: 1 = normal, 0.6 = lento, 0.4 = muy lento */
-const VELOCIDAD_VIDEO = 0.6;
-/** Cada cuántos ms avanza solo el anillo (se pausa al tocarlo) */
-const AUTO_MS = 4800;
 const LS_KEY = 'hans-carrito-v1';
 const LS_LIKES = 'hans-likes-v1';
 const PAGOS = ['Efectivo', 'Transferencia', 'Contra entrega', 'Tarjeta / PSE'];
@@ -29,6 +22,7 @@ type Linea = { key: string; codigo: string; nombre: string; modo: Modo; cant: nu
 const precioDe = (x: HansPub, m: Modo) => (m === 'mayorista' ? x.mayorista || x.menudeo : x.menudeo || x.mayorista);
 const minDe = (x: HansPub, m: Modo) => (m === 'mayorista' ? Math.max(1, x.minMayorista || 1) : 1);
 const maxDe = (x: HansPub) => (x.stock > 0 ? x.stock : 999);
+const modoBase = (x: HansPub): Modo => (hayMenudeo(x) ? 'menudeo' : 'mayorista');
 
 /* ---------- Galería (cruce lento entre fotos) ---------- */
 function Galeria({ fotos, alt, auto }: { fotos: string[]; alt: string; auto?: boolean }) {
@@ -165,148 +159,233 @@ function Detalle({ x, wa, liked, onLike, onClose, onAdd }: { x: HansPub; wa: str
   );
 }
 
-/* ---------- Anillo giratorio + dial ---------- */
-function Rueda({ lista, cats, cat, setCat, pausar, liked, onLike, onVer, onAdd }: {
-  lista: HansPub[]; cats: string[]; cat: string; setCat: (c: string) => void; pausar: boolean;
+/* ---------- Dial con piezas en cuñas ----------
+   Todo se dibuja en un SVG con viewBox fijo: se adapta solo a móvil y escritorio.
+   El centro del dial está en el borde derecho; las cuñas se abren hacia la izquierda. */
+const CX = 440;
+const CY = 300;
+const RI = 150; // radio interior de las cuñas (queda bajo el dial)
+const RO = 395; // radio exterior de las cuñas
+const RD = 170; // radio del dial
+const STEP = 34; // grados por cuña
+const PAGE = 5; // cuñas visibles a la vez
+const rad = (d: number) => (d * Math.PI) / 180;
+const pt = (r: number, d: number): [number, number] => [CX + r * Math.cos(rad(d)), CY + r * Math.sin(rad(d))];
+const f1 = (n: number) => n.toFixed(1);
+
+function wedgePath(a1: number, a2: number) {
+  const [x1, y1] = pt(RI, a1);
+  const [x2, y2] = pt(RO, a1);
+  const [x3, y3] = pt(RO, a2);
+  const [x4, y4] = pt(RI, a2);
+  return `M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}A${RO} ${RO} 0 0 1 ${f1(x3)} ${f1(y3)}L${f1(x4)} ${f1(y4)}A${RI} ${RI} 0 0 0 ${f1(x1)} ${f1(y1)}Z`;
+}
+function wedgeBox(a1: number, a2: number) {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let k = 0; k <= 6; k++) {
+    const a = a1 + ((a2 - a1) * k) / 6;
+    [RI, RO].forEach((r) => { const [x, y] = pt(r, a); xs.push(x); ys.push(y); });
+  }
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+const TICKS = Array.from({ length: 72 }, (_, k) => {
+  const [x1, y1] = pt(RD - 6, k * 5);
+  const [x2, y2] = pt(RD - (k % 6 === 0 ? 16 : 11), k * 5);
+  return `M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}`;
+}).join('');
+
+function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
+  lista: HansPub[]; cats: string[]; cat: string; setCat: (c: string) => void;
   liked: (c: string) => boolean; onLike: (c: string) => void; onVer: (x: HansPub) => void; onAdd: (x: HansPub, m: Modo) => void;
 }) {
+  const uid = useId().replace(/:/g, '');
   const n = lista.length;
-  const step = n ? 360 / n : 360;
-  const [rot, setRot] = useState(0);
+  const [act, setAct] = useState(0);
   const [agu, setAgu] = useState(0);
-  const [pausa, setPausa] = useState(false);
   const drag = useRef<{ x: number; mov: boolean } | null>(null);
+
+  const a = n ? Math.min(act, n - 1) : 0;
+  const activo = lista[a];
+  const pag = Math.floor(a / PAGE);
+  const vis = lista.slice(pag * PAGE, pag * PAGE + PAGE);
+  const nv = vis.length;
+  const a0 = 180 - (nv * STEP) / 2;
 
   const etiquetas = useMemo(() => ['todas', ...cats], [cats]);
   const k = etiquetas.length;
-  const act = n ? ((Math.round(-rot / step) % n) + n) % n : 0;
-  const activo = lista[act];
+  const angLab = (j: number) => (k === 1 ? 180 : 250 - (j * 140) / (k - 1));
+  const sel = Math.max(0, etiquetas.indexOf(cat));
+  const doble = k > 4;
+  const fs = k > 4 ? 13 : 16;
 
-  /* al cambiar de tipo, el anillo vuelve al inicio */
-  useEffect(() => { setRot(0); }, [cat]);
-
-  /* la aguja apunta al tipo elegido (por el camino más corto) */
+  useEffect(() => { setAct(0); }, [cat]);
   useEffect(() => {
-    const t = (Math.max(0, etiquetas.indexOf(cat)) * 360) / k;
+    const t = angLab(sel) + 90;
     setAgu((cur) => cur + ((((t - cur) % 360) + 540) % 360) - 180);
-  }, [cat, etiquetas, k]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel, k]);
 
-  const go = useCallback((d: number) => setRot((r) => r - d * step), [step]);
+  const mover = (d: number) => { if (n) setAct((((a + d) % n) + n) % n); };
 
-  const irA = (i: number) => {
-    let d = (i - act + n) % n;
-    if (d > n / 2) d -= n;
-    setRot((r) => r - d * step);
-  };
-
-  useEffect(() => {
-    if (n < 2 || pausa || pausar) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => go(1), AUTO_MS);
-    return () => clearInterval(t);
-  }, [n, pausa, pausar, go]);
-
-  const abajo = (e: React.PointerEvent) => { drag.current = { x: e.clientX, mov: false }; setPausa(true); };
+  const abajo = (e: React.PointerEvent) => { drag.current = { x: e.clientX, mov: false }; };
   const arriba = (e: React.PointerEvent) => {
     const d = drag.current;
     if (d) {
       const dx = e.clientX - d.x;
-      if (Math.abs(dx) > 36) { go(dx < 0 ? 1 : -1); d.mov = true; }
+      if (Math.abs(dx) > 40) { mover(dx < 0 ? 1 : -1); d.mov = true; }
     }
     window.setTimeout(() => { drag.current = null; }, 0);
   };
-  const tecla = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
-  };
+
+  const piezas = vis.map((x, j) => {
+    const idx = pag * PAGE + j;
+    const a1 = a0 + (nv - 1 - j) * STEP;
+    const a2 = a1 + STEP;
+    return { x, idx, j, a1, a2, mid: (a1 + a2) / 2, on: idx === a };
+  });
+  const orden = [...piezas.filter((p) => !p.on), ...piezas.filter((p) => p.on)];
 
   return (
-    <div className="hw">
-      <div
-        className="hw-stage"
-        style={{ ['--n' as string]: Math.max(n, 1) }}
-        tabIndex={0}
+    <div className="hx-disc">
+      <svg
+        className="hx-svg"
+        viewBox="0 0 480 600"
         role="group"
-        aria-label="Anillo de piezas. Usa las flechas para girar"
-        onKeyDown={tecla}
+        aria-label="Piezas de Hans. Elige el tipo en el dial y toca una pieza"
         onPointerDown={abajo}
         onPointerUp={arriba}
         onPointerCancel={() => { drag.current = null; }}
-        onMouseEnter={() => setPausa(true)}
-        onMouseLeave={() => setPausa(false)}
       >
-        <i className="hw-halo" />
-        <i className="hw-ticks" />
-        <i className="hw-orbit" />
-
-        <div className="hw-ring" style={{ transform: `rotate(${rot}deg)` }}>
-          {lista.map((x, i) => {
-            const a = i * step;
-            const on = i === act;
-            return (
-              <div key={x.id} className="hw-slot" style={{ transform: `rotate(${a}deg) translateY(calc(var(--S) * -0.38))`, zIndex: on ? 3 : 1 }}>
-                <button
-                  type="button"
-                  className={`hw-tile${on ? ' on' : ''}`}
-                  style={{ transform: `rotate(${-(a + rot)}deg) scale(${on ? 1.2 : 1})` }}
-                  aria-label={`${x.nombre}, ${cop(precioDe(x, hayMenudeo(x) ? 'menudeo' : 'mayorista'))}`}
-                  onClick={() => { if (drag.current?.mov) return; irA(i); onVer(x); }}
-                >
-                  {x.fotos[0]
-                    // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={x.fotos[0]} alt="" draggable={false} />
-                    : <span>Sin foto</span>}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Dial central: aquí se elige el tipo de pulsera */}
-        <div className="hw-dial" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
-          <span className="hw-dial-t">Tipo de pieza</span>
+        <defs>
+          <linearGradient id={`${uid}bg`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#0f4a31" /><stop offset="1" stopColor="#04120c" />
+          </linearGradient>
+          <radialGradient id={`${uid}dial`} cx="0.3" cy="0.3" r="0.9">
+            <stop offset="0" stopColor="#1b6b46" /><stop offset="0.6" stopColor="#0a2b1d" /><stop offset="1" stopColor="#030a07" />
+          </radialGradient>
+          <linearGradient id={`${uid}gold`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#f3d77a" /><stop offset="0.55" stopColor="#e0b73f" /><stop offset="1" stopColor="#b08d3c" />
+          </linearGradient>
+          <clipPath id={`${uid}frame`}><rect x="0" y="0" width="480" height="600" rx="30" /></clipPath>
+          {piezas.map((p) => (
+            <clipPath key={p.x.id} id={`${uid}w${p.j}`}><path d={wedgePath(p.a1, p.a2)} /></clipPath>
+          ))}
           {etiquetas.map((c, j) => {
-            const ang = ((-90 + (j * 360) / k) * Math.PI) / 180;
-            const rr = k > 5 ? (j % 2 ? 0.1 : 0.165) : 0.15;
+            const r = doble && j % 2 ? 104 : 132;
+            const m = angLab(j);
+            const [x1, y1] = pt(r, m - 45);
+            const [x2, y2] = pt(r, m + 45);
+            return <path key={c} id={`${uid}l${j}`} d={`M${f1(x1)} ${f1(y1)}A${r} ${r} 0 0 1 ${f1(x2)} ${f1(y2)}`} fill="none" />;
+          })}
+        </defs>
+
+        <g clipPath={`url(#${uid}frame)`}>
+          <rect width="480" height="600" fill={`url(#${uid}bg)`} />
+          <circle cx={CX} cy={CY} r={RO + 40} fill="none" stroke="rgba(224,183,63,.16)" />
+
+          {orden.map((p) => {
+            const d = wedgePath(p.a1, p.a2);
+            const b = wedgeBox(p.a1, p.a2);
+            const foto = p.x.fotos[0];
+            const dx = Math.cos(rad(p.mid)) * 14;
+            const dy = Math.sin(rad(p.mid)) * 14;
             return (
-              <button
-                key={c}
-                type="button"
-                className="hw-lab"
-                aria-pressed={cat === c}
-                style={{ transform: `translate(-50%, -50%) translate(calc(var(--S) * ${(Math.cos(ang) * rr).toFixed(4)}), calc(var(--S) * ${(Math.sin(ang) * rr).toFixed(4)}))` }}
-                onClick={() => setCat(c)}
+              <g
+                key={p.x.id}
+                className={`hx-w${p.on ? ' on' : ''}`}
+                style={{ transform: p.on ? `translate(${f1(dx)}px, ${f1(dy)}px)` : 'none' }}
+                role="button"
+                tabIndex={0}
+                aria-pressed={p.on}
+                aria-label={`${p.x.nombre}, ${cop(precioDe(p.x, modoBase(p.x)))}`}
+                onClick={() => { if (drag.current?.mov) return; setAct(p.idx); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAct(p.idx); } }}
               >
-                {c === 'todas' ? 'Todas' : c}
-              </button>
+                <g clipPath={`url(#${uid}w${p.j})`}>
+                  <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#07241a" />
+                  {foto ? (
+                    <image href={foto} x={b.x} y={b.y} width={b.w} height={b.h} preserveAspectRatio="xMidYMid slice" />
+                  ) : (
+                    <text x={pt(280, p.mid)[0]} y={pt(280, p.mid)[1]} textAnchor="middle" fontSize="13" fill="#b08d3c">Sin foto</text>
+                  )}
+                  {!p.on && <path d={d} fill="rgba(3,12,8,.4)" />}
+                </g>
+                <path d={d} fill="none" stroke={p.on ? '#f3d77a' : 'rgba(3,12,8,.9)'} strokeWidth={p.on ? 3.5 : 3} strokeLinejoin="round" />
+              </g>
             );
           })}
-          <span className="hw-aguja" style={{ transform: `translateX(-50%) rotate(${agu}deg)` }} />
-          <span className="hw-hub" />
-        </div>
-      </div>
 
-      {/* Pieza al frente */}
+          {/* borde exterior dorado, como el marco de la referencia */}
+          {nv > 0 && (() => {
+            const [x1, y1] = pt(RO + 20, a0);
+            const [x2, y2] = pt(RO + 20, a0 + nv * STEP);
+            return <path d={`M${f1(x1)} ${f1(y1)}A${RO + 20} ${RO + 20} 0 0 1 ${f1(x2)} ${f1(y2)}`} fill="none" stroke={`url(#${uid}gold)`} strokeWidth="5" strokeLinecap="round" />;
+          })()}
+
+          {/* botón "Ver más" sobre la cuña elegida */}
+          {orden.filter((p) => p.on).map((p) => {
+            const [bx, by] = pt(300, p.mid);
+            return (
+              <g key="vm" className="hx-vm" role="button" tabIndex={0} aria-label={`Ver más de ${p.x.nombre}`} onClick={() => onVer(p.x)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVer(p.x); } }}>
+                <rect x={bx - 44} y={by - 15} width="88" height="30" rx="15" fill={`url(#${uid}gold)`} stroke="rgba(3,12,8,.6)" />
+                <text x={bx} y={by + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#1a1405">Ver más</text>
+              </g>
+            );
+          })}
+
+          {/* dial */}
+          <circle cx={CX} cy={CY} r={RD + 9} fill="rgba(3,12,8,.55)" stroke="rgba(224,183,63,.4)" />
+          <circle cx={CX} cy={CY} r={RD} fill={`url(#${uid}dial)`} stroke={`url(#${uid}gold)`} strokeWidth="3" />
+          <path d={TICKS} stroke="rgba(224,183,63,.55)" strokeWidth="1.4" fill="none" />
+          <circle cx={CX} cy={CY} r={RD - 22} fill="none" stroke="rgba(224,183,63,.18)" />
+
+          {etiquetas.map((c, j) => (
+            <text
+              key={c}
+              className={`hx-lab${cat === c ? ' on' : ''}`}
+              fontSize={fs}
+              textAnchor="middle"
+              role="button"
+              tabIndex={0}
+              aria-pressed={cat === c}
+              onClick={() => setCat(c)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCat(c); } }}
+            >
+              <textPath href={`#${uid}l${j}`} startOffset="50%">{c === 'todas' ? 'Todas' : c}</textPath>
+            </text>
+          ))}
+
+          <g className="hx-aguja" style={{ transform: `rotate(${agu}deg)`, transformOrigin: `${CX}px ${CY}px` }}>
+            <polygon points={`${CX - 4.5},${CY} ${CX},${CY - 84} ${CX + 4.5},${CY}`} fill={`url(#${uid}gold)`} />
+          </g>
+          <circle cx={CX} cy={CY} r="10" fill={`url(#${uid}gold)`} stroke="rgba(3,12,8,.7)" strokeWidth="3" />
+        </g>
+        <rect x="1.5" y="1.5" width="477" height="597" rx="29" fill="none" stroke="rgba(224,183,63,.45)" strokeWidth="2" />
+      </svg>
+
       {activo ? (
-        <div className="hw-foco">
-          <button type="button" className="hw-nav" aria-label="Pieza anterior" disabled={n < 2} onClick={() => go(-1)}>‹</button>
-          <div className="hw-info">
-            <small>{activo.codigo} · {act + 1} de {n}</small>
+        <div className="hx-foco">
+          <button type="button" className="hx-nav" aria-label="Pieza anterior" disabled={n < 2} onClick={() => mover(-1)}>‹</button>
+          <div className="hx-info">
+            <small>{activo.codigo} · {a + 1} de {n}</small>
             <h4>{activo.nombre}</h4>
-            <p className="hw-precio">
-              <b>{cop(precioDe(activo, hayMenudeo(activo) ? 'menudeo' : 'mayorista'))}</b>
+            <p className="hx-precio">
+              <b>{cop(precioDe(activo, modoBase(activo)))}</b>
               {hayMenudeo(activo) && hayMayor(activo) && activo.mayorista > 0 && (
                 <em>Mayor {cop(activo.mayorista)}{activo.minMayorista > 0 ? ` · desde ${activo.minMayorista} u.` : ''}</em>
               )}
               {!hayMenudeo(activo) && activo.minMayorista > 0 && <em>Mínimo {activo.minMayorista} unidades</em>}
             </p>
             <div className="hh-btns">
-              <button type="button" className="hh-b ghost" onClick={() => onVer(activo)}>Ver detalles</button>
+              <button type="button" className="hh-b ghost" onClick={() => onVer(activo)}>Ver más</button>
               <button
                 type="button"
                 className="hh-b"
-                disabled={activo.stock <= 0 || precioDe(activo, hayMenudeo(activo) ? 'menudeo' : 'mayorista') <= 0}
-                onClick={() => onAdd(activo, hayMenudeo(activo) ? 'menudeo' : 'mayorista')}
+                disabled={activo.stock <= 0 || precioDe(activo, modoBase(activo)) <= 0}
+                onClick={() => onAdd(activo, modoBase(activo))}
               >
                 <IcoBolsa /> {activo.stock <= 0 ? 'Agotado' : 'Agregar'}
               </button>
@@ -315,7 +394,7 @@ function Rueda({ lista, cats, cat, setCat, pausar, liked, onLike, onVer, onAdd }
               </button>
             </div>
           </div>
-          <button type="button" className="hw-nav" aria-label="Pieza siguiente" disabled={n < 2} onClick={() => go(1)}>›</button>
+          <button type="button" className="hx-nav" aria-label="Pieza siguiente" disabled={n < 2} onClick={() => mover(1)}>›</button>
         </div>
       ) : (
         <p className="hh-vacio">No hay piezas en este tipo todavía.</p>
@@ -496,24 +575,6 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
   /* si la categoría elegida ya no existe, vuelve a "todas" */
   useEffect(() => { if (cat !== 'todas' && !cats.includes(cat)) setCat('todas'); }, [cats, cat]);
 
-  /* Video del hero en cámara lenta */
-  useEffect(() => {
-    const seccion = document.getElementById('hans');
-    if (!seccion) return;
-
-    const frenar = (v: HTMLVideoElement) => {
-      v.defaultPlaybackRate = VELOCIDAD_VIDEO;
-      v.playbackRate = VELOCIDAD_VIDEO;
-    };
-    const alReproducir = (e: Event) => {
-      if (e.target instanceof HTMLVideoElement) frenar(e.target);
-    };
-
-    seccion.querySelectorAll('video').forEach(frenar);
-    seccion.addEventListener('playing', alReproducir, true);
-    return () => seccion.removeEventListener('playing', alReproducir, true);
-  }, []);
-
   /* Recuperar y guardar carrito y "me gusta" en este navegador */
   useEffect(() => {
     try {
@@ -559,71 +620,49 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
 
   return (
     <>
-      <SeccionHero
-        id="hans"
-        logo={LOGO_HANS}
-        alt="Joyería Hans"
-        tag="Mayor y menudeo"
-        titulo={<>Joyería<br />Hans</>}
-        texto="Pulseras y joyas para llevar una pieza o surtir tu negocio. Compra al detal o al por mayor."
-        video={VIDEO_HANS}
-        wa={wa}
-        msgWa="Hola, quiero información de Joyería Hans."
-      >
+      <section id="hans" className="hx">
         <style>{`
-          /* ===== Anillo giratorio ===== */
-          .hw { --S: min(88vw, 560px); display: flex; flex-direction: column; align-items: center; gap: 22px; }
-          .hw-lead { margin: -6px auto 18px; max-width: 46ch; text-align: center; font-size: 14px; line-height: 1.6; color: #b9c4be; }
-          .hw-stage { position: relative; width: var(--S); height: var(--S); touch-action: pan-y; user-select: none; -webkit-user-select: none; outline: none;
-            --T: max(38px, min(calc(var(--S) * .2), calc(var(--S) * 2.05 / var(--n)))); }
-          .hw-stage:focus-visible { outline: 2px solid var(--o3); outline-offset: 6px; border-radius: 50%; }
-          .hw-halo { position: absolute; inset: 4%; border-radius: 50%; pointer-events: none;
-            background: radial-gradient(circle, rgba(224,183,63,.0) 52%, rgba(224,183,63,.16) 66%, rgba(15,95,59,.28) 78%, transparent 80%); }
-          .hw-ticks { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-            background: repeating-conic-gradient(from 0deg, rgba(224,183,63,.55) 0 .45deg, transparent .45deg 3deg);
-            -webkit-mask: radial-gradient(circle closest-side, transparent 93%, #000 93.5%, #000 98%, transparent 98.5%);
-            mask: radial-gradient(circle closest-side, transparent 93%, #000 93.5%, #000 98%, transparent 98.5%); }
-          .hw-orbit { position: absolute; left: 50%; top: 50%; width: calc(var(--S) * .76); height: calc(var(--S) * .76); margin: calc(var(--S) * -.38) 0 0 calc(var(--S) * -.38); border-radius: 50%; pointer-events: none;
-            border: 1px solid rgba(224,183,63,.4); box-shadow: 0 0 0 1px rgba(3,12,8,.6), inset 0 0 40px rgba(0,0,0,.45); }
-          .hw-ring { position: absolute; inset: 0; pointer-events: none; transition: transform 1.1s cubic-bezier(.3,.7,.2,1); }
-          .hw-slot { position: absolute; left: 50%; top: 50%; width: var(--T); height: var(--T); margin: calc(var(--T) / -2) 0 0 calc(var(--T) / -2); }
-          .hw-tile { pointer-events: auto; display: block; width: 100%; height: 100%; padding: 0; overflow: hidden; border-radius: 50%; cursor: pointer; color: #b08d3c; font: inherit; font-size: 10px;
-            border: 2px solid rgba(224,183,63,.55); background: #07241a; box-shadow: 0 8px 18px rgba(0,0,0,.5);
-            transition: transform 1.1s cubic-bezier(.3,.7,.2,1), border-color .3s, box-shadow .3s; }
-          .hw-tile img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-          .hw-tile.on { border-color: var(--o3); box-shadow: 0 0 0 3px rgba(224,183,63,.25), 0 0 28px rgba(224,183,63,.55), 0 12px 24px rgba(0,0,0,.55); }
-          .hw-tile:focus-visible { outline: 2px solid var(--o3); outline-offset: 3px; }
+          .hx { --o: #b08d3c; --o2: #e0b73f; --o3: #f3d77a; position: relative; color: #f4efdc; padding: 56px 20px 64px; background: radial-gradient(ellipse at 78% 40%, rgba(20,100,64,.45), transparent 60%), linear-gradient(180deg, #04120c, #072219 55%, #030a07); }
+          .hx-in { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 48px; align-items: center; }
 
-          .hw-dial { position: absolute; left: 50%; top: 50%; width: calc(var(--S) * .5); height: calc(var(--S) * .5); margin: calc(var(--S) * -.25) 0 0 calc(var(--S) * -.25); border-radius: 50%; z-index: 5;
-            border: 2px solid rgba(224,183,63,.85);
-            background: radial-gradient(circle at 34% 28%, #17613f, #0a2b1d 58%, #030a07);
-            box-shadow: 0 0 0 6px rgba(3,12,8,.55), 0 0 0 7px rgba(224,183,63,.35), 0 18px 40px rgba(0,0,0,.6), inset 0 0 30px rgba(0,0,0,.55); }
-          .hw-dial-t { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); font-size: clamp(8px, calc(var(--S) * .02), 11px); letter-spacing: .2em; text-transform: uppercase; color: rgba(224,183,63,.7); white-space: nowrap; }
-          .hw-lab { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: calc(var(--S) * .21); padding: 4px 9px; border-radius: 99px; cursor: pointer; font: inherit; font-size: clamp(9px, calc(var(--S) * .027), 13px); line-height: 1.2;
-            color: #e8e1c8; background: rgba(3,12,8,.55); border: 1px solid rgba(224,183,63,.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .3s, color .3s, border-color .3s; }
-          .hw-lab:hover { border-color: var(--o3); }
-          .hw-lab[aria-pressed="true"] { color: #1a1405; font-weight: 700; background: linear-gradient(135deg, var(--o3), var(--o2)); border-color: transparent; }
-          .hw-lab:focus-visible { outline: 2px solid var(--o3); outline-offset: 2px; }
-          .hw-aguja { position: absolute; left: 50%; bottom: 50%; width: calc(var(--S) * .018); min-width: 4px; height: calc(var(--S) * .115); transform-origin: 50% 100%; z-index: 1; pointer-events: none;
-            clip-path: polygon(50% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, var(--o3), var(--o2) 60%, var(--o)); transition: transform .9s cubic-bezier(.3,.9,.3,1.15); filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
-          .hw-hub { position: absolute; left: 50%; top: 50%; z-index: 3; width: calc(var(--S) * .04); height: calc(var(--S) * .04); min-width: 12px; min-height: 12px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
-            background: radial-gradient(circle at 35% 30%, var(--o3), var(--o2) 60%, var(--o)); box-shadow: 0 0 0 3px rgba(3,12,8,.7); }
+          /* Texto del hero */
+          .hx-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+          .hx-logo { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 2px solid var(--o2); box-shadow: 0 0 0 5px rgba(224,183,63,.14), 0 10px 26px rgba(0,0,0,.5); background: #000; }
+          .hx-tag { font-size: 12px; letter-spacing: .16em; color: var(--o2); }
+          .hx-h { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(44px, 6vw, 76px); line-height: 1.02; color: #fff; }
+          .hx-p { margin: 0; max-width: 42ch; font-size: 15px; line-height: 1.65; color: #c5d0c8; }
+          .hx-cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+          .hx-cta .hh-b { flex: 0 0 auto; padding: 0 22px; }
+          .hx-pista { margin: 6px 0 0; font-size: 12.5px; color: #8fa397; }
 
-          /* Pieza al frente */
-          .hw-foco { width: min(100%, 560px); display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
-          .hw-nav { width: 44px; height: 44px; padding: 0 0 3px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 26px; line-height: 1; color: var(--o2); background: rgba(3,12,8,.6); border: 1px solid rgba(224,183,63,.5); }
-          .hw-nav:hover:not(:disabled) { background: var(--o2); color: #1a1405; }
-          .hw-nav:disabled { opacity: .3; cursor: not-allowed; }
-          .hw-nav:focus-visible { outline: 2px solid var(--o3); outline-offset: 2px; }
-          .hw-info { text-align: center; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-          .hw-info small { font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: .06em; color: #93a09a; }
-          .hw-info h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.15; color: #fff; overflow-wrap: anywhere; }
-          .hw-precio { margin: 0; }
-          .hw-precio b { display: block; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700; font-size: 22px; color: var(--o3); font-variant-numeric: lining-nums tabular-nums; }
-          .hw-precio em { display: block; font-style: normal; font-size: 12px; color: #9fb1a5; margin-top: 2px; }
-          .hw-info .hh-btns { justify-content: center; margin-top: 4px; }
-          .hw-info .hh-b { flex: 1 1 110px; }
-          .hw-info .hh-ico { flex: 0 0 44px; padding: 0; }
+          /* Dial */
+          .hx-disc { width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+          .hx-svg { display: block; width: 100%; height: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 22px 40px rgba(0,0,0,.55)); }
+          .hx-w { cursor: pointer; transition: transform .45s cubic-bezier(.3,.7,.2,1); outline: none; }
+          .hx-w:focus-visible path:last-of-type { stroke: #fff; stroke-width: 4; }
+          .hx-vm { cursor: pointer; }
+          .hx-vm:hover rect { filter: brightness(1.1); }
+          .hx-vm:focus-visible rect { stroke: #fff; stroke-width: 2; }
+          .hx-lab { cursor: pointer; fill: #e8e1c8; stroke: transparent; stroke-width: 14px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 500; outline: none; transition: fill .3s; }
+          .hx-lab:hover { fill: #fff; }
+          .hx-lab.on { fill: var(--o3); font-weight: 700; }
+          .hx-lab:focus-visible { fill: #fff; text-decoration: underline; }
+          .hx-aguja { pointer-events: none; transition: transform .9s cubic-bezier(.3,.9,.3,1.15); filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+
+          .hx-foco { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
+          .hx-nav { width: 44px; height: 44px; padding: 0 0 3px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 26px; line-height: 1; color: var(--o2); background: rgba(3,12,8,.6); border: 1px solid rgba(224,183,63,.5); }
+          .hx-nav:hover:not(:disabled) { background: var(--o2); color: #1a1405; }
+          .hx-nav:disabled { opacity: .3; cursor: not-allowed; }
+          .hx-nav:focus-visible { outline: 2px solid var(--o3); outline-offset: 2px; }
+          .hx-info { text-align: center; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+          .hx-info small { font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: .06em; color: #93a09a; }
+          .hx-info h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.15; color: #fff; overflow-wrap: anywhere; }
+          .hx-precio { margin: 0; }
+          .hx-precio b { display: block; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700; font-size: 22px; color: var(--o3); font-variant-numeric: lining-nums tabular-nums; }
+          .hx-precio em { display: block; font-style: normal; font-size: 12px; color: #9fb1a5; margin-top: 2px; }
+          .hx-info .hh-btns { justify-content: center; margin-top: 4px; }
+          .hx-info .hh-b { flex: 1 1 110px; }
+          .hx-info .hh-ico { flex: 0 0 44px; padding: 0; }
 
           /* ===== Botones, galería, pastillas (compartidos) ===== */
           .hh-gal { position: relative; aspect-ratio: 1; background: #07241a; overflow: hidden; }
@@ -734,12 +773,19 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             .hc-aviso { bottom: calc(158px + env(safe-area-inset-bottom)); }
           }
 
-          /* Móvil: anillo a todo el ancho + popups tipo hoja inferior */
+          /* Móvil: texto arriba, dial a todo el ancho, popups tipo hoja inferior */
+          @media (max-width: 900px) {
+            .hx { padding: 36px 14px 48px; }
+            .hx-in { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+            .hx-txt { align-items: center; text-align: center; }
+            .hx-p { max-width: 36ch; }
+            .hx-cta { justify-content: center; }
+          }
           @media (max-width: 760px) {
-            .hw { --S: min(94vw, 460px); gap: 16px; }
-            .hw-foco { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 6px; }
-            .hw-nav { width: 40px; height: 40px; }
-            .hw-info h4 { font-size: 22px; }
+            .hx-logo { width: 80px; height: 80px; }
+            .hx-foco { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 6px; }
+            .hx-nav { width: 40px; height: 40px; }
+            .hx-info h4 { font-size: 22px; }
             .hh-modal { padding: 0; align-items: end; }
             .hh-hoja { grid-template-columns: 1fr; max-height: 92vh; border-radius: 20px 20px 0 0; animation-name: hh-sheet; }
             @keyframes hh-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -754,31 +800,46 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
           }
           @media (prefers-reduced-motion: reduce) {
             .hh-hoja, .hc-hoja, .hc-fab, .hc-aviso { animation: none; }
-            .hw-ring, .hw-tile, .hw-aguja { transition: none; }
+            .hx-w, .hx-aguja { transition: none; }
           }
         `}</style>
 
-        <div className="mw-tit"><small>Catálogo Hans</small><h3>Gira el anillo, elige tu pieza</h3><i /></div>
+        <div className="hx-in">
+          <div className="hx-txt">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="hx-logo" src={LOGO_HANS} alt="Joyería Hans" />
+            <span className="hx-tag">Mayor y menudeo</span>
+            <h2 className="hx-h">Joyería<br />Hans</h2>
+            <p className="hx-p">Pulseras y joyas para llevar una pieza o surtir tu negocio. Compra al detal o al por mayor.</p>
+            <div className="hx-cta">
+              {wa !== '#' && (
+                <a className="hh-b" href={enlace(wa, 'Hola, quiero información de Joyería Hans.')} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              )}
+              {uds > 0 && (
+                <button type="button" className="hh-b ghost" onClick={() => setCarrito(true)}><IcoBolsa /> Mi pedido ({uds})</button>
+              )}
+            </div>
+            <p className="hx-pista">Elige el tipo en el dial y toca una pieza.</p>
+          </div>
 
-        {items.length === 0 ? (
-          <p className="hh-vacio">Muy pronto: nuestro catálogo de Hans.</p>
-        ) : (
-          <>
-            <p className="hw-lead">Escoge el tipo de pulsera en el dial y toca la pieza que te guste. Compra una sola o surte tu negocio al por mayor.</p>
-            <Rueda
-              lista={lista}
-              cats={cats}
-              cat={cat}
-              setCat={setCat}
-              pausar={!!ver || carrito}
-              liked={gusta}
-              onLike={alternarLike}
-              onVer={setVer}
-              onAdd={agregar}
-            />
-          </>
-        )}
-      </SeccionHero>
+          <div className="hx-vis">
+            {items.length === 0 ? (
+              <p className="hh-vacio">Muy pronto: nuestro catálogo de Hans.</p>
+            ) : (
+              <Disco
+                lista={lista}
+                cats={cats}
+                cat={cat}
+                setCat={setCat}
+                liked={gusta}
+                onLike={alternarLike}
+                onVer={setVer}
+                onAdd={agregar}
+              />
+            )}
+          </div>
+        </div>
+      </section>
 
       {ver && <Detalle x={ver} wa={wa} liked={gusta(ver.codigo)} onLike={() => alternarLike(ver.codigo)} onClose={cerrar} onAdd={(m) => agregar(ver, m)} />}
 
