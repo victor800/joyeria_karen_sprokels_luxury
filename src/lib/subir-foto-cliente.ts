@@ -1,10 +1,14 @@
-// 📁 RUTA: src/lib/subir-foto-cliente.ts
+// 📁 RUTA: src/lib/subir-foto-cliente.ts   (REEMPLAZA TODO EL ARCHIVO)
 // Redimensiona y comprime la foto en el navegador (las fotos del celular pesan 3–12 MB
 // y a veces son HEIC), y la envía a /api/fotos como JPEG liviano.
+//
+// IMPORTANTE: el servidor (src/lib/fotos-store.ts) guarda la foto en una celda de Google Sheets
+// y solo acepta hasta MAX_CHARS = 48.000 caracteres. Este objetivo debe quedar SIEMPRE por debajo.
 
-const LADOS = [1280, 1024, 800, 640]; // px del lado mayor, de mejor a peor calidad
-const CALIDADES = [0.82, 0.72, 0.6, 0.5];
-const OBJETIVO_CHARS = 400_000; // tamaño objetivo del data URL (~300 KB de imagen)
+// Del lado mayor y calidad más altos a los más bajos: se prueba cada par hasta que quepa.
+const LADOS = [900, 800, 700, 600, 520, 440, 380, 320];
+const CALIDADES = [0.78, 0.72, 0.66, 0.6, 0.55, 0.5, 0.45, 0.4];
+const OBJETIVO_CHARS = 46_000; // por debajo de los 48.000 que acepta el servidor
 
 async function cargar(archivo: File): Promise<ImageBitmap | HTMLImageElement> {
   // imageOrientation 'from-image' respeta la rotación EXIF (fotos verticales del celular)
@@ -58,6 +62,10 @@ export async function subirFoto(archivo: File): Promise<string> {
     if (imagen.length <= OBJETIVO_CHARS) break;
   }
   if ('close' in img) img.close();
+
+  if (imagen.length > OBJETIVO_CHARS) {
+    throw new Error('La foto tiene demasiado detalle para guardarla. Prueba con otra foto o con una más sencilla.');
+  }
 
   const res = await fetch('/api/fotos', {
     method: 'POST',
