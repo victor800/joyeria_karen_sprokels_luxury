@@ -14,6 +14,8 @@ import {
 
 const INTERVALO_MS = 25_000;
 const PROTEGER_MS = 90_000;
+/** Si una lectura falla, se reintenta rápido (en vez de esperar 25 s) y solo se muestra error al agotar estos intentos */
+const REINTENTOS_MS = [1500, 3000, 6000, 12000];
 const TAMANOS = [10, 20, 50];
 
 const ESTADOS: { v: string; l: string }[] = [
@@ -214,6 +216,7 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
   const [pag, setPag] = useState(1);
   const [porPag, setPorPag] = useState(10);
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
+  const [reintento, setReintento] = useState(0);
 
   const conocidos = useRef<Set<string> | null>(null);
   const enCurso = useRef(false);
@@ -223,6 +226,9 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
   rowsRef.current = rows;
   const pendientes = useRef<Map<string, { cambios: Partial<Apartado>; t: number }>>(new Map());
   const eliminados = useRef<Set<string>>(new Set());
+  const intento = useRef(0);
+  const timerReintento = useRef<number | null>(null);
+  const cargarRef = useRef<(silencioso?: boolean) => void>(() => {});
 
   useEffect(() => {
     setPermiso(permisoAvisos());
@@ -248,11 +254,13 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
     if (enCurso.current) return;
     enCurso.current = true;
     if (!silencioso) setActualizando(true);
+    let terminado = true; // false = quedó programado un reintento rápido
     try {
       const r = await fetch(`/api/apartados${tienda ? `?tienda=${encodeURIComponent(tienda)}` : ''}`, { cache: 'no-store' });
       if (r.status === 401) {
         setSesionVencida(true);
-        throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+        setError('Tu sesión expiró. Vuelve a iniciar sesión.');
+        return;
       }
       if (!r.ok) throw new Error('No se pudieron cargar los apartados.');
       const todos = (await r.json()) as Apartado[];
@@ -288,14 +296,39 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
       setRows(data);
       setUltima(new Date());
       setError(vencido ? 'La hoja de cálculo no reflejó un cambio. Revisa la pestaña "Apartados".' : '');
+
+      // Lectura correcta: se reinicia el contador de reintentos
+      intento.current = 0;
+      setReintento(0);
+      if (timerReintento.current) {
+        window.clearTimeout(timerReintento.current);
+        timerReintento.current = null;
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudieron cargar los apartados.');
+      const i = intento.current;
+      if (i < REINTENTOS_MS.length) {
+        // Falló: se reintenta en unos segundos sin mostrar error (los datos que ya había se quedan en pantalla)
+        intento.current = i + 1;
+        setReintento(i + 1);
+        terminado = false;
+        if (timerReintento.current) window.clearTimeout(timerReintento.current);
+        timerReintento.current = window.setTimeout(() => {
+          timerReintento.current = null;
+          cargarRef.current(true);
+        }, REINTENTOS_MS[i]);
+      } else {
+        // Se agotaron los reintentos: ahora sí se muestra el error (el ciclo de 25 s lo seguirá intentando)
+        intento.current = 0;
+        setReintento(0);
+        setError(e instanceof Error ? e.message : 'No se pudieron cargar los apartados.');
+      }
     } finally {
       enCurso.current = false;
-      setCargando(false);
+      if (terminado) setCargando(false);
       setActualizando(false);
     }
   }, [tienda, avisarLlegada]);
+  cargarRef.current = cargar;
 
   useEffect(() => {
     cargar();
@@ -306,6 +339,10 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
     window.addEventListener('focus', alVolver);
     return () => {
       window.clearInterval(id);
+      if (timerReintento.current) {
+        window.clearTimeout(timerReintento.current);
+        timerReintento.current = null;
+      }
       document.removeEventListener('visibilitychange', alVolver);
       window.removeEventListener('focus', alVolver);
     };
@@ -482,6 +519,14 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
     </div>
   );
 
+  const textoSync = sesionVencida
+    ? 'Actualización detenida'
+    : reintento > 0
+      ? `Reconectando con la hoja… (intento ${reintento + 1})`
+      : ultima
+        ? `Actualizado ${horaCorta(ultima)} · se refresca cada ${INTERVALO_MS / 1000} s`
+        : 'Conectando…';
+
   return (
     <div className="apz">
       <style>{CSS}</style>
@@ -507,9 +552,7 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
 
       <div className="apz-sync">
         <span className={`apz-punto ${sesionVencida ? 'off' : ''}`} aria-hidden />
-        <span>
-          {sesionVencida ? 'Actualización detenida' : ultima ? `Actualizado ${horaCorta(ultima)} · se refresca cada ${INTERVALO_MS / 1000} s` : 'Conectando…'}
-        </span>
+        <span>{textoSync}</span>
         <button type="button" onClick={() => cargar()} disabled={actualizando}>{actualizando ? 'Actualizando…' : 'Actualizar'}</button>
         {permiso === 'default' && <button type="button" className="apz-activar" onClick={activarAvisos}>🔔 Activar avisos</button>}
         {permiso === 'granted' && <span className="apz-ok">🔔 Avisos activados</span>}
@@ -695,7 +738,6 @@ function Detalle({ p, guardando, onCerrar, onGuardar, onEstado, onPagos }: {
   useEscape(onCerrar);
 
   const sinCambios = vence === p.vence && nota === p.nota_interna;
-
 
   return (
     <div className="apz-modal" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Apartado de ${p.cliente}`}>

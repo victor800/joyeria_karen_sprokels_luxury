@@ -2,10 +2,17 @@
 // Lee y escribe la pestaña "Apartados" de Google Sheets (columnas A..R).
 // Si la pestaña no existe, se crea sola con sus encabezados; si es la versión anterior (A..P),
 // se agregan solos los encabezados "foto" y "pagos".
+// La lista usa la caché de cache-hojas: lectura instantánea y cada escritura la invalida.
 
+import 'server-only';
 import { google, type sheets_v4 } from 'googleapis';
+import { hojaSWR, invalidarHoja } from '@/lib/cache-hojas';
 
 export const TAB = 'Apartados';
+
+/** Clave de la caché y segundos que la lista se considera fresca (el panel consulta cada 25 s) */
+const CLAVE_CACHE = 'apartados';
+const FRESCO_SEG = 20;
 
 /** Orden EXACTO de las columnas A..R de la pestaña (fila 1 = encabezados) */
 export const COLS = [
@@ -170,7 +177,7 @@ const filaAObjeto = (v: unknown[]): Apartado =>
 
 const objetoAFila = (p: Apartado): string[] => COLS.map((c) => p[c] ?? '');
 
-/** Ubica la fila de un apartado por su id */
+/** Ubica la fila de un apartado por su id (lectura directa: las escrituras necesitan la fila exacta) */
 async function buscar(s: sheets_v4.Sheets, id: string): Promise<{ idx: number; fila: Apartado }> {
   await asegurarPestana(s);
   const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
@@ -188,6 +195,15 @@ async function escribir(s: sheets_v4.Sheets, idx: number, fila: Apartado): Promi
     valueInputOption: 'RAW',
     requestBody: { values: [objetoAFila(fila)] },
   });
+  invalidarHoja(CLAVE_CACHE);
+}
+
+/** Lectura directa de todos los apartados, el más reciente primero */
+async function leerTodosFresco(): Promise<Apartado[]> {
+  const s = sheets();
+  await asegurarPestana(s);
+  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
+  return (r.data.values ?? []).map(filaAObjeto).filter((p) => p.id).reverse();
 }
 
 /* ─────────────────────────── API pública ─────────────────────────── */
@@ -240,18 +256,18 @@ export async function crearApartado(p: NuevoApartado): Promise<Apartado> {
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [objetoAFila(fila)] },
   });
+  invalidarHoja(CLAVE_CACHE);
 
   return fila;
 }
 
-/** Devuelve los apartados, el más reciente primero. Si pasas "tienda" filtra por ese valor. */
+/**
+ * Devuelve los apartados, el más reciente primero. Si pasas "tienda" filtra por ese valor.
+ * Sale de la caché (instantáneo); si Google falla, entrega la última copia buena.
+ */
 export async function listarApartados(tienda?: string): Promise<Apartado[]> {
-  const s = sheets();
-  await asegurarPestana(s);
-  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
-  const todas = (r.data.values ?? []).map(filaAObjeto).filter((p) => p.id);
-  const filtradas = tienda ? todas.filter((p) => p.tienda === tienda) : todas;
-  return filtradas.reverse();
+  const todas = await hojaSWR(CLAVE_CACHE, leerTodosFresco, { frescoSeg: FRESCO_SEG });
+  return tienda ? todas.filter((p) => p.tienda === tienda) : todas;
 }
 
 /** Campos que el panel puede cambiar */
@@ -333,4 +349,5 @@ export async function eliminarApartado(id: string): Promise<void> {
       ],
     },
   });
+  invalidarHoja(CLAVE_CACHE);
 }
