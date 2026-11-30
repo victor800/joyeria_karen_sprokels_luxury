@@ -159,250 +159,218 @@ function Detalle({ x, wa, liked, onLike, onClose, onAdd }: { x: HansPub; wa: str
   );
 }
 
-/* ---------- Dial con piezas en cuñas ----------
-   Todo se dibuja en un SVG con viewBox fijo: se adapta solo a móvil y escritorio.
-   El centro del dial está en el borde derecho; las cuñas se abren hacia la izquierda.
-   Sin marco: las cuñas flotan sobre el fondo de la sección y se desvanecen arriba/abajo. */
-const CX = 440;
-const CY = 300;
-const RD = 112; // radio del dial (pequeño → las piezas tienen el protagonismo)
-const RI = 96; // radio interior de las cuñas (queda bajo el dial)
-const RO = 425; // radio exterior de las cuñas
-const STEP = 34; // grados por cuña
-const PAGE = 5; // cuñas visibles a la vez
-const T_FOTO = 2200; // ms entre cambios de foto (cambia una cuña a la vez)
-const MAX_FOTOS = 6; // fotos que rota cada cuña
-const rad = (d: number) => (d * Math.PI) / 180;
-const pt = (r: number, d: number): [number, number] => [CX + r * Math.cos(rad(d)), CY + r * Math.sin(rad(d))];
-const f1 = (n: number) => n.toFixed(1);
+/* ---------- Rueda de piezas (igual a la del catálogo, con el disco a la DERECHA) ---------- */
+type Geo = { w: number; h: number; cx: number; r1: number; r2: number; paso: number; hueco: number };
+/* r1 = radio del disco, r2 = radio exterior, paso = grados por foto. cx > w deja medio disco fuera, como en el catálogo */
+const GEO: Geo = { w: 400, h: 520, cx: 435, r1: 210, r2: 445, paso: 40, hueco: 8 };
+const AUTO_MS = 4500;
+const PAUSA_MS = 8000;
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+const sinMov = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-function wedgePath(a1: number, a2: number) {
-  const [x1, y1] = pt(RI, a1);
-  const [x2, y2] = pt(RO, a1);
-  const [x3, y3] = pt(RO, a2);
-  const [x4, y4] = pt(RI, a2);
-  return `M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}A${RO} ${RO} 0 0 1 ${f1(x3)} ${f1(y3)}L${f1(x4)} ${f1(y4)}A${RI} ${RI} 0 0 0 ${f1(x1)} ${f1(y1)}Z`;
+/** Forma de un segmento del anillo centrado en el ángulo "a" (espejado: el centro está a la derecha) */
+function segmento(g: Geo, a: number) {
+  const rad = Math.PI / 180;
+  const P = (r: number, d: number): [number, number] => [g.cx - r * Math.cos(d * rad), g.h / 2 + r * Math.sin(d * rad)];
+  const medio = (r: number) => g.paso / 2 - Math.asin(g.hueco / 2 / r) / rad;
+  const A = P(g.r1, a - medio(g.r1)), B = P(g.r2, a - medio(g.r2)), C = P(g.r2, a + medio(g.r2)), D = P(g.r1, a + medio(g.r1));
+  const m = P((g.r1 + g.r2) / 2, a);
+  const lado = 2.08 * Math.max(...[A, B, C, D, P(g.r1, a), P(g.r2, a)].map((q) => Math.max(Math.abs(q[0] - m[0]), Math.abs(q[1] - m[1]))));
+  return { d: `M${A}L${B}A${g.r2} ${g.r2} 0 0 0 ${C}L${D}A${g.r1} ${g.r1} 0 0 1 ${A}Z`, m, lado };
 }
-function wedgeBox(a1: number, a2: number) {
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (let k = 0; k <= 6; k++) {
-    const a = a1 + ((a2 - a1) * k) / 6;
-    [RI, RO].forEach((r) => { const [x, y] = pt(r, a); xs.push(x); ys.push(y); });
-  }
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-}
-const TICKS = Array.from({ length: 72 }, (_, k) => {
-  const [x1, y1] = pt(RD - 5, k * 5);
-  const [x2, y2] = pt(RD - (k % 6 === 0 ? 13 : 9), k * 5);
-  return `M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}`;
-}).join('');
 
-function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
-  lista: HansPub[]; cats: string[]; cat: string; setCat: (c: string) => void;
+function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer, onAdd }: {
+  lista: HansPub[]; cats: string[]; cat: string; setCat: (c: string) => void; conteo: (c: string) => number; quieto: boolean;
   liked: (c: string) => boolean; onLike: (c: string) => void; onVer: (x: HansPub) => void; onAdd: (x: HansPub, m: Modo) => void;
 }) {
-  const uid = useId().replace(/:/g, '');
+  const g = GEO;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const n = lista.length;
-  const [act, setAct] = useState(0);
-  const [agu, setAgu] = useState(0);
-  const [tick, setTick] = useState(0);
-  const [quieto, setQuieto] = useState(false);
-  const drag = useRef<{ x: number; mov: boolean } | null>(null);
+  const circular = n >= 5;                      // con 5 o más piezas la rueda gira sin fin
+  const inicio = circular ? 0 : Math.floor(Math.max(n - 1, 0) / 2);
 
-  const a = n ? Math.min(act, n - 1) : 0;
-  const activo = lista[a];
-  const pag = Math.floor(a / PAGE);
-  const vis = lista.slice(pag * PAGE, pag * PAGE + PAGE);
-  const nv = vis.length;
-  const a0 = 180 - (nv * STEP) / 2;
+  const [pos, setPos] = useState(inicio);
+  const posRef = useRef(inicio);
+  const destino = useRef(inicio);
+  const raf = useRef(0);
+  const caja = useRef<HTMLDivElement>(null);
+  const encima = useRef(false);
+  const pausaHasta = useRef(0);
+  const arrastre = useRef<{ x: number; y: number; pos: number; movio: boolean } | null>(null);
+  const ignorarClic = useRef(false);
 
-  const etiquetas = useMemo(() => ['todas', ...cats], [cats]);
-  const k = etiquetas.length;
-  const angLab = (j: number) => (k === 1 ? 180 : 250 - (j * 140) / (k - 1));
-  const sel = Math.max(0, etiquetas.indexOf(cat));
-  const doble = k > 4;
-  const fs = doble ? 10.5 : 13;
+  const limitar = useCallback((v: number) => (circular ? v : Math.max(0, Math.min(n - 1, v))), [circular, n]);
+  const girarA = useCallback((meta: number) => {
+    cancelAnimationFrame(raf.current);
+    const fin = limitar(meta);
+    destino.current = fin;
+    const de = posRef.current;
+    const ir = (v: number) => { posRef.current = v; setPos(v); };
+    if (sinMov()) return ir(fin);
+    const t0 = performance.now();
+    const f = (t: number) => {
+      const k = Math.max(0, Math.min(1, (t - t0) / 700));
+      ir(de + (fin - de) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) raf.current = requestAnimationFrame(f);
+    };
+    raf.current = requestAnimationFrame(f);
+  }, [limitar]);
 
-  useEffect(() => { setAct(0); }, [cat]);
-  useEffect(() => {
-    const t = angLab(sel) + 90;
-    setAgu((cur) => cur + ((((t - cur) % 360) + 540) % 360) - 180);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sel, k]);
-
-  /* Rotación de fotos dentro de las cuñas (solo si alguna pieza visible tiene varias) */
-  const hayVarias = vis.some((x) => x.fotos.length > 1);
-  useEffect(() => {
-    if (!hayVarias || quieto) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const t = window.setInterval(() => setTick((v) => v + 1), T_FOTO);
-    return () => window.clearInterval(t);
-  }, [hayVarias, quieto]);
-
-  const mover = (d: number) => { if (n) setAct((((a + d) % n) + n) % n); };
-
-  const abajo = (e: React.PointerEvent) => { drag.current = { x: e.clientX, mov: false }; };
-  const arriba = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (d) {
-      const dx = e.clientX - d.x;
-      if (Math.abs(dx) > 40) { mover(dx < 0 ? 1 : -1); d.mov = true; }
-    }
-    window.setTimeout(() => { drag.current = null; }, 0);
+  const mover = (d: number) => {
+    if (!n) return;
+    pausaHasta.current = Date.now() + PAUSA_MS;
+    const sig = destino.current + d;
+    girarA(!circular && (sig > n - 1 || sig < 0) ? mod(sig, n) : sig);
   };
 
-  const piezas = vis.map((x, j) => {
-    const idx = pag * PAGE + j;
-    const a1 = a0 + (nv - 1 - j) * STEP;
-    const a2 = a1 + STEP;
-    return { x, idx, j, a1, a2, mid: (a1 + a2) / 2, on: idx === a };
-  });
-  const orden = [...piezas.filter((p) => !p.on), ...piezas.filter((p) => p.on)];
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  /* Precarga las fotos para que no aparezcan huecos al girar */
+  const ids = lista.map((x) => x.id).join('|');
+  useEffect(() => {
+    lista.slice(0, 24).forEach((x) => {
+      const u = x.fotos[0];
+      if (!u) return;
+      const im = new Image();
+      im.decoding = 'async';
+      im.src = u;
+      im.decode?.().catch(() => { /* si falla, el <image> lo reintenta */ });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
+
+  /* Giro automático (se detiene con el mouse encima, al tocar, con una ventana abierta o fuera de pantalla) */
+  useEffect(() => {
+    if (quieto || n < 2 || sinMov()) return;
+    const t = window.setInterval(() => {
+      const r = caja.current?.getBoundingClientRect();
+      if (!r || r.bottom < 80 || r.top > window.innerHeight - 80) return;
+      if (document.hidden || encima.current || arrastre.current || Date.now() < pausaHasta.current) return;
+      const sig = destino.current + 1;
+      girarA(!circular && sig > n - 1 ? 0 : sig);
+    }, AUTO_MS);
+    return () => window.clearInterval(t);
+  }, [quieto, n, circular, girarA]);
+
+  const soltar = () => {
+    const a = arrastre.current;
+    arrastre.current = null;
+    if (!a) return;
+    if (!a.movio) return girarA(Math.round(posRef.current));
+    ignorarClic.current = true;
+    window.setTimeout(() => { ignorarClic.current = false; }, 80);
+    const delta = posRef.current - a.pos;
+    girarA(Math.abs(delta) > 0.15 && Math.abs(delta) < 0.5 ? Math.round(a.pos) + Math.sign(delta) : Math.round(posRef.current));
+  };
+
+  const actual = n ? mod(Math.round(pos), n) : 0;
+  const activo = lista[actual];
+  const centro = Math.round(pos);
+  const slots = Array.from({ length: 9 }, (_, i) => centro - 4 + i).filter((k) => Math.abs((k - pos) * g.paso) < 135);
+  const etiquetas = ['todas', ...cats];
 
   return (
     <div className="hx-disc">
-      <svg
-        className="hx-svg"
-        viewBox="0 0 480 600"
-        role="group"
-        aria-label="Piezas de Hans. Elige el tipo en el dial y toca una pieza"
-        onPointerDown={abajo}
-        onPointerUp={arriba}
-        onPointerCancel={() => { drag.current = null; }}
-        onMouseEnter={() => setQuieto(true)}
-        onMouseLeave={() => setQuieto(false)}
-      >
-        <defs>
-          <radialGradient id={`${uid}dial`} cx="0.3" cy="0.3" r="0.9">
-            <stop offset="0" stopColor="#1b6b46" /><stop offset="0.6" stopColor="#0a2b1d" /><stop offset="1" stopColor="#030a07" />
-          </radialGradient>
-          <linearGradient id={`${uid}gold`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#f3d77a" /><stop offset="0.55" stopColor="#e0b73f" /><stop offset="1" stopColor="#b08d3c" />
-          </linearGradient>
-          {/* desvanecido suave arriba y abajo en lugar de marco */}
-          <linearGradient id={`${uid}fade`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#fff" stopOpacity="0" />
-            <stop offset="0.07" stopColor="#fff" stopOpacity="1" />
-            <stop offset="0.93" stopColor="#fff" stopOpacity="1" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0" />
-          </linearGradient>
-          <mask id={`${uid}m`} maskUnits="userSpaceOnUse" x="0" y="0" width="480" height="600">
-            <rect width="480" height="600" fill={`url(#${uid}fade)`} />
-          </mask>
-          {piezas.map((p) => (
-            <clipPath key={p.x.id} id={`${uid}w${p.j}`}><path d={wedgePath(p.a1, p.a2)} /></clipPath>
-          ))}
-          {etiquetas.map((c, j) => {
-            const r = doble && j % 2 ? RD - 46 : RD - 25;
-            const s = doble ? 44 : 46;
-            const m = angLab(j);
-            const [x1, y1] = pt(r, m - s);
-            const [x2, y2] = pt(r, m + s);
-            return <path key={c} id={`${uid}l${j}`} d={`M${f1(x1)} ${f1(y1)}A${r} ${r} 0 0 1 ${f1(x2)} ${f1(y2)}`} fill="none" />;
-          })}
-        </defs>
+      <div className="hw" ref={caja}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') encima.current = true; }}
+        onPointerLeave={() => { encima.current = false; }}>
+        <div className="hw-escena" style={{ aspectRatio: `${g.w} / ${g.h}` }}>
+          <svg className="hw-svg" viewBox={`0 0 ${g.w} ${g.h}`} role="group" tabIndex={0}
+            aria-label="Piezas de Hans. Usa las flechas del teclado para girar."
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); mover(1); }
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); mover(-1); }
+              if (e.key === 'Enter' && activo) onVer(activo);
+            }}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              cancelAnimationFrame(raf.current);
+              pausaHasta.current = Date.now() + PAUSA_MS;
+              arrastre.current = { x: e.clientX, y: e.clientY, pos: posRef.current, movio: false };
+            }}
+            onPointerMove={(e) => {
+              const a = arrastre.current;
+              if (!a || n < 2) return;
+              const dx = e.clientX - a.x, dy = e.clientY - a.y;
+              const d = e.pointerType === 'touch' || Math.abs(dx) > Math.abs(dy) ? dx : dy;
+              if (!a.movio) {
+                if (Math.abs(d) < 8) return;
+                a.movio = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }
+              const v2 = limitar(a.pos - d / 140);
+              destino.current = v2;
+              posRef.current = v2;
+              setPos(v2);
+            }}
+            onPointerUp={soltar} onPointerCancel={soltar}
+            onPointerLeave={() => { if (arrastre.current && !arrastre.current.movio) { arrastre.current = null; girarA(Math.round(posRef.current)); } }}>
 
-        <g mask={`url(#${uid}m)`}>
-          {orden.map((p) => {
-            const d = wedgePath(p.a1, p.a2);
-            const b = wedgeBox(p.a1, p.a2);
-            const fotos = p.x.fotos.slice(0, MAX_FOTOS);
-            const fi = fotos.length > 1 ? Math.floor((tick + p.j) / Math.max(nv, 1)) % fotos.length : 0;
-            const dx = Math.cos(rad(p.mid)) * 14;
-            const dy = Math.sin(rad(p.mid)) * 14;
-            return (
-              <g
-                key={p.x.id}
-                className={`hx-w${p.on ? ' on' : ''}`}
-                style={{ transform: p.on ? `translate(${f1(dx)}px, ${f1(dy)}px)` : 'none' }}
-                role="button"
-                tabIndex={0}
-                aria-pressed={p.on}
-                aria-label={`${p.x.nombre}, ${cop(precioDe(p.x, modoBase(p.x)))}`}
-                onClick={() => { if (drag.current?.mov) return; setAct(p.idx); }}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAct(p.idx); } }}
-              >
-                <g clipPath={`url(#${uid}w${p.j})`}>
-                  <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#07241a" />
-                  {fotos.length ? (
-                    fotos.map((u, q) => (
-                      <image
-                        key={u + q}
-                        className="hx-img"
-                        href={u}
-                        x={b.x}
-                        y={b.y}
-                        width={b.w}
-                        height={b.h}
-                        preserveAspectRatio="xMidYMid slice"
-                        style={{ opacity: q === fi ? 1 : 0 }}
-                      />
-                    ))
-                  ) : (
-                    <text x={pt(285, p.mid)[0]} y={pt(285, p.mid)[1]} textAnchor="middle" fontSize="13" fill="#b08d3c">Sin foto</text>
-                  )}
-                  {!p.on && <path d={d} fill="rgba(3,12,8,.35)" />}
+            <circle className="hw-disco-fondo" cx={g.cx} cy={g.h / 2} r={g.r1 - 6} />
+            <circle className="hw-aro" cx={g.cx} cy={g.h / 2} r={g.r1 - 6} />
+            <circle className="hw-aro puntos" cx={g.cx} cy={g.h / 2} r={g.r1 - 12} style={{ strokeDashoffset: -pos * 60 }} />
+
+            {slots.map((k) => {
+              const s = segmento(g, (k - pos) * g.paso);
+              const p = n && (circular || (k >= 0 && k < n)) ? lista[mod(k, n)] : null;
+              const f = p ? p.fotos[0] ?? '' : '';
+              const lejos = Math.min(1, Math.abs(k - pos));
+              const clip = `${uid}s${k + 1000}`;
+              return (
+                <g key={k} className={p ? 'hw-seg' : 'hw-seg vacio'}
+                  {...(p ? {
+                    role: 'button', 'aria-label': `Ver ${p.nombre}`,
+                    onClick: () => {
+                      if (ignorarClic.current) return;
+                      pausaHasta.current = Date.now() + PAUSA_MS;
+                      if (lejos < 0.5) onVer(p); else girarA(k);   // la del centro se abre; las otras giran hasta el centro
+                    },
+                  } : {})}>
+                  <clipPath id={clip}><path d={s.d} /></clipPath>
+                  <path d={s.d} className="hw-fondo" />
+                  <g clipPath={`url(#${clip})`}>
+                    {f ? (
+                      <image className="hw-img" href={f} x={s.m[0] - s.lado / 2} y={s.m[1] - s.lado / 2}
+                        width={s.lado} height={s.lado} preserveAspectRatio="xMidYMid slice" />
+                    ) : (
+                      <path className="hw-gema" transform={`translate(${s.m[0] - 24} ${s.m[1] - 24}) scale(2)`}
+                        d="M6 4h12l4 5-10 11L2 9zM2 9h20M9 4l-2 5 5 11 5-11-2-5" />
+                    )}
+                  </g>
+                  <path d={s.d} className="hw-sombra" style={{ opacity: lejos * 0.42 }} />
+                  <path d={s.d} className="hw-borde" style={{ opacity: p ? 1 - lejos * 0.8 : 0.2, strokeWidth: lejos < 0.5 ? 2.2 : 1.4 }} />
                 </g>
-                <path d={d} fill="none" stroke={p.on ? '#f3d77a' : 'rgba(3,12,8,.9)'} strokeWidth={p.on ? 3.5 : 3} strokeLinejoin="round" />
-              </g>
-            );
-          })}
+              );
+            })}
+          </svg>
 
-          {/* arco dorado exterior */}
-          {nv > 0 && (() => {
-            const [x1, y1] = pt(RO + 12, a0);
-            const [x2, y2] = pt(RO + 12, a0 + nv * STEP);
-            return <path d={`M${f1(x1)} ${f1(y1)}A${RO + 12} ${RO + 12} 0 0 1 ${f1(x2)} ${f1(y2)}`} fill="none" stroke={`url(#${uid}gold)`} strokeWidth="4" strokeLinecap="round" />;
-          })()}
-
-          {/* botón "Ver más" sobre la cuña elegida */}
-          {orden.filter((p) => p.on).map((p) => {
-            const [bx, by] = pt(285, p.mid);
-            return (
-              <g key="vm" className="hx-vm" role="button" tabIndex={0} aria-label={`Ver más de ${p.x.nombre}`} onClick={() => onVer(p.x)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVer(p.x); } }}>
-                <rect x={bx - 44} y={by - 15} width="88" height="30" rx="15" fill={`url(#${uid}gold)`} stroke="rgba(3,12,8,.6)" />
-                <text x={bx} y={by + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="#1a1405">Ver más</text>
-              </g>
-            );
-          })}
-        </g>
-
-        {/* dial (más pequeño) */}
-        <circle cx={CX} cy={CY} r={RD + 7} fill="rgba(3,12,8,.55)" stroke="rgba(224,183,63,.4)" />
-        <circle cx={CX} cy={CY} r={RD} fill={`url(#${uid}dial)`} stroke={`url(#${uid}gold)`} strokeWidth="3" />
-        <path d={TICKS} stroke="rgba(224,183,63,.55)" strokeWidth="1.3" fill="none" />
-        <circle cx={CX} cy={CY} r={RD - 16} fill="none" stroke="rgba(224,183,63,.18)" />
-
-        {etiquetas.map((c, j) => (
-          <text
-            key={c}
-            className={`hx-lab${cat === c ? ' on' : ''}`}
-            fontSize={fs}
-            textAnchor="middle"
-            role="button"
-            tabIndex={0}
-            aria-pressed={cat === c}
-            onClick={() => setCat(c)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCat(c); } }}
-          >
-            <textPath href={`#${uid}l${j}`} startOffset="50%">{c === 'todas' ? 'Todas' : c}</textPath>
-          </text>
-        ))}
-
-        <g className="hx-aguja" style={{ transform: `rotate(${agu}deg)`, transformOrigin: `${CX}px ${CY}px` }}>
-          <polygon points={`${CX - 3.5},${CY} ${CX},${CY - (RD - 52)} ${CX + 3.5},${CY}`} fill={`url(#${uid}gold)`} />
-        </g>
-        <circle cx={CX} cy={CY} r="8" fill={`url(#${uid}gold)`} stroke="rgba(3,12,8,.7)" strokeWidth="2.5" />
-      </svg>
+          {/* Disco: logo, título y tipos de pieza (HTML, legible en móvil) */}
+          <div className="hw-disco">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="hw-logo" src={LOGO_HANS} alt="" />
+            <span className="hw-raya" aria-hidden />
+            <h3>Hans</h3>
+            <small>Joyería</small>
+            <span className="hw-raya" aria-hidden />
+            <ul className="hw-cats" aria-label="Tipos de pieza">
+              {etiquetas.map((c) => (
+                <li key={c}>
+                  <button type="button" aria-pressed={c === cat} onClick={() => setCat(c)}>
+                    {c === 'todas' ? 'Todas' : c}<sup>{conteo(c)}</sup>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        {n > 1 && <p className="hw-pista">Desliza hacia los lados para girar · toca la pieza del centro para verla</p>}
+      </div>
 
       {activo ? (
         <div className="hx-foco">
           <button type="button" className="hx-nav" aria-label="Pieza anterior" disabled={n < 2} onClick={() => mover(-1)}>‹</button>
           <div className="hx-info">
-            <small>{activo.codigo} · {a + 1} de {n}</small>
+            <small>{activo.codigo} · {actual + 1} de {n}</small>
             <h4>{activo.nombre}</h4>
             <p className="hx-precio">
               <b>{cop(precioDe(activo, modoBase(activo)))}</b>
@@ -413,12 +381,8 @@ function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
             </p>
             <div className="hh-btns">
               <button type="button" className="hh-b ghost" onClick={() => onVer(activo)}>Ver más</button>
-              <button
-                type="button"
-                className="hh-b"
-                disabled={activo.stock <= 0 || precioDe(activo, modoBase(activo)) <= 0}
-                onClick={() => onAdd(activo, modoBase(activo))}
-              >
+              <button type="button" className="hh-b" disabled={activo.stock <= 0 || precioDe(activo, modoBase(activo)) <= 0}
+                onClick={() => onAdd(activo, modoBase(activo))}>
                 <IcoBolsa /> {activo.stock <= 0 ? 'Agotado' : 'Agregar'}
               </button>
               <button type="button" className={`hh-b ghost hh-ico hh-like${liked(activo.codigo) ? ' on' : ''}`} aria-pressed={liked(activo.codigo)} aria-label="Me gusta" onClick={() => onLike(activo.codigo)}>
@@ -434,6 +398,11 @@ function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
     </div>
   );
 }
+
+
+
+
+
 
 /* ---------- Carrito de Hans + pedido ---------- */
 type Form = { cliente: string; telefono: string; email: string; zona: string; barrio: string; direccion: string; metodo_pago: string; notas: string; hp: string };
@@ -669,19 +638,7 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
 
           /* Dial (sin marco) */
           .hx-disc { width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-          .hx-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 18px 30px rgba(0,0,0,.45)); }
-          .hx-w { cursor: pointer; transition: transform .45s cubic-bezier(.3,.7,.2,1); outline: none; }
-          .hx-w:focus-visible path:last-of-type { stroke: #fff; stroke-width: 4; }
-          .hx-img { transition: opacity 1.2s ease; }
-          .hx-vm { cursor: pointer; }
-          .hx-vm:hover rect { filter: brightness(1.1); }
-          .hx-vm:focus-visible rect { stroke: #fff; stroke-width: 2; }
-          .hx-lab { cursor: pointer; fill: #e8e1c8; stroke: transparent; stroke-width: 12px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 500; outline: none; transition: fill .3s; }
-          .hx-lab:hover { fill: #fff; }
-          .hx-lab.on { fill: var(--o3); font-weight: 700; }
-          .hx-lab:focus-visible { fill: #fff; text-decoration: underline; }
-          .hx-aguja { pointer-events: none; transition: transform .9s cubic-bezier(.3,.9,.3,1.15); filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
-
+         
           .hx-foco { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
           .hx-nav { width: 44px; height: 44px; padding: 0 0 3px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 26px; line-height: 1; color: var(--o2); background: rgba(3,12,8,.6); border: 1px solid rgba(224,183,63,.5); }
           .hx-nav:hover:not(:disabled) { background: var(--o2); color: #1a1405; }
@@ -696,6 +653,44 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
           .hx-info .hh-btns { justify-content: center; margin-top: 4px; }
           .hx-info .hh-b { flex: 1 1 110px; }
           .hx-info .hh-ico { flex: 0 0 44px; padding: 0; }
+
+          .hx-disc { max-width: 480px; }
+
+/* ══ RUEDA DE HANS (igual a la del catálogo, disco a la derecha) ══ */
+.hw { position: relative; width: 100%; color: #ece7d4; }
+.hw-escena { position: relative; width: 100%; overflow: hidden; container-type: inline-size; border-radius: 20px; border: 1px solid rgba(224,183,63,.22);
+  background: radial-gradient(ellipse 45% 70% at 85% 50%, rgba(15,95,59,.38), transparent 75%), #08110d; box-shadow: 0 30px 70px rgba(0,0,0,.45); }
+.hw-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; outline: none; }
+.hw-svg:active { cursor: grabbing; }
+.hw-svg:focus-visible { outline: 2px solid #e0b73f; outline-offset: -3px; border-radius: 20px; }
+.hw-disco-fondo { fill: rgba(3,12,8,.55); pointer-events: none; }
+.hw-aro { fill: none; stroke: rgba(224,183,63,.28); stroke-width: 1; pointer-events: none; }
+.hw-aro.puntos { stroke: rgba(224,183,63,.45); stroke-dasharray: 2 13; stroke-width: 2; stroke-linecap: round; }
+.hw-seg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hw-seg.vacio { cursor: default; }
+.hw-fondo { fill: #12241b; stroke: none; }
+.hw-img { transform-box: fill-box; transform-origin: center; transition: transform .6s cubic-bezier(.2,.7,.2,1); -webkit-user-drag: none; }
+.hw-seg:hover .hw-img { transform: scale(1.07); }
+.hw-gema { fill: none; stroke: rgba(240,214,128,.25); stroke-width: 1; }
+.hw-sombra { fill: #030a07; stroke: none; pointer-events: none; }
+.hw-borde { fill: none; stroke: #e0b73f; pointer-events: none; }
+
+.hw-disco { position: absolute; right: 1.5%; top: 50%; transform: translateY(-50%); width: 34%; max-height: 92%; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+.hw-disco > * { pointer-events: auto; }
+.hw-logo { width: 12cqw; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1.5px solid #e0b73f; flex: 0 0 auto; background: #000; }
+.hw-raya { width: 70%; height: 1px; flex: 0 0 auto; margin: 2.6cqw 0; background: linear-gradient(90deg, transparent, #e0b73f, transparent); }
+.hw-disco h3 { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300; font-size: 6cqw; letter-spacing: .14em; margin-right: -.14em; text-transform: uppercase; color: #fbf6e6; line-height: 1.1; }
+.hw-disco > small { margin-top: 3px; font-family: var(--serif), Georgia, serif; font-variant: small-caps; font-size: clamp(11px, 3.4cqw, 16px); letter-spacing: .08em; color: #e9c552; }
+.hw-cats { list-style: none; margin: 0; padding: 0 2px; width: 100%; max-height: 62cqw; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(224,183,63,.4) transparent; }
+.hw-cats button { position: relative; width: 100%; display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 3px; padding: 1.7cqw 0; border: 0; background: none; cursor: pointer;
+  font-family: var(--serif), Georgia, serif; font-size: clamp(12.5px, 3.8cqw, 16px); line-height: 1.2; color: #aebdb3; transition: color .2s; }
+.hw-cats button sup { font: 600 9.5px/1 system-ui, sans-serif; color: #6f8277; }
+.hw-cats button:hover { color: #fbf6e6; }
+.hw-cats button[aria-pressed="true"] { color: #f0d680; }
+.hw-cats button[aria-pressed="true"]::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: 1px; height: 1px; background: #e0b73f; }
+.hw-pista { margin: 10px 0 0; text-align: center; font-size: 11.5px; color: #7f9086; }
+@media (max-width: 600px) { .hw-escena { width: calc(100% + 16px); margin: 0 -8px; border-radius: 18px; } }
+@media (prefers-reduced-motion: reduce) { .hw-img { transition: none; } }
 
           /* ===== Botones, galería, pastillas (compartidos) ===== */
           .hh-gal { position: relative; aspect-ratio: 1; background: #07241a; overflow: hidden; }
@@ -833,7 +828,7 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
           }
           @media (prefers-reduced-motion: reduce) {
             .hh-hoja, .hc-hoja, .hc-fab, .hc-aviso { animation: none; }
-            .hx-w, .hx-aguja, .hx-img { transition: none; }
+            
           }
         `}</style>
 
@@ -852,23 +847,26 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
                 <button type="button" className="hh-b ghost" onClick={() => setCarrito(true)}><IcoBolsa /> Mi pedido ({uds})</button>
               )}
             </div>
-            <p className="hx-pista">Elige el tipo en el dial y toca una pieza.</p>
+            <p className="hx-pista">Elige el tipo en el disco, gira la rueda y toca una pieza.</p>
           </div>
 
           <div className="hx-vis">
             {items.length === 0 ? (
               <p className="hh-vacio">Muy pronto: nuestro catálogo de Hans.</p>
             ) : (
-              <Disco
-                lista={lista}
-                cats={cats}
-                cat={cat}
-                setCat={setCat}
-                liked={gusta}
-                onLike={alternarLike}
-                onVer={setVer}
-                onAdd={agregar}
-              />
+             <Disco
+  key={cat}
+  lista={lista}
+  cats={cats}
+  cat={cat}
+  setCat={setCat}
+  conteo={(c) => (c === 'todas' ? items.length : items.filter((x) => catDe(x) === c).length)}
+  quieto={!!ver || carrito}
+  liked={gusta}
+  onLike={alternarLike}
+  onVer={setVer}
+  onAdd={agregar}
+/>
             )}
           </div>
         </div>
