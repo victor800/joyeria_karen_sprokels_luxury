@@ -1,5 +1,5 @@
 // 📁 RUTA: src/app/t/[slug]/Bienvenida.tsx   (REEMPLAZA TODO EL ARCHIVO)
-// Optimizado: en celular NO descarga el video (solo el poster); en computador el video entra 1.2 s después del poster.
+// Sin video: una sola foto de la joya, sin marco (computador: a la derecha del texto; celular: entre el nombre y el mensaje).
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,14 +7,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type Logo = { src: string; alt: string };
 type Props = {
   logos: Logo[];      // se muestran de a uno en el mismo lugar, turnándose (ej. JKS y luego Hans)
-  video: string;      // video de fondo, ej: '/exhibicion41-web.mp4'
-  poster?: string;    // foto que se ve al instante mientras carga el video, ej: '/bienvenida-poster.webp'
+  foto?: string;      // foto de la joya (en /public)
+  video?: string;     // ya no se usa; se acepta para no cambiar la página que lo envía
+  poster?: string;    // ya no se usa
   ms?: number;        // cuánto dura la bienvenida antes de entrar sola (por defecto 11 s)
 };
 
 const LS = 'mw-bienvenida';   // se muestra una vez por sesión del navegador
 const SALIDA_MS = 900;
-const VIDEO_DELAY_MS = 1200;  // espera tras pintar el poster antes de pedir el video
 
 const PARRAFOS = [
   'Aquí no solo encuentras joyas… encuentras piezas que cuentan historias, celebran logros y sellan momentos inolvidables.',
@@ -25,18 +25,14 @@ const PARRAFOS = [
 
 /**
  * Bienvenida
- * - Celular: todo centrado, logo arriba y mensaje abajo, con el poster al medio (el video no se descarga).
- * - Computador: texto a la izquierda y el video a plena vista a la derecha (estilo editorial).
- * - Mientras el video carga se ve el poster (si hay) o un brillo dorado animado, nunca una caja vacía.
+ * - Celular: logo y nombre arriba, la joya al centro y el mensaje abajo.
+ * - Computador: texto a la izquierda y la joya a la derecha, con los bordes difuminados en el fondo.
  */
-export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) {
+export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms = 11000 }: Props) {
   const [abierto, setAbierto] = useState(true);
   const [salir, setSalir] = useState(false);
-  const [on, setOn] = useState(false);
   const [logo, setLogo] = useState(0);
-  const [videoSrc, setVideoSrc] = useState<string | undefined>(undefined); // undefined = no descargar el video
   const cerrando = useRef(false);
-  const vid = useRef<HTMLVideoElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
 
   // Si ya la vio en esta sesión, no se vuelve a mostrar
@@ -50,7 +46,6 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
     if (cerrando.current) return;
     cerrando.current = true;
     try { sessionStorage.setItem(LS, '1'); } catch { /* modo privado */ }
-    vid.current?.pause();
     setSalir(true);
     window.setTimeout(() => setAbierto(false), SALIDA_MS);
   }, []);
@@ -77,72 +72,36 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
     return () => window.clearInterval(t);
   }, [abierto, logos.length, ms]);
 
-  // El video solo se descarga en pantallas grandes, sin "ahorro de datos" y sin "reducir movimiento",
-  // y un momento después de pintar el poster, para no competir con la primera imagen.
-  useEffect(() => {
-    if (!abierto) return;
-    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
-    const grande = window.matchMedia?.('(min-width: 900px)').matches;
-    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!grande || quieto || nav.connection?.saveData) return;
-    const t = window.setTimeout(() => setVideoSrc(video), VIDEO_DELAY_MS);
-    return () => window.clearTimeout(t);
-  }, [abierto, video]);
-
-  // Video: silenciado + playsinline antes de play() (necesario en iPhone)
-  useEffect(() => {
-    const v = vid.current;
-    if (!v) return;
-    v.muted = true;
-    v.defaultMuted = true;
-    v.playsInline = true;
-    v.setAttribute('muted', '');
-    v.setAttribute('playsinline', '');
-    v.setAttribute('webkit-playsinline', '');
-    if (v.readyState >= 3) setOn(true); // ya estaba en caché del navegador
-    const p = v.play();
-    if (p && typeof p.catch === 'function') p.catch(() => { /* si lo bloquea, queda el poster o el brillo */ });
-  }, [abierto, videoSrc]);
-
   if (!abierto) return null;
 
   return (
-    <div className={`bv${salir ? ' salir' : ''}${on ? ' con-video' : ''}`} role="dialog" aria-modal="true" aria-label="Bienvenida a Karen Sprockel’s">
+    <div className={`bv${salir ? ' salir' : ''}`} role="dialog" aria-modal="true" aria-label="Bienvenida a Karen Sprockel’s">
       <style>{`
         .bv { position: fixed; inset: 0; z-index: 200; overflow: hidden; color: #f4efdc;
-          background: radial-gradient(ellipse 80% 70% at 62% 45%, #0f5f3b, #06241a 58%, #030c08);
+          background:
+            radial-gradient(ellipse 60% 70% at 0% 100%, rgba(15,95,59,.55), transparent 70%),
+            radial-gradient(ellipse 50% 45% at 8% 0%, rgba(15,95,59,.28), transparent 70%),
+            #020605;
           transition: opacity ${SALIDA_MS}ms ease, visibility ${SALIDA_MS}ms; }
         .bv.salir { opacity: 0; visibility: hidden; pointer-events: none; }
 
-        /* Fondo: poster al instante → video cuando ya puede reproducir */
-        .bv-poster, .bv-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; }
-        .bv-poster { opacity: .85; transition: opacity 1.2s ease; }
-        .bv-video { opacity: 0; transition: opacity 1.4s ease; }
-        .bv.con-video .bv-video { opacity: 1; }
-        .bv.con-video .bv-poster, .bv.con-video .bv-luz { opacity: 0; }
-
-        /* Brillo dorado mientras carga (solo si no hay poster): se ve intencional, no vacío */
-        .bv-luz { position: absolute; inset: -20%; pointer-events: none; transition: opacity 1.2s ease;
-          background:
-            radial-gradient(circle at 30% 40%, rgba(224,183,63,.22), transparent 28%),
-            radial-gradient(circle at 70% 60%, rgba(240,214,128,.16), transparent 30%),
-            radial-gradient(circle at 55% 25%, rgba(255,244,199,.10), transparent 22%);
-          animation: bv-luz 9s ease-in-out infinite alternate; }
-        @keyframes bv-luz { from { transform: translate3d(-4%, -2%, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.08); } }
-
-        .bv-vela { position: absolute; inset: 0; pointer-events: none;
-          background:
-            linear-gradient(0deg, rgba(3,12,8,.92) 0%, rgba(3,12,8,.6) 36%, rgba(3,12,8,0) 62%),
-            linear-gradient(180deg, rgba(3,12,8,.55), transparent 30%); }
+        /* La joya: sin marco, los bordes se funden con el fondo */
+        .bv-joya { position: relative; flex: 1 1 0; width: 100%; min-height: 190px; margin: 6px 0 10px; pointer-events: none; animation: bv-aparece 1.6s ease .15s both; }
+        .bv-joya img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 60%; filter: brightness(1.18) contrast(1.06);
+          -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 52%, transparent 100%);
+          mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 52%, transparent 100%);
+          animation: bv-acerca ${ms + SALIDA_MS}ms ease-out both; }
+        @keyframes bv-aparece { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes bv-acerca { from { transform: scale(1); } to { transform: scale(1.07); } }
 
         .bv-in { position: relative; z-index: 2; height: 100%; margin: 0 auto; width: min(620px, 100%);
           overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
           display: flex; flex-direction: column; align-items: center; text-align: center;
-          padding: calc(28px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); }
+          padding: calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom)); }
         .bv-in::-webkit-scrollbar { display: none; }
-        .bv-cab { display: flex; flex-direction: column; align-items: center; }
+        .bv-cab { flex: none; display: flex; flex-direction: column; align-items: center; }
 
-        .bv-logos { position: relative; flex: none; width: clamp(104px, 19vh, 168px); aspect-ratio: 1; margin-bottom: clamp(12px, 2vh, 18px); animation: bv-flota 7s ease-in-out infinite; }
+        .bv-logos { position: relative; flex: none; width: clamp(76px, 12vh, 132px); aspect-ratio: 1; margin-bottom: clamp(12px, 2vh, 18px); animation: bv-flota 7s ease-in-out infinite; }
         .bv-logos img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; background: #030c08; border: 2px solid #e0b73f;
           box-shadow: 0 0 0 6px rgba(224,183,63,.14), 0 0 0 7px rgba(224,183,63,.38), 0 0 40px rgba(224,183,63,.32), 0 14px 32px rgba(0,0,0,.55);
           opacity: 0; transform: scale(.94); transition: opacity 1.2s ease, transform 1.2s ease; }
@@ -162,7 +121,7 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
         .bv-nombre small { display: block; font-size: .42em; letter-spacing: .32em; text-transform: uppercase; margin-bottom: .35em; }
         @keyframes bv-brillo { to { background-position: -220% 0; } }
 
-        .bv-txt { width: 100%; margin-top: auto; display: grid; gap: 10px; padding: 16px 18px; border-radius: 18px;
+        .bv-txt { flex: none; width: 100%; display: grid; gap: 10px; padding: 16px 18px; border-radius: 18px;
           background: rgba(3,12,8,.34); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(224,183,63,.22); }
         .bv-txt p { margin: 0; font-size: clamp(13px, 3.4vw, 15px); line-height: 1.6; color: #e9eee9; text-shadow: 0 1px 10px rgba(0,0,0,.8);
           animation: bv-sube .7s cubic-bezier(.2,.7,.2,1) both; }
@@ -185,12 +144,11 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
 
         /* ───────── Computador: texto a la izquierda, video a la derecha ───────── */
         @media (min-width: 900px) {
-          .bv-vela { background:
-            linear-gradient(90deg, rgba(3,12,8,.94) 0%, rgba(3,12,8,.82) 34%, rgba(3,12,8,.25) 62%, rgba(3,12,8,0) 80%),
-            linear-gradient(0deg, rgba(3,12,8,.5), transparent 30%); }
-          .bv-in { width: 100%; max-width: none; margin: 0; align-items: flex-start; justify-content: center; text-align: left;
+          .bv-in { width: 100%; max-width: none; margin: 0; align-items: flex-start; justify-content: flex-start; text-align: left;
             padding: 56px clamp(48px, 7vw, 120px); }
-          .bv-col { width: min(520px, 46vw); display: flex; flex-direction: column; }
+          .bv-col { width: min(520px, 46vw); display: flex; flex-direction: column; margin: auto 0; }
+          .bv-joya { position: absolute; z-index: 1; top: 0; bottom: 0; right: max(0px, calc(25vw - min(26vw, 44vh))); width: min(52vw, 88vh); margin: 0; min-height: 0; }
+          .bv-joya img { object-position: 50% 58%; }
           .bv-cab { align-items: flex-start; }
           .bv-logos { width: 128px; margin-bottom: 26px; }
           .bv-tag::before { display: none; }
@@ -207,41 +165,23 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
           .bv-col { display: contents; }
           .bv-marca-agua { display: none; }
         }
-        @media (max-height: 640px) and (max-width: 899px) {
+        @media (max-height: 760px) and (max-width: 899px) {
           .bv-txt p:not(.fuerte) { display: none; }
         }
+        @media (max-height: 760px) and (min-width: 900px) {
+          .bv-in { padding-top: 24px; padding-bottom: 24px; }
+          .bv-logos { width: 88px; margin-bottom: 14px; }
+          .bv .bv-nombre { font-size: clamp(36px, 3.6vw, 48px); }
+          .bv-txt { margin-top: 16px; gap: 8px; }
+          .bv-txt p { font-size: 14px; }
+          .bv-txt p.fuerte { font-size: 17px; }
+          .bv-pie { margin-top: 20px; }
+        }
         @media (prefers-reduced-motion: reduce) {
-          .bv-video, .bv-luz { display: none; }
-          .bv-tag, .bv .bv-nombre, .bv-txt p, .bv-logos { animation: none; }
+          .bv-tag, .bv .bv-nombre, .bv-txt p, .bv-logos, .bv-joya, .bv-joya img { animation: none; }
           .bv-logos img { transition: none; }
         }
       `}</style>
-
-      {poster
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img className="bv-poster" src={poster} alt="" aria-hidden="true" fetchPriority="high" decoding="async" />
-        : <div className="bv-luz" aria-hidden="true" />}
-      {videoSrc && (
-        <video
-          ref={vid}
-          className="bv-video"
-          src={videoSrc}
-          poster={poster}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          controls={false}
-          disablePictureInPicture
-          disableRemotePlayback
-          aria-hidden="true"
-          tabIndex={-1}
-          onCanPlay={() => setOn(true)}
-          onPlaying={() => setOn(true)}
-        />
-      )}
-      <div className="bv-vela" />
 
       <div className="bv-in">
         <div className="bv-col">
@@ -254,6 +194,12 @@ export default function Bienvenida({ logos, video, poster, ms = 11000 }: Props) 
             </div>
             <span className="bv-tag">Bienvenido(a) a</span>
             <h2 className="bv-nombre"><small>Joyería</small>Karen Sprockel’s</h2>
+          </div>
+
+          {/* En computador sale a la derecha; en celular queda entre el nombre y el mensaje */}
+          <div className="bv-joya" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={foto} alt="" fetchPriority="high" decoding="async" />
           </div>
 
           <div className="bv-txt">

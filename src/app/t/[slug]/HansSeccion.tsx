@@ -1,4 +1,4 @@
-// 📁 RUTA: src/app/t/[slug]/HansSeccion.tsx   
+// 📁 RUTA: src/app/t/[slug]/HansSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +8,8 @@ import type { HansPub } from '@/lib/hans-publico';
 const LOGO_HANS = '/hans.webp';
 /** Video del hero de Hans. Debe estar en /public con este nombre. */
 const VIDEO_HANS = '/hans-luciendo-web.mp4';
+/** Velocidad del video: 1 = normal, 0.6 = lento, 0.4 = muy lento */
+const VELOCIDAD_VIDEO = 0.6;
 const LS_KEY = 'hans-carrito-v1';
 const PAGOS = ['Efectivo', 'Transferencia', 'Contra entrega', 'Tarjeta / PSE'];
 
@@ -338,6 +340,24 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
   const tAviso = useRef<number | undefined>(undefined);
   const cerrar = useCallback(() => setVer(null), []);
   const cats = useMemo(() => Array.from(new Set(items.map(catDe))), [items]);
+
+  /* Video del hero en cámara lenta */
+  useEffect(() => {
+    const seccion = document.getElementById('hans');
+    if (!seccion) return;
+
+    const frenar = (v: HTMLVideoElement) => {
+      v.defaultPlaybackRate = VELOCIDAD_VIDEO;
+      v.playbackRate = VELOCIDAD_VIDEO;
+    };
+    const alReproducir = (e: Event) => {
+      if (e.target instanceof HTMLVideoElement) frenar(e.target);
+    };
+
+    seccion.querySelectorAll('video').forEach(frenar);   // los que ya existen
+    seccion.addEventListener('playing', alReproducir, true);   // los que carguen después
+    return () => seccion.removeEventListener('playing', alReproducir, true);
+  }, []);
 
   /* Recuperar y guardar el carrito en este navegador */
   useEffect(() => {
