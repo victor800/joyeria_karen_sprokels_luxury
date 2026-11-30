@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { listarHans, crearHans } from '@/lib/hans';
 import { autorizada } from '@/lib/admin';
 import { getAdmin } from '@/lib/auth';
+import { refrescarTienda } from '@/lib/refrescar-tienda';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,3 +29,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'No se pudo crear' }, { status: 400 });
   }
 }
+
+refrescarTienda();

@@ -1,4 +1,4 @@
-// 📁 RUTA: src/lib/hans-publico.ts   (ARCHIVO NUEVO)
+// 📁 RUTA: src/lib/hans-publico.ts   (REEMPLAZA TODO EL ARCHIVO)
 import 'server-only';
 import { listarHans, leerConfigHans } from '@/lib/hans';
 
@@ -46,11 +46,13 @@ function detallesDiseno(json: string, piezas: unknown): string[] {
   }
 }
 
-/** Solo artículos publicados (interruptor "Publicado" del admin). Los precios ya vienen calculados en la hoja. */
+/** Solo artículos publicados (interruptor "Publicado" del admin). Los precios ya vienen calculados en la hoja.
+    Orden: los más nuevos primero (las filas nuevas se agregan al final de la hoja). */
 export async function leerHansPublico(): Promise<HansPub[]> {
   const [todos, cfg] = await Promise.all([listarHans(), leerConfigHans().catch(() => null)]);
   return todos
     .filter((x) => x.activo === 'true')
+    .reverse()
     .map((x) => ({
       id: x.id,
       codigo: x.codigo,

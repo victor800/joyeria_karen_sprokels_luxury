@@ -161,14 +161,17 @@ function Detalle({ x, wa, liked, onLike, onClose, onAdd }: { x: HansPub; wa: str
 
 /* ---------- Dial con piezas en cuñas ----------
    Todo se dibuja en un SVG con viewBox fijo: se adapta solo a móvil y escritorio.
-   El centro del dial está en el borde derecho; las cuñas se abren hacia la izquierda. */
+   El centro del dial está en el borde derecho; las cuñas se abren hacia la izquierda.
+   Sin marco: las cuñas flotan sobre el fondo de la sección y se desvanecen arriba/abajo. */
 const CX = 440;
 const CY = 300;
-const RI = 150; // radio interior de las cuñas (queda bajo el dial)
-const RO = 395; // radio exterior de las cuñas
-const RD = 170; // radio del dial
+const RD = 112; // radio del dial (pequeño → las piezas tienen el protagonismo)
+const RI = 96; // radio interior de las cuñas (queda bajo el dial)
+const RO = 425; // radio exterior de las cuñas
 const STEP = 34; // grados por cuña
 const PAGE = 5; // cuñas visibles a la vez
+const T_FOTO = 2200; // ms entre cambios de foto (cambia una cuña a la vez)
+const MAX_FOTOS = 6; // fotos que rota cada cuña
 const rad = (d: number) => (d * Math.PI) / 180;
 const pt = (r: number, d: number): [number, number] => [CX + r * Math.cos(rad(d)), CY + r * Math.sin(rad(d))];
 const f1 = (n: number) => n.toFixed(1);
@@ -192,8 +195,8 @@ function wedgeBox(a1: number, a2: number) {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 const TICKS = Array.from({ length: 72 }, (_, k) => {
-  const [x1, y1] = pt(RD - 6, k * 5);
-  const [x2, y2] = pt(RD - (k % 6 === 0 ? 16 : 11), k * 5);
+  const [x1, y1] = pt(RD - 5, k * 5);
+  const [x2, y2] = pt(RD - (k % 6 === 0 ? 13 : 9), k * 5);
   return `M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}`;
 }).join('');
 
@@ -205,6 +208,8 @@ function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
   const n = lista.length;
   const [act, setAct] = useState(0);
   const [agu, setAgu] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [quieto, setQuieto] = useState(false);
   const drag = useRef<{ x: number; mov: boolean } | null>(null);
 
   const a = n ? Math.min(act, n - 1) : 0;
@@ -219,7 +224,7 @@ function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
   const angLab = (j: number) => (k === 1 ? 180 : 250 - (j * 140) / (k - 1));
   const sel = Math.max(0, etiquetas.indexOf(cat));
   const doble = k > 4;
-  const fs = k > 4 ? 13 : 16;
+  const fs = doble ? 10.5 : 13;
 
   useEffect(() => { setAct(0); }, [cat]);
   useEffect(() => {
@@ -227,6 +232,15 @@ function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
     setAgu((cur) => cur + ((((t - cur) % 360) + 540) % 360) - 180);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, k]);
+
+  /* Rotación de fotos dentro de las cuñas (solo si alguna pieza visible tiene varias) */
+  const hayVarias = vis.some((x) => x.fotos.length > 1);
+  useEffect(() => {
+    if (!hayVarias || quieto) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setInterval(() => setTick((v) => v + 1), T_FOTO);
+    return () => window.clearInterval(t);
+  }, [hayVarias, quieto]);
 
   const mover = (d: number) => { if (n) setAct((((a + d) % n) + n) % n); };
 
@@ -258,38 +272,45 @@ function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
         onPointerDown={abajo}
         onPointerUp={arriba}
         onPointerCancel={() => { drag.current = null; }}
+        onMouseEnter={() => setQuieto(true)}
+        onMouseLeave={() => setQuieto(false)}
       >
         <defs>
-          <linearGradient id={`${uid}bg`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#0f4a31" /><stop offset="1" stopColor="#04120c" />
-          </linearGradient>
           <radialGradient id={`${uid}dial`} cx="0.3" cy="0.3" r="0.9">
             <stop offset="0" stopColor="#1b6b46" /><stop offset="0.6" stopColor="#0a2b1d" /><stop offset="1" stopColor="#030a07" />
           </radialGradient>
           <linearGradient id={`${uid}gold`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#f3d77a" /><stop offset="0.55" stopColor="#e0b73f" /><stop offset="1" stopColor="#b08d3c" />
           </linearGradient>
-          <clipPath id={`${uid}frame`}><rect x="0" y="0" width="480" height="600" rx="30" /></clipPath>
+          {/* desvanecido suave arriba y abajo en lugar de marco */}
+          <linearGradient id={`${uid}fade`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity="0" />
+            <stop offset="0.07" stopColor="#fff" stopOpacity="1" />
+            <stop offset="0.93" stopColor="#fff" stopOpacity="1" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <mask id={`${uid}m`} maskUnits="userSpaceOnUse" x="0" y="0" width="480" height="600">
+            <rect width="480" height="600" fill={`url(#${uid}fade)`} />
+          </mask>
           {piezas.map((p) => (
             <clipPath key={p.x.id} id={`${uid}w${p.j}`}><path d={wedgePath(p.a1, p.a2)} /></clipPath>
           ))}
           {etiquetas.map((c, j) => {
-            const r = doble && j % 2 ? 104 : 132;
+            const r = doble && j % 2 ? RD - 46 : RD - 25;
+            const s = doble ? 44 : 46;
             const m = angLab(j);
-            const [x1, y1] = pt(r, m - 45);
-            const [x2, y2] = pt(r, m + 45);
+            const [x1, y1] = pt(r, m - s);
+            const [x2, y2] = pt(r, m + s);
             return <path key={c} id={`${uid}l${j}`} d={`M${f1(x1)} ${f1(y1)}A${r} ${r} 0 0 1 ${f1(x2)} ${f1(y2)}`} fill="none" />;
           })}
         </defs>
 
-        <g clipPath={`url(#${uid}frame)`}>
-          <rect width="480" height="600" fill={`url(#${uid}bg)`} />
-          <circle cx={CX} cy={CY} r={RO + 40} fill="none" stroke="rgba(224,183,63,.16)" />
-
+        <g mask={`url(#${uid}m)`}>
           {orden.map((p) => {
             const d = wedgePath(p.a1, p.a2);
             const b = wedgeBox(p.a1, p.a2);
-            const foto = p.x.fotos[0];
+            const fotos = p.x.fotos.slice(0, MAX_FOTOS);
+            const fi = fotos.length > 1 ? Math.floor((tick + p.j) / Math.max(nv, 1)) % fotos.length : 0;
             const dx = Math.cos(rad(p.mid)) * 14;
             const dy = Math.sin(rad(p.mid)) * 14;
             return (
@@ -306,28 +327,40 @@ function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
               >
                 <g clipPath={`url(#${uid}w${p.j})`}>
                   <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#07241a" />
-                  {foto ? (
-                    <image href={foto} x={b.x} y={b.y} width={b.w} height={b.h} preserveAspectRatio="xMidYMid slice" />
+                  {fotos.length ? (
+                    fotos.map((u, q) => (
+                      <image
+                        key={u + q}
+                        className="hx-img"
+                        href={u}
+                        x={b.x}
+                        y={b.y}
+                        width={b.w}
+                        height={b.h}
+                        preserveAspectRatio="xMidYMid slice"
+                        style={{ opacity: q === fi ? 1 : 0 }}
+                      />
+                    ))
                   ) : (
-                    <text x={pt(280, p.mid)[0]} y={pt(280, p.mid)[1]} textAnchor="middle" fontSize="13" fill="#b08d3c">Sin foto</text>
+                    <text x={pt(285, p.mid)[0]} y={pt(285, p.mid)[1]} textAnchor="middle" fontSize="13" fill="#b08d3c">Sin foto</text>
                   )}
-                  {!p.on && <path d={d} fill="rgba(3,12,8,.4)" />}
+                  {!p.on && <path d={d} fill="rgba(3,12,8,.35)" />}
                 </g>
                 <path d={d} fill="none" stroke={p.on ? '#f3d77a' : 'rgba(3,12,8,.9)'} strokeWidth={p.on ? 3.5 : 3} strokeLinejoin="round" />
               </g>
             );
           })}
 
-          {/* borde exterior dorado, como el marco de la referencia */}
+          {/* arco dorado exterior */}
           {nv > 0 && (() => {
-            const [x1, y1] = pt(RO + 20, a0);
-            const [x2, y2] = pt(RO + 20, a0 + nv * STEP);
-            return <path d={`M${f1(x1)} ${f1(y1)}A${RO + 20} ${RO + 20} 0 0 1 ${f1(x2)} ${f1(y2)}`} fill="none" stroke={`url(#${uid}gold)`} strokeWidth="5" strokeLinecap="round" />;
+            const [x1, y1] = pt(RO + 12, a0);
+            const [x2, y2] = pt(RO + 12, a0 + nv * STEP);
+            return <path d={`M${f1(x1)} ${f1(y1)}A${RO + 12} ${RO + 12} 0 0 1 ${f1(x2)} ${f1(y2)}`} fill="none" stroke={`url(#${uid}gold)`} strokeWidth="4" strokeLinecap="round" />;
           })()}
 
           {/* botón "Ver más" sobre la cuña elegida */}
           {orden.filter((p) => p.on).map((p) => {
-            const [bx, by] = pt(300, p.mid);
+            const [bx, by] = pt(285, p.mid);
             return (
               <g key="vm" className="hx-vm" role="button" tabIndex={0} aria-label={`Ver más de ${p.x.nombre}`} onClick={() => onVer(p.x)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVer(p.x); } }}>
                 <rect x={bx - 44} y={by - 15} width="88" height="30" rx="15" fill={`url(#${uid}gold)`} stroke="rgba(3,12,8,.6)" />
@@ -335,35 +368,34 @@ function Disco({ lista, cats, cat, setCat, liked, onLike, onVer, onAdd }: {
               </g>
             );
           })}
-
-          {/* dial */}
-          <circle cx={CX} cy={CY} r={RD + 9} fill="rgba(3,12,8,.55)" stroke="rgba(224,183,63,.4)" />
-          <circle cx={CX} cy={CY} r={RD} fill={`url(#${uid}dial)`} stroke={`url(#${uid}gold)`} strokeWidth="3" />
-          <path d={TICKS} stroke="rgba(224,183,63,.55)" strokeWidth="1.4" fill="none" />
-          <circle cx={CX} cy={CY} r={RD - 22} fill="none" stroke="rgba(224,183,63,.18)" />
-
-          {etiquetas.map((c, j) => (
-            <text
-              key={c}
-              className={`hx-lab${cat === c ? ' on' : ''}`}
-              fontSize={fs}
-              textAnchor="middle"
-              role="button"
-              tabIndex={0}
-              aria-pressed={cat === c}
-              onClick={() => setCat(c)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCat(c); } }}
-            >
-              <textPath href={`#${uid}l${j}`} startOffset="50%">{c === 'todas' ? 'Todas' : c}</textPath>
-            </text>
-          ))}
-
-          <g className="hx-aguja" style={{ transform: `rotate(${agu}deg)`, transformOrigin: `${CX}px ${CY}px` }}>
-            <polygon points={`${CX - 4.5},${CY} ${CX},${CY - 84} ${CX + 4.5},${CY}`} fill={`url(#${uid}gold)`} />
-          </g>
-          <circle cx={CX} cy={CY} r="10" fill={`url(#${uid}gold)`} stroke="rgba(3,12,8,.7)" strokeWidth="3" />
         </g>
-        <rect x="1.5" y="1.5" width="477" height="597" rx="29" fill="none" stroke="rgba(224,183,63,.45)" strokeWidth="2" />
+
+        {/* dial (más pequeño) */}
+        <circle cx={CX} cy={CY} r={RD + 7} fill="rgba(3,12,8,.55)" stroke="rgba(224,183,63,.4)" />
+        <circle cx={CX} cy={CY} r={RD} fill={`url(#${uid}dial)`} stroke={`url(#${uid}gold)`} strokeWidth="3" />
+        <path d={TICKS} stroke="rgba(224,183,63,.55)" strokeWidth="1.3" fill="none" />
+        <circle cx={CX} cy={CY} r={RD - 16} fill="none" stroke="rgba(224,183,63,.18)" />
+
+        {etiquetas.map((c, j) => (
+          <text
+            key={c}
+            className={`hx-lab${cat === c ? ' on' : ''}`}
+            fontSize={fs}
+            textAnchor="middle"
+            role="button"
+            tabIndex={0}
+            aria-pressed={cat === c}
+            onClick={() => setCat(c)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCat(c); } }}
+          >
+            <textPath href={`#${uid}l${j}`} startOffset="50%">{c === 'todas' ? 'Todas' : c}</textPath>
+          </text>
+        ))}
+
+        <g className="hx-aguja" style={{ transform: `rotate(${agu}deg)`, transformOrigin: `${CX}px ${CY}px` }}>
+          <polygon points={`${CX - 3.5},${CY} ${CX},${CY - (RD - 52)} ${CX + 3.5},${CY}`} fill={`url(#${uid}gold)`} />
+        </g>
+        <circle cx={CX} cy={CY} r="8" fill={`url(#${uid}gold)`} stroke="rgba(3,12,8,.7)" strokeWidth="2.5" />
       </svg>
 
       {activo ? (
@@ -635,15 +667,16 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
           .hx-cta .hh-b { flex: 0 0 auto; padding: 0 22px; }
           .hx-pista { margin: 6px 0 0; font-size: 12.5px; color: #8fa397; }
 
-          /* Dial */
+          /* Dial (sin marco) */
           .hx-disc { width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-          .hx-svg { display: block; width: 100%; height: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 22px 40px rgba(0,0,0,.55)); }
+          .hx-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 18px 30px rgba(0,0,0,.45)); }
           .hx-w { cursor: pointer; transition: transform .45s cubic-bezier(.3,.7,.2,1); outline: none; }
           .hx-w:focus-visible path:last-of-type { stroke: #fff; stroke-width: 4; }
+          .hx-img { transition: opacity 1.2s ease; }
           .hx-vm { cursor: pointer; }
           .hx-vm:hover rect { filter: brightness(1.1); }
           .hx-vm:focus-visible rect { stroke: #fff; stroke-width: 2; }
-          .hx-lab { cursor: pointer; fill: #e8e1c8; stroke: transparent; stroke-width: 14px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 500; outline: none; transition: fill .3s; }
+          .hx-lab { cursor: pointer; fill: #e8e1c8; stroke: transparent; stroke-width: 12px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 500; outline: none; transition: fill .3s; }
           .hx-lab:hover { fill: #fff; }
           .hx-lab.on { fill: var(--o3); font-weight: 700; }
           .hx-lab:focus-visible { fill: #fff; text-decoration: underline; }
@@ -800,7 +833,7 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
           }
           @media (prefers-reduced-motion: reduce) {
             .hh-hoja, .hc-hoja, .hc-fab, .hc-aviso { animation: none; }
-            .hx-w, .hx-aguja { transition: none; }
+            .hx-w, .hx-aguja, .hx-img { transition: none; }
           }
         `}</style>
 
