@@ -6,8 +6,8 @@ import SeccionHero from './SeccionHero';
 import type { HansPub } from '@/lib/hans-publico';
 
 const LOGO_HANS = '/hans.webp';
-/** Video del hero de Hans. Provisional: cámbialo por '/hans.mp4' cuando lo subas a /public */
-const VIDEO_HANS = '/fundido-pro.mp4';
+/** Video del hero de Hans. Debe estar en /public con este nombre. */
+const VIDEO_HANS = '/hans-luciendo.mp4';
 const LS_KEY = 'hans-carrito-v1';
 const PAGOS = ['Efectivo', 'Transferencia', 'Contra entrega', 'Tarjeta / PSE'];
 

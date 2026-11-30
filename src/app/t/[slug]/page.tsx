@@ -1,7 +1,7 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: los datos salen de la caché (src/lib/tienda-datos.ts) y se leen en paralelo; la página se sirve estática y se refresca sola cada 60 s.
 // Rendimiento: posters/fotos en WebP, logos y mosaico con next/image, primer poster precargado,
-// secciones de abajo con content-visibility y sin animaciones/blur pesados en móvil.
+// secciones de abajo con content-visibility, chispas solo en el hero y sin animaciones/blur pesados en móvil (mejora INP).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -196,7 +196,7 @@ function Colapsa({ id, sub, titulo, children }: { id: string; sub: string; titul
     </div>
   );
 }
-/** Destellos dorados flotantes (decorativos) */
+/** Destellos dorados flotantes (decorativos). Solo se usan en el hero: cada uno es una animación infinita. */
 const CHISPAS = [
   { l: '8%', t: '22%', d: '0s', s: 10 }, { l: '18%', t: '70%', d: '1.2s', s: 7 }, { l: '32%', t: '12%', d: '2.1s', s: 8 },
   { l: '46%', t: '82%', d: '.6s', s: 9 }, { l: '58%', t: '30%', d: '1.8s', s: 6 }, { l: '71%', t: '64%', d: '2.7s', s: 10 },
@@ -317,10 +317,10 @@ body { margin: 0; background: #030c08; }
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: mw-brillo 6s linear infinite; }
 @keyframes mw-brillo { to { background-position: -220% 0; } }
 
-/* Chispas */
+/* Chispas (solo en el hero; sin filter para que no repinten) */
 .mw-spk { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
 .mw-spk i { position: absolute; background: var(--o3); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  opacity: 0; filter: drop-shadow(0 0 6px rgba(240,214,128,.9)); animation: mw-chispa 4.5s ease-in-out infinite; }
+  opacity: 0; will-change: transform, opacity; animation: mw-chispa 4.5s ease-in-out infinite; }
 @keyframes mw-chispa { 0%,100% { opacity: 0; transform: scale(.3) rotate(0); } 45%,55% { opacity: .95; transform: scale(1) rotate(45deg); } }
 
 /* ───────── 1. CABECERA ───────── */
@@ -370,7 +370,7 @@ body { margin: 0; background: #030c08; }
 .mw-hero p { color: #d3ddd6; font-size: 14.5px; line-height: 1.65; max-width: 400px; margin: 0 0 28px; padding-left: 14px; border-left: 2px solid var(--o2); }
 .mw-hero p { text-shadow: 0 2px 14px rgba(0,0,0,.6); }
 .mw-cta { display: flex; gap: 14px; flex-wrap: wrap; }
-.mw-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(224,183,63,.7); color: #f4efdc !important; padding: 15px 30px; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; transition: .25s; }
+.mw-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(224,183,63,.7); color: #f4efdc !important; padding: 15px 30px; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; transition: .25s; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .mw-btn:hover { background: rgba(224,183,63,.14); border-color: var(--o2); }
 .mw-btn.solid { background: linear-gradient(135deg, var(--o3), var(--o2) 55%, var(--o)); color: #1a1405 !important; border-color: transparent; }
 .mw-btn.solid:hover { filter: brightness(1.08); }
@@ -457,9 +457,6 @@ body { margin: 0; background: #030c08; }
 .mw-tile:focus-visible { outline: 2px solid var(--o2); outline-offset: 3px; }
 .t-a { grid-column: span 5; grid-row: span 2; } .t-b { grid-column: span 4; } .t-c { grid-column: span 3; grid-row: span 2; } .t-d { grid-column: span 4; }
 .t-w12 { grid-column: span 12; } .t-w6 { grid-column: span 6; grid-row: span 2; } .t-w4 { grid-column: span 4; grid-row: span 2; }
-@supports (animation-timeline: view()) {
-  .mw-tile { animation: mw-rev linear backwards; animation-timeline: view(); animation-range: entry 0% entry 60%; }
-}
 .mw-aviso { text-align: center; font-size: 13px; color: #aebdb3; }
 
 .mw .mc-pedir, .mw .mc-sig { background: linear-gradient(135deg, var(--o3), var(--o2) 55%, var(--o)); color: #1a1405 !important; letter-spacing: .16em; text-transform: uppercase; font-size: 12.5px; border-radius: 6px; }
@@ -766,33 +763,43 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 @media (min-width: 601px) and (max-width: 1060px) { .hr-web { right: -2vw; } .mw .mw-hero-txt { max-width: 46vw; } }
 @media (max-width: 600px) { .hr-web { display: none; } }
 
-/* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
-@media (prefers-reduced-motion: reduce) {
-  .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
-  .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
-  .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
-  .mw-tile, .mw-pol, .hr-web::before { animation: none !important; }
-}
-  .hr-pre { position: absolute; z-index: 0; object-fit: cover; pointer-events: none; }
+/* Foto previa del hero (antes de que cargue el video) */
+.hr-pre { position: absolute; z-index: 0; object-fit: cover; pointer-events: none; }
 @media (max-width: 600px) { .hr-pre { inset: 0; width: 100%; height: 100%; object-position: 62% 30%; } }
 @media (min-width: 601px) {
   .hr-pre { top: 28px; height: calc(100% - 178px); width: auto; aspect-ratio: .72 / 1; max-width: 44vw;
     right: max(4vw, calc((100% - 1260px) / 2)); border-radius: 999px 999px 30px 30px; }
 }
 
-/* ───────── 13. RENDIMIENTO ───────── */
+/* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
+@media (prefers-reduced-motion: reduce) {
+  .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
+  .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
+  .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
+  .mw-pol, .hr-web::before { animation: none !important; }
+}
+
+/* ───────── 13. RENDIMIENTO (INP) ───────── */
 /* Lo que está fuera de pantalla no se dibuja hasta que te acercas (menos trabajo al abrir la tienda) */
 .mw-col, .mw-ban, .mw-pie { content-visibility: auto; contain-intrinsic-size: auto 800px; }
+.mw-atelier { content-visibility: auto; contain-intrinsic-size: auto 1500px; }
 /* Móvil: sin desenfoques de fondo ni animaciones decorativas continuas (son lo que más traba los toques) */
 @media (max-width: 860px) {
   .mw-head { background: rgba(3,12,8,.97); backdrop-filter: none; }
   .mw-oro-in, .mw-tile-lbl, .mw-tile-go, .mw-paso, .hr-ctl button { backdrop-filter: none; }
   .mw-oro-in { background: linear-gradient(135deg, #082a1b, #030c08); }
   .mw-tile-lbl, .mw-tile-go { background: rgba(3,12,8,.78); }
-  .mw-atelier .mw-spk, .mw-ban .mw-spk { display: none; }
+  /* sin chispas, sin franja que se mueve, sin pulso del precio del oro */
+  .mw-spk { display: none; }
+  .mw-marq-t { animation: none; }
+  .mw-oro-in > span::before { animation: none; }
   .mw-oroTxt { animation: none; background-position: 30% 0; }
   .mw-btn.solid::after, .mw-hero-logo img, .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .hr-web::before { animation: none; }
   .mw-vit-stage { transform: none; }
+  /* sin efectos hover (en táctil se quedan "pegados" y repintan) */
+  .mw-b, .mw-paso, .mw-tile, .mw-tile img, .mw-rep-s, .mw-btn { transition: none; }
+  .mw-b:hover, .mw-paso:hover, .mw-tile:hover, .mw-rep-s:hover { transform: none; }
+  .mw-tile:hover img { transform: none; }
 }
 `;
 
@@ -921,6 +928,7 @@ export default async function TiendaPublica({ params }: Params) {
       <section className="mw-hero" id="inicio">
         <HeroRueda srcs={videos} logos={[LOGO_JKS, LOGO_HANS]} posters={posters} />
         <div className="mw-shade" />
+        {/* Las chispas solo van aquí (en el hero): cada una es una animación infinita */}
         <Chispas />
         <div className="mw-wrap mw-hero-in">
           <div className="mw-hero-txt">
@@ -997,7 +1005,6 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── TALLER: fabricación + reparación (todo junto) ───── */}
       <section className="mw-atelier" id="atelier">
-        <Chispas />
         <div className="mw-wrap">
           <div className="mw-tit c">
             <small>Taller de joyería</small>
@@ -1033,7 +1040,6 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Banner vitrina: caja completa con giro de exhibición ───── */}
       <section className="mw-ban" aria-label="Joyas que cuentan tu historia">
-        <Chispas />
         <div className="mw-ban-in">
           <div className="mw-ban-txt">
             <span className="mw-tag">Cada joya, una historia</span>
