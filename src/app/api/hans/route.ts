@@ -23,11 +23,11 @@ export async function POST(req: Request) {
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const cuerpo = await req.json();
-    return NextResponse.json(await crearHans(cuerpo), { status: 201 });
+    const creado = await crearHans(cuerpo);
+    refrescarTienda(); // ← aquí, ya dentro del request
+    return NextResponse.json(creado, { status: 201 });
   } catch (e) {
     console.error('[hans POST]', e);
     return NextResponse.json({ error: e instanceof Error ? e.message : 'No se pudo crear' }, { status: 400 });
   }
 }
-
-refrescarTienda();
