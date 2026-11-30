@@ -644,8 +644,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-wrap { padding: 0 16px; } .mw-head .mw-wrap { height: 58px; }
   .mw-head .mw-nombre { font-size: 16px; letter-spacing: .08em; max-width: 52vw; }
   .mw-head .mw-logo { width: 36px; height: 36px; }
-  .mw-hero { min-height: max(72svh, 640px); justify-content: center; }
-  .mw .mw-hero-in { flex: 0 0 auto; justify-content: center; padding: 32px 16px 8px; }
+  .mw-hero { min-height: max(72svh, 640px); justify-content: space-between; }
+  .mw .mw-hero-in { flex: 0 0 auto; justify-content: center; padding: 14px 16px 8px; }
   .mw-hero-logo { display: none; }
   .mw-hero-txt { width: 100%; max-width: 420px; text-align: center; }
   .mw-tag::after { content: ""; width: 36px; height: 1px; background: var(--o2); }
@@ -659,7 +659,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw .hv.on { opacity: 1; }
   .mw-shade { background: linear-gradient(180deg, rgba(3,12,8,.3) 0%, rgba(3,12,8,.42) 45%, rgba(3,12,8,.7) 100%), linear-gradient(90deg, rgba(3,12,8,.35), transparent 70%); }
   .mw-btn { flex: 1; padding: 15px 16px; }
-  .mw-oro-bar { padding: 8px 16px 40px; }
+  .mw-oro-bar { padding: 8px 16px 22px; }
   .mw-oro-in { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; text-align: center; }
   .mw-oro-in > span { width: 100%; justify-content: center; }
   .mw-oro-in div { width: 100%; }
