@@ -3,10 +3,12 @@ import { NextResponse } from 'next/server';
 import { listarPrendas, crearPrenda } from '@/lib/prendas';
 import { autorizada } from '@/lib/admin';
 import { invalidarTienda } from '@/lib/tienda-datos';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     return NextResponse.json(await listarPrendas());
@@ -17,6 +19,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const cuerpo = await req.json();

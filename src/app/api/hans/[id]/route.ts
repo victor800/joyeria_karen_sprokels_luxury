@@ -2,12 +2,14 @@
 import { NextResponse } from 'next/server';
 import { actualizarHans, eliminarHans } from '@/lib/hans';
 import { autorizada } from '@/lib/admin';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const { id } = await params;
@@ -20,6 +22,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const { id } = await params;

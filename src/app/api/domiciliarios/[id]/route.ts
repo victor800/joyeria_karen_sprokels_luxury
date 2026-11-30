@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 import { obtener, actualizar, eliminar } from '@/lib/domiciliarios-store';
 import { obtenerLocales } from '@/lib/locales';
 import { validarDomiciliario } from '@/lib/validar-domiciliario';
+import { getAdmin } from '@/lib/auth';
 
 type Ctx = { params: Promise<{ id: string }> };
 const fallo = () => NextResponse.json({ error: 'Error con Google Sheets.' }, { status: 500 });
 
 export async function GET(_req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const { id } = await params;
   try {
     const d = await obtener(id);
@@ -18,6 +20,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 }
 
 export async function PUT(req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const { id } = await params;
 
   let body: unknown;
@@ -41,6 +44,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const { id } = await params;
   try {
     if (!(await eliminar(id))) return NextResponse.json({ error: 'No encontrado.' }, { status: 404 });

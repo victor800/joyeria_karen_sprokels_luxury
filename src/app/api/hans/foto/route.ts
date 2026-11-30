@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import { autorizada } from '@/lib/admin';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +10,7 @@ const TIPOS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg',
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 
 export async function POST(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const form = await req.formData();

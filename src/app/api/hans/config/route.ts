@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { leerConfigHans, guardarConfigHans } from '@/lib/hans';
 import { autorizada } from '@/lib/admin';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -17,6 +18,7 @@ function piezasValidas(p: unknown): boolean {
 }
 
 export async function GET() {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   try {
     return NextResponse.json(await leerConfigHans(), { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
@@ -26,6 +28,7 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const b = await req.json();

@@ -2,10 +2,12 @@
 import { NextResponse } from 'next/server';
 import { leerConfig, guardarConfig, urlTienda, origenSitio } from '@/lib/configuracion';
 import { autorizada } from '@/lib/admin';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const cfg = await leerConfig();
@@ -17,6 +19,7 @@ export async function GET(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const cuerpo = await req.json();

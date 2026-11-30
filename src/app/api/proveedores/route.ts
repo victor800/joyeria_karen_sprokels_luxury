@@ -23,6 +23,7 @@ import {
   quitarPagoCompra,
 } from '@/lib/proveedores-store';
 import type { TiendaTicket } from '@/types/proveedor';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -70,6 +71,7 @@ async function listas() {
 }
 
 export async function GET(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await esAdmin())) return noAutorizado();
   try {
     // ?tienda=0 → refresco rápido (sin releer Configuración ni regenerar el QR)
@@ -83,6 +85,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await esAdmin())) return noAutorizado();
 
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;

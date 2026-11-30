@@ -2,12 +2,14 @@
 import { NextResponse } from 'next/server';
 import { listar, crear, CodigoDuplicado } from '@/lib/promociones-store';
 import { validarPromocion } from '@/lib/validar-promocion';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 // ⚠️ Si tus rutas de /api/domiciliarios verifican la sesión del admin, copia aquí esa misma verificación.
 
 export async function GET() {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   try {
     return NextResponse.json(await listar(), { headers: { 'Cache-Control': 'no-store' } });
   } catch {
@@ -16,6 +18,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const r = validarPromocion(await req.json().catch(() => null));
   if (!r.ok) return NextResponse.json({ errores: r.errores }, { status: 400 });
 

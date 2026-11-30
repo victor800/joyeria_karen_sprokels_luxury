@@ -1,11 +1,13 @@
 // 📁 RUTA: src/app/api/inventario/[id]/route.ts
 import { NextResponse } from 'next/server';
 import { actualizarItem, eliminarItem } from '@/lib/inventario';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   try {
     const { id } = await params;
     const body = (await req.json()) as Record<string, unknown>;
@@ -19,6 +21,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   try {
     const { id } = await params;
     const ok = await eliminarItem(id);

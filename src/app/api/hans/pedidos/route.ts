@@ -2,10 +2,12 @@
 import { NextResponse } from 'next/server';
 import { listarPedidosHans, crearPedidoHans, actualizarPedidoHans } from '@/lib/hans';
 import { autorizada } from '@/lib/admin';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     return NextResponse.json({ items: await listarPedidosHans() });
@@ -17,6 +19,7 @@ export async function GET(req: Request) {
 
 // Lo usa el panel (pedido manual) y, más adelante, la web de Hans con la cabecera x-hans-token.
 export async function POST(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const token = process.env.HANS_PEDIDOS_TOKEN;
   const desdeWeb = !!token && req.headers.get('x-hans-token') === token;
   if (!desdeWeb && !(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
@@ -30,6 +33,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const { id, ...cambios } = await req.json();

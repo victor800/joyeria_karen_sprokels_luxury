@@ -2,12 +2,14 @@
 import { NextResponse } from 'next/server';
 import { actualizar, eliminar, CedulaDuplicada } from '@/lib/clientes-store';
 import { validarCliente } from '@/lib/validar-cliente';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PUT(req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const { id } = await params;
   const r = validarCliente(await req.json().catch(() => null));
   if (!r.ok) return NextResponse.json({ errores: r.errores }, { status: 400 });
@@ -25,6 +27,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const { id } = await params;
   try {
     const ok = await eliminar(id);

@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { crearPedido, type NuevoPedido } from '@/lib/pedidos';
 import { crearPedidoHans } from '@/lib/hans';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -133,11 +134,13 @@ function aPedidoHans(b: any): Record<string, unknown> {
 
 /** Se mantiene como estaba (sin datos). Los pedidos se leen desde cada panel de admin. */
 export async function GET() {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   return NextResponse.json({ pedidos: [] });
 }
 
 /** Público: lo llama el botón "Pedir" del catálogo. No requiere sesión de admin. */
 export async function POST(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
   if (limitado(ip)) return NextResponse.json({ error: 'Demasiados intentos' }, { status: 429 });
 

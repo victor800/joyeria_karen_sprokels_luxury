@@ -1,6 +1,7 @@
 // 📁 RUTA: src/app/api/inventario/route.ts
 import { NextResponse } from 'next/server';
 import { crearItem, listarInventario } from '@/lib/inventario';
+import { getAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +10,7 @@ function mensaje(e: unknown, defecto: string) {
 }
 
 export async function GET() {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   try {
     return NextResponse.json({ items: await listarInventario() });
   } catch (e) {
@@ -18,6 +20,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   try {
     const body = (await req.json()) as Record<string, unknown>;
     if (!String(body.nombre ?? '').trim()) {

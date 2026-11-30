@@ -16,6 +16,7 @@ import {
   MODOS_ENTREGA,
   type Personalizado,
 } from '@/lib/personalizados';
+import { getAdmin } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -147,6 +148,7 @@ export async function POST(req: NextRequest) {
 
 /* ─────────────────────────── ADMIN: listar ─────────────────────────── */
 export async function GET(req: NextRequest) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await esAdmin(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const tienda = req.nextUrl.searchParams.get('tienda') ?? undefined;
@@ -161,6 +163,7 @@ export async function GET(req: NextRequest) {
 
 /* ─────────────────────────── ADMIN: actualizar / editar ─────────────────────────── */
 export async function PATCH(req: NextRequest) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await esAdmin(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const body = (await req.json()) as Record<string, unknown>;
@@ -231,6 +234,7 @@ export async function PATCH(req: NextRequest) {
 
 /* ─────────────────────────── ADMIN: eliminar ─────────────────────────── */
 export async function DELETE(req: NextRequest) {
+  if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await esAdmin(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const id = texto(req.nextUrl.searchParams.get('id'), 40);
