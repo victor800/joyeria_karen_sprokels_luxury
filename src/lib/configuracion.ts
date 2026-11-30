@@ -1,7 +1,8 @@
-// 📁 RUTA: src/lib/configuracion.ts
+// 📁 RUTA: src/lib/configuracion.ts   (REEMPLAZA TODO EL ARCHIVO)
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { hojas, SHEET_ID, HOJA_CONFIG, asegurarPestana } from './google-sheets';
+import { hojaSWR, invalidarHoja, HOJAS } from './cache-hojas';
 
 /** Campos que se pueden editar desde el panel */
 export const CAMPOS = [
@@ -88,8 +89,11 @@ async function escribir(cfg: Config) {
   });
 }
 
-/** Lee la configuración; la primera vez crea el id único y el slug */
-export async function leerConfig(): Promise<Config> {
+/**
+ * Lectura directa de Google; la primera vez crea el id único y el slug.
+ * La usa guardarConfig para no pisar cambios con una copia vieja.
+ */
+export async function leerConfigFresca(): Promise<Config> {
   const cfg = await leerFilas();
   if (!cfg.id || !cfg.slug) {
     const nombre = cfg.nombre || "Karen Sprockel's Luxury";
@@ -100,6 +104,11 @@ export async function leerConfig(): Promise<Config> {
     await escribir(cfg);
   }
   return cfg;
+}
+
+/** Con caché: para pantallas, precios de prendas, tienda pública y dashboard */
+export async function leerConfig(): Promise<Config> {
+  return hojaSWR(HOJAS.config, leerConfigFresca);
 }
 
 /** Devuelve solo los datos públicos, o null si el slug no existe */
@@ -127,12 +136,13 @@ function limpiar(campo: Campo, valor: unknown): string {
 
 /** Guarda solo los campos permitidos; id y slug nunca cambian. Guarda también la URL corta. */
 export async function guardarConfig(entrada: Record<string, unknown>, origen: string): Promise<Config> {
-  const cfg = await leerConfig();
+  const cfg = await leerConfigFresca();
   for (const c of CAMPOS) {
     if (c in entrada) cfg[c] = limpiar(c, entrada[c]);
   }
   cfg.url_tienda = urlTienda(origen, cfg.slug);
   cfg.actualizado = new Date().toISOString();
   await escribir(cfg);
+  invalidarHoja(HOJAS.config);
   return cfg;
 }

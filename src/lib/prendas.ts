@@ -1,8 +1,9 @@
-// 📁 RUTA: src/lib/prendas.ts
+// 📁 RUTA: src/lib/prendas.ts   (REEMPLAZA TODO EL ARCHIVO)
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { hojas, SHEET_ID, asegurarPestana } from './google-sheets';
 import { leerConfig, type Config } from './configuracion';
+import { hojaSWR, invalidarHoja, HOJAS } from './cache-hojas';
 
 export const HOJA_PRENDAS = 'Prendas';
 
@@ -41,6 +42,7 @@ export function precioPrenda(p: Prenda, cfg: Config): number {
 
 type Fila = { p: Prenda; fila: number };
 
+/** Lectura directa de Google (la usan las escrituras para tener el dato y la fila exactos) */
 async function leerFilas(): Promise<Fila[]> {
   const api = hojas();
   const leer = () =>
@@ -83,6 +85,9 @@ async function leerFilas(): Promise<Fila[]> {
     })
     .filter((x) => x.p.id);
 }
+
+/** Prendas con caché (sin precio: el precio se calcula al listar con la config vigente) */
+const leerPrendasCache = () => hojaSWR(HOJAS.prendas, async () => (await leerFilas()).map((x) => x.p));
 
 function limpiarCampo(c: Col, valor: unknown): string {
   const v = String(valor ?? '').trim();
@@ -129,9 +134,9 @@ function ajustarBailarinas(p: Prenda) {
 }
 
 export async function listarPrendas(): Promise<PrendaConPrecio[]> {
-  const [filas, cfg] = await Promise.all([leerFilas(), leerConfig()]);
-  return filas
-    .map(({ p }) => ({ ...p, precio: precioPrenda(p, cfg) }))
+  const [prendas, cfg] = await Promise.all([leerPrendasCache(), leerConfig()]);
+  return prendas
+    .map((p) => ({ ...p, precio: precioPrenda(p, cfg) }))
     .sort((a, b) => b.creado.localeCompare(a.creado));
 }
 
@@ -158,6 +163,7 @@ export async function crearPrenda(entrada: Record<string, unknown>): Promise<Pre
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [COLS.map((c) => p[c])] },
   });
+  invalidarHoja(HOJAS.prendas);
 
   const cfg = await leerConfig();
   return { ...p, precio: precioPrenda(p, cfg) };
@@ -179,6 +185,7 @@ export async function actualizarPrenda(id: string, cambios: Record<string, unkno
     valueInputOption: 'RAW',
     requestBody: { values: [COLS.map((c) => p[c])] },
   });
+  invalidarHoja(HOJAS.prendas);
 
   const cfg = await leerConfig();
   return { ...p, precio: precioPrenda(p, cfg) };
@@ -205,6 +212,7 @@ export async function eliminarPrenda(id: string): Promise<void> {
       }],
     },
   });
+  invalidarHoja(HOJAS.prendas);
 }
 
 /** Solo lo que ve el cliente: prendas activadas y los datos que necesita el catálogo (sin fechas internas) */

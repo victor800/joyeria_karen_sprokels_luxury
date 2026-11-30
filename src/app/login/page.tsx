@@ -68,12 +68,32 @@ const NUEVAS = [
   'tamano_manilla.jpeg',
 ];
 
-// Logos que SIEMPRE aparecen en la exhibición (en la raíz de public/).
-const LOGOS = ['hans.jpeg', 'logo-jks.jpeg'];
+/** Nombres base de los logos (sin extensión). Se busca la primera extensión que exista en public/. */
+const LOGO_PRINCIPAL = 'logo-jks';
+const LOGO_SECUNDARIO = 'hans';
+const EXT_LOGO = ['webp', 'png', 'jpeg', 'jpg', 'avif', 'svg'];
 
 /** Convierte carpeta + nombre en una URL válida (codifica espacios, "+", etc.). */
 const url = (carpeta: string, nombre: string) =>
   '/' + [carpeta, nombre].filter(Boolean).map(encodeURIComponent).join('/');
+
+/** Lee la raíz de public/ una sola vez. */
+function leerPublic(): string[] {
+  try {
+    return fs.readdirSync(path.join(process.cwd(), 'public'));
+  } catch {
+    return [];
+  }
+}
+
+/** Devuelve la URL del primer archivo "base.ext" que exista en public/, o null. */
+function encontrarLogo(raiz: string[], base: string): string | null {
+  for (const ext of EXT_LOGO) {
+    const nombre = `${base}.${ext}`;
+    if (raiz.includes(nombre)) return url('', nombre);
+  }
+  return null;
+}
 
 /**
  * Reúne las imágenes de la exhibición desde public/:
@@ -81,10 +101,9 @@ const url = (carpeta: string, nombre: string) =>
  *  2) las de la lista NUEVAS (en la raíz)
  *  3) cualquier imagen dentro de public/piezas/  ← lo más cómodo para agregar más en el futuro
  */
-function buscarPiezas(): { piezas: string[]; logos: string[] } {
+function buscarPiezas(raiz: string[], logos: string[]): string[] {
   try {
     const pub = path.join(process.cwd(), 'public');
-    const raiz = fs.readdirSync(pub);
 
     const numeradas = raiz
       .map((n) => ({ n, m: n.match(PIEZA) }))
@@ -105,11 +124,9 @@ function buscarPiezas(): { piezas: string[]; logos: string[] } {
       /* la carpeta public/piezas no existe: no pasa nada */
     }
 
-    const logos = LOGOS.filter((n) => raiz.includes(n)).map((n) => url('', n));
-    const piezas = Array.from(new Set([...numeradas, ...nuevas, ...enCarpeta])).filter((p) => !logos.includes(p));
-    return { piezas, logos };
+    return Array.from(new Set([...numeradas, ...nuevas, ...enCarpeta])).filter((p) => !logos.includes(p));
   } catch {
-    return { piezas: [], logos: [] };
+    return [];
   }
 }
 
@@ -120,7 +137,15 @@ async function AnioActual() {
 }
 
 export default function LoginPage() {
-  const { piezas, logos } = buscarPiezas();
+  const raiz = leerPublic();
+
+  // Logo real en disco (logo-jks.webp, .png, .jpeg...). Si no aparece, usa el de MARCA.
+  const logoJks = encontrarLogo(raiz, LOGO_PRINCIPAL);
+  const logoHans = encontrarLogo(raiz, LOGO_SECUNDARIO);
+  const logoMarca = logoJks ?? MARCA.logo;
+
+  const logos = [logoHans, logoJks].filter((l): l is string => Boolean(l));
+  const piezas = buscarPiezas(raiz, logos);
 
   return (
     <main className={`jks ${sans.variable} ${serif.variable}`}>
@@ -133,7 +158,7 @@ export default function LoginPage() {
           <header className="jks-cabecera">
             <div className="jks-marca">
               <span className="jks-sello">
-                <Image src={MARCA.logo} alt={MARCA.nombre} width={1536} height={1024} priority sizes="56px" />
+                <Image src={logoMarca} alt={MARCA.nombre} width={1536} height={1024} priority sizes="56px" />
               </span>
               <div className="jks-marca-texto">
                 <small>JOYERÍA JKS</small>
@@ -168,7 +193,7 @@ export default function LoginPage() {
             {/* Logo protagonista del panel de acceso */}
             <div className="jks-logo-panel">
               <span className="jks-logo-panel-sello">
-                <Image src={MARCA.logo} alt={MARCA.nombre} width={1536} height={1024} priority sizes="130px" />
+                <Image src={logoMarca} alt={MARCA.nombre} width={1536} height={1024} priority sizes="130px" />
               </span>
             </div>
 

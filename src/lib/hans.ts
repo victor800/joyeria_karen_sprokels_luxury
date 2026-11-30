@@ -1,6 +1,7 @@
-// 📁 RUTA: src/lib/hans.ts
+// 📁 RUTA: src/lib/hans.ts   (REEMPLAZA TODO EL ARCHIVO)
 import 'server-only';
 import { hojas, SHEET_ID } from '@/lib/google-sheets';
+import { hojaSWR, invalidarHoja, HOJAS } from '@/lib/cache-hojas';
 
 const ID_HOJA = () => process.env.GOOGLE_SHEET_ID_HANS || SHEET_ID();
 const ART = 'Hans_Articulos';
@@ -20,7 +21,7 @@ const TIPOS = ['menudeo', 'mayorista', 'ambos', 'tejida'];
 const letra = (n: number) => String.fromCharCode(64 + n); // 1 -> A
 const ULT = letra(COLS.length);
 
-async function asegurarPestana(nombre: string, encabezado: string[]) {
+async function verificarPestana(nombre: string, encabezado: string[]) {
   const api = hojas();
   const { data } = await api.spreadsheets.get({ spreadsheetId: ID_HOJA(), fields: 'sheets.properties.title' });
   if (!data.sheets?.some((s) => s.properties?.title === nombre)) {
@@ -42,19 +43,39 @@ async function asegurarPestana(nombre: string, encabezado: string[]) {
   }
 }
 
+/** Pestañas ya verificadas en este servidor: la verificación (2 lecturas) se hace UNA sola vez, no en cada lectura */
+const verificadas = new Map<string, Promise<void>>();
+
+function asegurarPestana(nombre: string, encabezado: string[]) {
+  const clave = `${ID_HOJA()}:${nombre}`;
+  let p = verificadas.get(clave);
+  if (!p) {
+    p = verificarPestana(nombre, encabezado).catch((e) => {
+      verificadas.delete(clave); // si falló, se vuelve a intentar la próxima vez
+      throw e;
+    });
+    verificadas.set(clave, p);
+  }
+  return p;
+}
+
 const filaAItem = (f: string[]): HansItem =>
   Object.fromEntries(COLS.map((c, i) => [c, String(f[i] ?? '')])) as HansItem;
 const itemAFila = (it: HansItem) => COLS.map((c) => it[c] ?? '');
 
+/** Lectura directa de Google (la usan las escrituras para tener el dato exacto) */
 async function leerTodo() {
   await asegurarPestana(ART, [...COLS]);
   const r = await hojas().spreadsheets.values.get({ spreadsheetId: ID_HOJA(), range: `${ART}!A2:${ULT}` });
   return (r.data.values ?? []).map((f) => filaAItem(f as string[])).filter((x) => x.id);
 }
 
+/** Con caché: para pantallas y dashboard */
 export async function listarHans() {
-  const items = await leerTodo();
-  return items.sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  return hojaSWR(HOJAS.hans, async () => {
+    const items = await leerTodo();
+    return items.sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  });
 }
 
 function limpiar(cuerpo: Record<string, unknown>) {
@@ -99,6 +120,7 @@ export async function crearHans(cuerpo: Record<string, unknown>) {
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [itemAFila(item)] },
   });
+  invalidarHoja(HOJAS.hans);
   return item;
 }
 
@@ -121,6 +143,7 @@ export async function actualizarHans(id: string, cuerpo: Record<string, unknown>
     valueInputOption: 'RAW',
     requestBody: { values: [itemAFila(nuevo)] },
   });
+  invalidarHoja(HOJAS.hans);
   return nuevo;
 }
 
@@ -136,6 +159,7 @@ export async function eliminarHans(id: string) {
       requests: [{ deleteDimension: { range: { sheetId: gid, dimension: 'ROWS', startIndex: fila - 1, endIndex: fila } } }],
     },
   });
+  invalidarHoja(HOJAS.hans);
 }
 
 export async function listarCategoriasHans() {
@@ -171,7 +195,7 @@ export async function crearCategoriaHans(nombre: string) {
 /* ---------- Configuración (precio del oro + tabla de piezas) en la hoja Hans_Config ---------- */
 export type HansConfig = { oro18: number; oro24: number; actualizado: string; piezas: unknown | null };
 
-export async function leerConfigHans(): Promise<HansConfig> {
+async function leerConfigHansFresca(): Promise<HansConfig> {
   await asegurarPestana(CFG, ['clave', 'valor']);
   const r = await hojas().spreadsheets.values.get({ spreadsheetId: ID_HOJA(), range: `${CFG}!A2:B` });
   const m = new Map<string, string>();
@@ -187,6 +211,10 @@ export async function leerConfigHans(): Promise<HansConfig> {
     actualizado: m.get('actualizado') || '',
     piezas,
   };
+}
+
+export async function leerConfigHans(): Promise<HansConfig> {
+  return hojaSWR(HOJAS.hansConfig, leerConfigHansFresca);
 }
 
 export async function guardarConfigHans(c: HansConfig) {
@@ -208,6 +236,7 @@ export async function guardarConfigHans(c: HansConfig) {
       ],
     },
   });
+  invalidarHoja(HOJAS.hansConfig);
 }
 
 /* ---------- Pedidos de Joyería Hans (hoja Hans_Pedidos) ---------- */
@@ -229,15 +258,19 @@ const filaAPedido = (f: string[]): HansPedido =>
   Object.fromEntries(PCOLS.map((c, i) => [c, String(f[i] ?? '')])) as HansPedido;
 const pedidoAFila = (p: HansPedido) => PCOLS.map((c) => p[c] ?? '');
 
+/** Lectura directa de Google (la usan las escrituras para tener el dato exacto) */
 async function leerPedidos() {
   await asegurarPestana(PED, [...PCOLS]);
   const r = await hojas().spreadsheets.values.get({ spreadsheetId: ID_HOJA(), range: `${PED}!A2:${PULT}` });
   return (r.data.values ?? []).map((f) => filaAPedido(f as string[])).filter((x) => x.id);
 }
 
+/** Con caché: para pantallas y dashboard */
 export async function listarPedidosHans() {
-  const p = await leerPedidos();
-  return p.sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  return hojaSWR(HOJAS.pedidos, async () => {
+    const p = await leerPedidos();
+    return p.sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  });
 }
 
 function limpiarPedido(cuerpo: Record<string, unknown>) {
@@ -299,6 +332,7 @@ export async function crearPedidoHans(cuerpo: Record<string, unknown>, web = fal
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [pedidoAFila(p)] },
   });
+  invalidarHoja(HOJAS.pedidos);
   return p;
 }
 
@@ -337,5 +371,6 @@ export async function actualizarPedidoHans(id: string, cuerpo: Record<string, un
     valueInputOption: 'RAW',
     requestBody: { values: [pedidoAFila(nuevo)] },
   });
+  invalidarHoja(HOJAS.pedidos);
   return nuevo;
 }

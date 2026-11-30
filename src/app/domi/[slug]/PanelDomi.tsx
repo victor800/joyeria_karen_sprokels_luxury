@@ -27,7 +27,7 @@ function Logos({ hero = false }: { hero?: boolean }) {
   const sizes = hero ? '(max-width: 600px) 88px, 132px' : '(max-width: 600px) 34vw, 168px';
   return (
     <div className={`dm-logos ${hero ? 'dm-logos-hero' : ''}`}>
-      <Image src="/logo-jks.jpeg" alt="Karen Sprockel's Luxury" width={lado} height={lado} quality={95} sizes={sizes} priority />
+      <Image src="/logo-jks.webp" alt="Karen Sprockel's Luxury" width={lado} height={lado} quality={95} sizes={sizes} priority />
       <Image src="/hans.jpeg" alt="Joyería Hans" width={lado} height={lado} quality={95} sizes={sizes} priority />
     </div>
   );

@@ -1,6 +1,5 @@
-// 📁 RUTA: src/lib/resumen-dashboard.ts   (ARCHIVO NUEVO)
+// 📁 RUTA: src/lib/resumen-dashboard.ts   (REEMPLAZA TODO EL ARCHIVO)
 import 'server-only';
-import { unstable_cache } from 'next/cache';
 import { listarPrendas } from '@/lib/prendas';
 import { listarHans, listarPedidosHans } from '@/lib/hans';
 import { leerConfig } from '@/lib/configuracion';
@@ -53,7 +52,13 @@ function cuando(iso: string): string {
 }
 const num = (v: unknown) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
 
-async function calcular(): Promise<Resumen> {
+/** Registra el motivo real del fallo en la terminal / logs de Vercel */
+function motivo(nombre: string, r: PromiseSettledResult<unknown>) {
+  if (r.status === 'rejected') console.error(`[dashboard] No se pudo leer "${nombre}":`, r.reason);
+}
+
+/** Las lecturas ya vienen con caché, reintentos y copia de respaldo (ver lib/cache-hojas.ts) */
+export async function obtenerResumen(): Promise<Resumen> {
   const fallos: string[] = [];
   const [rPrendas, rHans, rPedidos, rCfg] = await Promise.allSettled([
     listarPrendas(),
@@ -61,12 +66,16 @@ async function calcular(): Promise<Resumen> {
     listarPedidosHans(),
     leerConfig(),
   ]);
+  motivo('prendas', rPrendas);
+  motivo('artículos de Hans', rHans);
+  motivo('pedidos', rPedidos);
+  motivo('precios del oro', rCfg);
 
-  // Si una hoja falla, el resto del Inicio sigue funcionando
+  // Si una hoja falla (y no hay copia guardada), el resto del Inicio sigue funcionando
   const prendas = rPrendas.status === 'fulfilled' ? rPrendas.value : (fallos.push('prendas'), []);
   const articulos = rHans.status === 'fulfilled' ? rHans.value : (fallos.push('artículos de Hans'), []);
   const pedidos = rPedidos.status === 'fulfilled' ? rPedidos.value : (fallos.push('pedidos'), []);
-  const cfg = rCfg.status === 'fulfilled' ? (rCfg.value as unknown as Record<string, unknown>) : null;
+  const cfg = rCfg.status === 'fulfilled' ? (rCfg.value as Record<string, unknown>) : null;
   if (!cfg) fallos.push('precios del oro');
 
   const ahora = new Date();
@@ -174,9 +183,3 @@ async function calcular(): Promise<Resumen> {
     fallos,
   };
 }
-
-/** Las hojas de Google tienen límite de lecturas por minuto: el resumen se guarda 30 segundos */
-export const obtenerResumen = unstable_cache(calcular, ['resumen-dashboard'], {
-  revalidate: 30,
-  tags: ['dashboard-resumen'],
-});
