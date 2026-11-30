@@ -1,4 +1,4 @@
-// 📁 RUTA: src/app/t/[slug]/HansSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// 📁 RUTA: src/app/t/[slug]/HansSeccion.tsx   
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
