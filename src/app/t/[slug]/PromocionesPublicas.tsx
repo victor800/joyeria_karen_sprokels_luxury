@@ -57,8 +57,9 @@ function optimizar(url: string | undefined, w: number): string {
   try {
     const u = new URL(url, 'https://local.invalid');
     const remoto = u.hostname.endsWith(HOST_BLOB);
-    const local = u.hostname === 'local.invalid' && !u.search;
-    if (!remoto && !local) return url;
+    const localEstatico = u.hostname === 'local.invalid' && !u.search
+      && /\.(jpe?g|png|webp|avif)$/i.test(u.pathname);
+    if (!remoto && !localEstatico) return url;
     return `/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=72`;
   } catch {
     return url;
