@@ -1,8 +1,9 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
 // DISEÑO: terciopelo REAL con filtro SVG (pliegues diagonales con brillo y sombra, sin imágenes ni librerías)
-// en cada sección con un color distinto (hero esmeralda, colecciones verde bosque, taller vino, vitrina zafiro,
-// pie verde casi negro) + tipografía premium (Playfair Display para títulos, Jost para texto).
+// en cada sección con un color distinto (hero esmeralda, colecciones verde bosque, taller vino, vitrina zafiro)
+// + FOTO /terciopelo.jepg (carpeta public) como fondo del hero y del pie de página.
+// Tipografía premium (Playfair Display para títulos, Jost para texto).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -52,6 +53,9 @@ type Params = { params: Promise<{ slug: string }> };
    CONSTANTES DE LA MARCA
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
+/** Foto de terciopelo que está en /public (hero y pie). OJO: el nombre debe coincidir EXACTO con el archivo.
+ *  Tu archivo se llama "terciopelo.jepg". Recomendado: renombrarlo a "terciopelo.jpeg" y cambiar aquí la extensión. */
+const FOTO_TERCIOPELO = '/terciopelo.jepg';
 /** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
 const HERO_VIDEO_MOVIL = '/sprokel-web.mp4';
@@ -566,16 +570,17 @@ body { margin: 0; background: #030c08; }
 .mw-vit-piso { position: absolute; bottom: 4px; width: 66%; height: 26px; border-radius: 50%; z-index: 0; background: radial-gradient(ellipse, rgba(0,0,0,.65), transparent 70%); filter: blur(4px); animation: mw-sombra 14s ease-in-out infinite; }
 @keyframes mw-sombra { 0%,100% { transform: scaleX(.9); } 50% { transform: scaleX(1.05); } }
 
-/* ───────── 9. PIE: terciopelo verde casi negro ───────── */
+/* ───────── 9. PIE: FOTO terciopelo de fondo ───────── */
 .mw-pie { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; border-top: 1px solid rgba(224,183,63,.25); scroll-margin-top: 68px; background: #020805; }
-.mw-pie::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(2,8,5,.35), transparent 30%, rgba(2,8,5,.5)); }
+.mw-pie .pie-fondo { object-fit: cover; object-position: center; z-index: -2; filter: brightness(.55) saturate(1); }
+.mw-pie::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(2,8,5,.45), rgba(2,8,5,.15) 35%, rgba(2,8,5,.7)); }
 .mw-pie .mw-wrap { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.3fr; gap: 30px; padding-top: 52px; padding-bottom: 30px; }
-.mw-pie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13.5px; font-weight: 300; color: #b4c3b9; }
+.mw-pie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13.5px; font-weight: 300; color: #c9d6ce; }
 .mw-pie ul a { transition: color .2s; } .mw-pie ul a:hover { color: var(--o3); }
-.mw-pie p { font-family: ${ff}, Georgia, serif; font-style: italic; font-size: 15px; color: #b4c3b9; line-height: 1.65; margin: 14px 0 0; max-width: 280px; }
+.mw-pie p { font-family: ${ff}, Georgia, serif; font-style: italic; font-size: 15px; color: #d0dcd4; line-height: 1.65; margin: 14px 0 0; max-width: 280px; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
 .mw-wa { display: inline-flex; border: 1px solid var(--o2); color: #f4efdc !important; padding: 11px 20px; font-size: 11.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; margin-top: 14px; transition: .25s; }
 .mw-wa:hover { background: var(--o2); color: #1a1405 !important; }
-.mw-copy { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 28px; border-top: 1px solid rgba(224,183,63,.14); padding: 16px 28px; text-align: center; font-size: 12px; font-weight: 300; letter-spacing: .04em; color: #7f9488; }
+.mw-copy { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 28px; border-top: 1px solid rgba(224,183,63,.14); padding: 16px 28px; text-align: center; font-size: 12px; font-weight: 300; letter-spacing: .04em; color: #9fb3a6; background: rgba(2,8,5,.35); }
 .mw-copy a { color: #c5d0c8; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(224,183,63,.55); transition: color .2s; }
 .mw-copy a:hover { color: var(--o3); }
 .mw-copy b { color: var(--o3); font-weight: 600; letter-spacing: .08em; }
@@ -775,7 +780,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; z-index: 3;
   background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
 
-  /* Foto de terciopelo de fondo + degradado para dar profundidad y legibilidad */
+/* Foto de terciopelo de fondo + degradado para dar profundidad y legibilidad */
 .hx-fondo { object-fit: cover; object-position: 50% 42%; z-index: -2; }
 .hx-vel { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
@@ -1073,10 +1078,10 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
       </header>
 
-      {/* ───── Hero: terciopelo esmeralda + palabra gigante + joya + tarjetas de cristal ───── */}
+      {/* ───── Hero: foto de terciopelo + palabra gigante + joya + tarjetas de cristal ───── */}
       <section className="hx" id="inicio">
-        <Image className="hx-fondo" src="/terciopelo.jpeg" alt="" fill priority sizes="100vw" quality={70} aria-hidden />
-<div className="hx-vel" aria-hidden />
+        <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={70} aria-hidden />
+        <div className="hx-vel" aria-hidden />
         <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
         <div className="hx-luz" aria-hidden />
 
@@ -1206,9 +1211,9 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
       </section>
 
-      {/* ───── Pie (terciopelo verde casi negro) ───── */}
+      {/* ───── Pie (FOTO terciopelo de /public como fondo) ───── */}
       <footer className="mw-pie" id="contacto">
-        <Terciopelo id="pie" tono="pie" semilla={31} ang={-12} />
+        <Image className="pie-fondo" src={FOTO_TERCIOPELO} alt="" fill sizes="100vw" quality={70} aria-hidden />
         <div className="mw-wrap">
           <div className="mw-pie-marca">
             <a className="mw-marca" href="#inicio">{logo}<span>{nombre}</span></a>
