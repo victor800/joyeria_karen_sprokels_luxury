@@ -159,7 +159,7 @@ function Detalle({ x, wa, liked, onLike, onClose, onAdd }: { x: HansPub; wa: str
   );
 }
 
-/* ---------- Rueda de piezas (igual a la del catálogo, con el disco a la DERECHA) ---------- */
+/* ---------- Rueda de piezas (disco a la DERECHA) ---------- */
 type Geo = { w: number; h: number; cx: number; r1: number; r2: number; paso: number; hueco: number };
 /* r1 = radio del disco, r2 = radio exterior, paso = grados por foto. cx > w deja medio disco fuera, como en el catálogo */
 const GEO: Geo = { w: 400, h: 520, cx: 435, r1: 210, r2: 445, paso: 40, hueco: 8 };
@@ -269,6 +269,20 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
   const slots = Array.from({ length: 9 }, (_, i) => centro - 4 + i).filter((k) => Math.abs((k - pos) * g.paso) < 135);
   const etiquetas = ['todas', ...cats];
 
+  /* datos de la ficha lateral */
+  const base = activo ? modoBase(activo) : 'menudeo';
+  const agotado = !!activo && activo.stock <= 0;
+  const pocas = !!activo && activo.stock > 0 && activo.stock <= 5;
+  const specs: [string, string][] = activo
+    ? [
+        ['Tipo de pieza', catDe(activo)],
+        ['Venta', tipoTxt(activo)],
+        ...(activo.material ? [['Material', activo.material] as [string, string]] : []),
+        ...(activo.oro ? [['Oro', `${activo.oro}${activo.gramos ? ` · ${activo.gramos} g` : ''}`] as [string, string]] : []),
+        ['Disponibles', activo.stock > 0 ? `${activo.stock}` : 'Agotado por ahora'],
+      ]
+    : [];
+
   return (
     <div className="hx-disc">
       <div className="hw" ref={caja}
@@ -367,42 +381,68 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
       </div>
 
       {activo ? (
-        <div className="hx-foco">
-          <button type="button" className="hx-nav" aria-label="Pieza anterior" disabled={n < 2} onClick={() => mover(-1)}>‹</button>
-          <div className="hx-info">
-            <small>{activo.codigo} · {actual + 1} de {n}</small>
+        <article className="hx-foco" aria-live="polite">
+          <div className="hx-top">
+            <span className="hh-cod">{activo.codigo}</span>
+            <div className="hx-ctl">
+              <span className="hx-cont"><b>{String(actual + 1).padStart(2, '0')}</b> / {String(n).padStart(2, '0')}</span>
+              <button type="button" className="hx-nav" aria-label="Pieza anterior" disabled={n < 2} onClick={() => mover(-1)}>‹</button>
+              <button type="button" className="hx-nav" aria-label="Pieza siguiente" disabled={n < 2} onClick={() => mover(1)}>›</button>
+            </div>
+          </div>
+
+          <div className="hx-cuerpo" key={activo.id}>
+            <div className="hx-pills">
+              {agotado ? <span className="hh-pill off">Agotado</span> : pocas ? <span className="hh-pill">Últimas {activo.stock}</span> : activo.oro ? <span className="hh-pill">Oro {activo.oro}</span> : null}
+              <span className="hh-pill soft">{catDe(activo)}</span>
+            </div>
             <h4>{activo.nombre}</h4>
-            <p className="hx-precio">
-              <b>{cop(precioDe(activo, modoBase(activo)))}</b>
-              {hayMenudeo(activo) && hayMayor(activo) && activo.mayorista > 0 && (
-                <em>Mayor {cop(activo.mayorista)}{activo.minMayorista > 0 ? ` · desde ${activo.minMayorista} u.` : ''}</em>
+            {activo.descripcion && <p className="hx-desc">{activo.descripcion}</p>}
+
+            <div className="hx-pre">
+              {hayMenudeo(activo) && (
+                <div className="hx-pre-main">
+                  <span>{activo.tipo === 'tejida' ? 'Precio' : 'Individual'}</span>
+                  <b>{cop(precioDe(activo, 'menudeo'))}</b>
+                </div>
               )}
-              {!hayMenudeo(activo) && activo.minMayorista > 0 && <em>Mínimo {activo.minMayorista} unidades</em>}
-            </p>
-            <div className="hh-btns">
+              {hayMayor(activo) && (
+                <div className={hayMenudeo(activo) ? 'hx-pre-may' : 'hx-pre-main'}>
+                  <span>Al por mayor</span>
+                  <b>{cop(activo.mayorista)}</b>
+                  {activo.minMayorista > 0 && <em>desde {activo.minMayorista} unidades</em>}
+                </div>
+              )}
+            </div>
+
+            <dl className="hx-spec">
+              {specs.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
+            </dl>
+          </div>
+
+          <div className="hx-acc">
+            <button type="button" className="hh-b big" disabled={agotado || precioDe(activo, base) <= 0} onClick={() => onAdd(activo, base)}>
+              <IcoBolsa /> {agotado ? 'Agotado' : base === 'mayorista' && activo.minMayorista > 1 ? `Agregar ${activo.minMayorista} u.` : 'Agregar al pedido'}
+            </button>
+            <div className="hx-acc2">
               <button type="button" className="hh-b ghost" onClick={() => onVer(activo)}>Ver más</button>
-              <button type="button" className="hh-b" disabled={activo.stock <= 0 || precioDe(activo, modoBase(activo)) <= 0}
-                onClick={() => onAdd(activo, modoBase(activo))}>
-                <IcoBolsa /> {activo.stock <= 0 ? 'Agotado' : 'Agregar'}
-              </button>
+              {hayMenudeo(activo) && hayMayor(activo) && (
+                <button type="button" className="hh-b ghost" disabled={agotado || precioDe(activo, 'mayorista') <= 0} onClick={() => onAdd(activo, 'mayorista')}>
+                  Mayor{activo.minMayorista > 1 ? ` (${activo.minMayorista} u.)` : ''}
+                </button>
+              )}
               <button type="button" className={`hh-b ghost hh-ico hh-like${liked(activo.codigo) ? ' on' : ''}`} aria-pressed={liked(activo.codigo)} aria-label="Me gusta" onClick={() => onLike(activo.codigo)}>
                 <IcoCorazon on={liked(activo.codigo)} />
               </button>
             </div>
           </div>
-          <button type="button" className="hx-nav" aria-label="Pieza siguiente" disabled={n < 2} onClick={() => mover(1)}>›</button>
-        </div>
+        </article>
       ) : (
-        <p className="hh-vacio">No hay piezas en este tipo todavía.</p>
+        <p className="hh-vacio hx-foco-vacio">No hay piezas en este tipo todavía.</p>
       )}
     </div>
   );
 }
-
-
-
-
-
 
 /* ---------- Carrito de Hans + pedido ---------- */
 type Form = { cliente: string; telefono: string; email: string; zona: string; barrio: string; direccion: string; metodo_pago: string; notas: string; hp: string };
@@ -623,74 +663,96 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
     <>
       <section id="hans" className="hx">
         <style>{`
-          .hx { --o: #b08d3c; --o2: #e0b73f; --o3: #f3d77a; position: relative; color: #f4efdc; padding: 56px 20px 64px; background: radial-gradient(ellipse at 78% 40%, rgba(20,100,64,.45), transparent 60%), linear-gradient(180deg, #04120c, #072219 55%, #030a07); }
-          .hx-in { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 48px; align-items: center; }
+          .hx { --o: #b08d3c; --o2: #e0b73f; --o3: #f3d77a; position: relative; color: #f4efdc; padding: 72px 28px 84px; background: radial-gradient(ellipse at 28% 45%, rgba(20,100,64,.5), transparent 60%), radial-gradient(ellipse at 90% 100%, rgba(224,183,63,.07), transparent 55%), linear-gradient(180deg, #04120c, #072219 55%, #030a07); }
 
-          /* Texto del hero */
-          .hx-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
-          .hx-logo { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 2px solid var(--o2); box-shadow: 0 0 0 5px rgba(224,183,63,.14), 0 10px 26px rgba(0,0,0,.5); background: #000; }
-          .hx-tag { font-size: 12px; letter-spacing: .16em; color: var(--o2); }
-          .hx-h { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(44px, 6vw, 76px); line-height: 1.02; color: #fff; }
-          .hx-p { margin: 0; max-width: 42ch; font-size: 15px; line-height: 1.65; color: #c5d0c8; }
-          .hx-cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
-          .hx-cta .hh-b { flex: 0 0 auto; padding: 0 22px; }
-          .hx-pista { margin: 6px 0 0; font-size: 12.5px; color: #8fa397; }
+          /* Escenario: rueda grande a la izquierda, marca + ficha a la derecha */
+          .hx-in { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: clamp(36px, 5vw, 84px); align-items: start; }
+          .hx-vis, .hx-disc { display: contents; }
+          .hw { grid-column: 1; grid-row: 1 / -1; align-self: center; }
+          .hx-txt { grid-column: 2; grid-row: 2; }
+          .hx-foco, .hx-foco-vacio { grid-column: 2; grid-row: 3; margin-top: 34px; }
 
-          /* Dial (sin marco) */
-          .hx-disc { width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-         
-          .hx-foco { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
-          .hx-nav { width: 44px; height: 44px; padding: 0 0 3px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 26px; line-height: 1; color: var(--o2); background: rgba(3,12,8,.6); border: 1px solid rgba(224,183,63,.5); }
+          /* Marca */
+          .hx-txt { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 22px; row-gap: 12px; align-items: center; }
+          .hx-logo { grid-row: 1 / span 2; width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 2px solid var(--o2); box-shadow: 0 0 0 5px rgba(224,183,63,.14), 0 10px 26px rgba(0,0,0,.5); background: #000; }
+          .hx-tag { align-self: end; font-size: 12px; letter-spacing: .16em; color: var(--o2); }
+          .hx-h { align-self: start; margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(40px, 4.4vw, 62px); line-height: 1; color: #fff; }
+          .hx-p { grid-column: 1 / -1; margin: 6px 0 0; max-width: 52ch; font-size: 15px; line-height: 1.65; color: #c5d0c8; }
+          .hx-cta { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
+          .hx-cta .hh-b { flex: 0 0 auto; padding: 0 24px; }
+
+          /* Ficha de la pieza */
+          .hx-foco { position: relative; display: flex; flex-direction: column; gap: 20px; padding: 26px 28px 28px; border-radius: 22px; border: 1px solid rgba(224,183,63,.32);
+            background: linear-gradient(165deg, rgba(16,58,40,.78), rgba(4,14,10,.94) 70%); box-shadow: 0 30px 70px rgba(0,0,0,.45), inset 0 1px 0 rgba(243,215,122,.14); }
+          .hx-foco::before { content: ""; position: absolute; left: 28px; right: 28px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
+          .hx-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+          .hx-ctl { display: flex; align-items: center; gap: 8px; }
+          .hx-cont { margin-right: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: .06em; color: #93a09a; }
+          .hx-cont b { color: var(--o3); font-weight: 600; }
+          .hx-nav { width: 42px; height: 42px; padding: 0 0 3px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 24px; line-height: 1; color: var(--o2); background: rgba(3,12,8,.6); border: 1px solid rgba(224,183,63,.5); transition: background .2s, color .2s; }
           .hx-nav:hover:not(:disabled) { background: var(--o2); color: #1a1405; }
           .hx-nav:disabled { opacity: .3; cursor: not-allowed; }
           .hx-nav:focus-visible { outline: 2px solid var(--o3); outline-offset: 2px; }
-          .hx-info { text-align: center; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-          .hx-info small { font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: .06em; color: #93a09a; }
-          .hx-info h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.15; color: #fff; overflow-wrap: anywhere; }
-          .hx-precio { margin: 0; }
-          .hx-precio b { display: block; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700; font-size: 22px; color: var(--o3); font-variant-numeric: lining-nums tabular-nums; }
-          .hx-precio em { display: block; font-style: normal; font-size: 12px; color: #9fb1a5; margin-top: 2px; }
-          .hx-info .hh-btns { justify-content: center; margin-top: 4px; }
-          .hx-info .hh-b { flex: 1 1 110px; }
-          .hx-info .hh-ico { flex: 0 0 44px; padding: 0; }
 
-          .hx-disc { max-width: 480px; }
+          .hx-cuerpo { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: hx-cambia .45s cubic-bezier(.2,.7,.2,1) both; }
+          @keyframes hx-cambia { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+          .hx-pills { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
+          .hx-foco h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(30px, 3vw, 42px); line-height: 1.08; color: #fff; overflow-wrap: anywhere; }
+          .hx-desc { margin: 0; max-width: 56ch; font-size: 14.5px; line-height: 1.65; color: #c5d0c8; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* ══ RUEDA DE HANS (igual a la del catálogo, disco a la derecha) ══ */
-.hw { position: relative; width: 100%; color: #ece7d4; }
-.hw-escena { position: relative; width: 100%; overflow: hidden; container-type: inline-size; border-radius: 20px; border: 1px solid rgba(224,183,63,.22);
-  background: radial-gradient(ellipse 45% 70% at 85% 50%, rgba(15,95,59,.38), transparent 75%), #08110d; box-shadow: 0 30px 70px rgba(0,0,0,.45); }
-.hw-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; outline: none; }
-.hw-svg:active { cursor: grabbing; }
-.hw-svg:focus-visible { outline: 2px solid #e0b73f; outline-offset: -3px; border-radius: 20px; }
-.hw-disco-fondo { fill: rgba(3,12,8,.55); pointer-events: none; }
-.hw-aro { fill: none; stroke: rgba(224,183,63,.28); stroke-width: 1; pointer-events: none; }
-.hw-aro.puntos { stroke: rgba(224,183,63,.45); stroke-dasharray: 2 13; stroke-width: 2; stroke-linecap: round; }
-.hw-seg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.hw-seg.vacio { cursor: default; }
-.hw-fondo { fill: #12241b; stroke: none; }
-.hw-img { transform-box: fill-box; transform-origin: center; transition: transform .6s cubic-bezier(.2,.7,.2,1); -webkit-user-drag: none; }
-.hw-seg:hover .hw-img { transform: scale(1.07); }
-.hw-gema { fill: none; stroke: rgba(240,214,128,.25); stroke-width: 1; }
-.hw-sombra { fill: #030a07; stroke: none; pointer-events: none; }
-.hw-borde { fill: none; stroke: #e0b73f; pointer-events: none; }
+          .hx-pre { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+          .hx-pre > div { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); }
+          .hx-pre .hx-pre-main { border-color: rgba(224,183,63,.5); background: linear-gradient(160deg, rgba(224,183,63,.16), rgba(224,183,63,.04)); }
+          .hx-pre span { display: block; font-size: 12px; color: #a9b8ad; margin-bottom: 4px; }
+          .hx-pre b { display: block; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; color: var(--o3); font-variant-numeric: lining-nums tabular-nums; }
+          .hx-pre .hx-pre-may b { font-size: 21px; color: #e8ecd9; }
+          .hx-pre em { display: block; margin-top: 4px; font-style: normal; font-size: 12px; color: #9fb1a5; }
 
-.hw-disco { position: absolute; right: 1.5%; top: 50%; transform: translateY(-50%); width: 34%; max-height: 92%; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
-.hw-disco > * { pointer-events: auto; }
-.hw-logo { width: 12cqw; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1.5px solid #e0b73f; flex: 0 0 auto; background: #000; }
-.hw-raya { width: 70%; height: 1px; flex: 0 0 auto; margin: 2.6cqw 0; background: linear-gradient(90deg, transparent, #e0b73f, transparent); }
-.hw-disco h3 { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300; font-size: 6cqw; letter-spacing: .14em; margin-right: -.14em; text-transform: uppercase; color: #fbf6e6; line-height: 1.1; }
-.hw-disco > small { margin-top: 3px; font-family: var(--serif), Georgia, serif; font-variant: small-caps; font-size: clamp(11px, 3.4cqw, 16px); letter-spacing: .08em; color: #e9c552; }
-.hw-cats { list-style: none; margin: 0; padding: 0 2px; width: 100%; max-height: 62cqw; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(224,183,63,.4) transparent; }
-.hw-cats button { position: relative; width: 100%; display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 3px; padding: 1.7cqw 0; border: 0; background: none; cursor: pointer;
-  font-family: var(--serif), Georgia, serif; font-size: clamp(12.5px, 3.8cqw, 16px); line-height: 1.2; color: #aebdb3; transition: color .2s; }
-.hw-cats button sup { font: 600 9.5px/1 system-ui, sans-serif; color: #6f8277; }
-.hw-cats button:hover { color: #fbf6e6; }
-.hw-cats button[aria-pressed="true"] { color: #f0d680; }
-.hw-cats button[aria-pressed="true"]::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: 1px; height: 1px; background: #e0b73f; }
-.hw-pista { margin: 10px 0 0; text-align: center; font-size: 11.5px; color: #7f9086; }
-@media (max-width: 600px) { .hw-escena { width: calc(100% + 16px); margin: 0 -8px; border-radius: 18px; } }
-@media (prefers-reduced-motion: reduce) { .hw-img { transition: none; } }
+          .hx-spec { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; font-size: 13px; }
+          .hx-spec div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+          .hx-spec dt { color: #93a09a; white-space: nowrap; }
+          .hx-spec dd { margin: 0; text-align: right; color: #e8ede9; overflow-wrap: anywhere; }
+
+          .hx-acc { display: grid; gap: 10px; }
+          .hx-acc .hh-b.big { min-height: 54px; }
+          .hx-acc2 { display: flex; gap: 10px; }
+          .hx-acc2 .hh-b { flex: 1 1 0; }
+          .hx-acc2 .hh-ico { flex: 0 0 48px; padding: 0; }
+          .hx-foco-vacio { text-align: center; }
+
+          /* ══ RUEDA DE HANS (disco a la derecha) ══ */
+          .hw { position: relative; width: 100%; color: #ece7d4; }
+          .hw-escena { position: relative; width: 100%; overflow: hidden; container-type: inline-size; border-radius: 24px; border: 1px solid rgba(224,183,63,.22);
+            background: radial-gradient(ellipse 45% 70% at 85% 50%, rgba(15,95,59,.38), transparent 75%), #08110d; box-shadow: 0 40px 90px rgba(0,0,0,.5); }
+          .hw-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; outline: none; }
+          .hw-svg:active { cursor: grabbing; }
+          .hw-svg:focus-visible { outline: 2px solid #e0b73f; outline-offset: -3px; border-radius: 24px; }
+          .hw-disco-fondo { fill: rgba(3,12,8,.55); pointer-events: none; }
+          .hw-aro { fill: none; stroke: rgba(224,183,63,.28); stroke-width: 1; pointer-events: none; }
+          .hw-aro.puntos { stroke: rgba(224,183,63,.45); stroke-dasharray: 2 13; stroke-width: 2; stroke-linecap: round; }
+          .hw-seg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+          .hw-seg.vacio { cursor: default; }
+          .hw-fondo { fill: #12241b; stroke: none; }
+          .hw-img { transform-box: fill-box; transform-origin: center; transition: transform .6s cubic-bezier(.2,.7,.2,1); -webkit-user-drag: none; }
+          .hw-seg:hover .hw-img { transform: scale(1.07); }
+          .hw-gema { fill: none; stroke: rgba(240,214,128,.25); stroke-width: 1; }
+          .hw-sombra { fill: #030a07; stroke: none; pointer-events: none; }
+          .hw-borde { fill: none; stroke: #e0b73f; pointer-events: none; }
+
+          .hw-disco { position: absolute; right: 1.5%; top: 50%; transform: translateY(-50%); width: 34%; max-height: 92%; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+          .hw-disco > * { pointer-events: auto; }
+          .hw-logo { width: 12cqw; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1.5px solid #e0b73f; flex: 0 0 auto; background: #000; }
+          .hw-raya { width: 70%; height: 1px; flex: 0 0 auto; margin: 2.6cqw 0; background: linear-gradient(90deg, transparent, #e0b73f, transparent); }
+          .hw-disco h3 { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300; font-size: 6cqw; letter-spacing: .14em; margin-right: -.14em; text-transform: uppercase; color: #fbf6e6; line-height: 1.1; }
+          .hw-disco > small { margin-top: 3px; font-family: var(--serif), Georgia, serif; font-variant: small-caps; font-size: clamp(11px, 3.4cqw, 18px); letter-spacing: .08em; color: #e9c552; }
+          .hw-cats { list-style: none; margin: 0; padding: 0 2px; width: 100%; max-height: 62cqw; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(224,183,63,.4) transparent; }
+          .hw-cats button { position: relative; width: 100%; display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 3px; padding: 1.7cqw 0; border: 0; background: none; cursor: pointer;
+            font-family: var(--serif), Georgia, serif; font-size: clamp(12.5px, 3.8cqw, 19px); line-height: 1.2; color: #aebdb3; transition: color .2s; }
+          .hw-cats button sup { font: 600 9.5px/1 system-ui, sans-serif; color: #6f8277; }
+          .hw-cats button:hover { color: #fbf6e6; }
+          .hw-cats button[aria-pressed="true"] { color: #f0d680; }
+          .hw-cats button[aria-pressed="true"]::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: 1px; height: 1px; background: #e0b73f; }
+          .hw-pista { margin: 12px 0 0; text-align: center; font-size: 12px; color: #7f9086; }
 
           /* ===== Botones, galería, pastillas (compartidos) ===== */
           .hh-gal { position: relative; aspect-ratio: 1; background: #07241a; overflow: hidden; }
@@ -801,19 +863,25 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             .hc-aviso { bottom: calc(158px + env(safe-area-inset-bottom)); }
           }
 
-          /* Móvil: texto arriba, dial a todo el ancho, popups tipo hoja inferior */
-          @media (max-width: 900px) {
-            .hx { padding: 36px 14px 48px; }
-            .hx-in { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-            .hx-txt { align-items: center; text-align: center; }
-            .hx-p { max-width: 36ch; }
+          /* Tablet y móvil: marca arriba, rueda a todo el ancho, ficha debajo */
+          @media (max-width: 1000px) {
+            .hx { padding: 44px 16px 56px; }
+            .hx-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 26px; }
+            .hx-txt { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; row-gap: 10px; }
+            .hx-logo { grid-row: auto; width: 80px; height: 80px; }
+            .hx-tag, .hx-h { align-self: auto; }
+            .hx-p { max-width: 38ch; }
             .hx-cta { justify-content: center; }
+            .hw { grid-column: 1; grid-row: 2; max-width: 620px; justify-self: center; }
+            .hx-foco, .hx-foco-vacio { grid-column: 1; grid-row: 3; margin-top: 0; max-width: 620px; justify-self: center; width: 100%; }
           }
           @media (max-width: 760px) {
-            .hx-logo { width: 80px; height: 80px; }
-            .hx-foco { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 6px; }
-            .hx-nav { width: 40px; height: 40px; }
-            .hx-info h4 { font-size: 22px; }
+            .hw-escena { width: calc(100% + 16px); margin: 0 -8px; border-radius: 18px; }
+            .hx-foco { padding: 20px 18px 22px; gap: 16px; }
+            .hx-foco::before { left: 18px; right: 18px; }
+            .hx-foco h4 { font-size: 28px; }
+            .hx-pre b { font-size: 24px; }
+            .hx-spec { grid-template-columns: 1fr; }
             .hh-modal { padding: 0; align-items: end; }
             .hh-hoja { grid-template-columns: 1fr; max-height: 92vh; border-radius: 20px 20px 0 0; animation-name: hh-sheet; }
             @keyframes hh-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -827,8 +895,8 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             .hc-g { grid-template-columns: 1fr; }
           }
           @media (prefers-reduced-motion: reduce) {
-            .hh-hoja, .hc-hoja, .hc-fab, .hc-aviso { animation: none; }
-            
+            .hh-hoja, .hc-hoja, .hc-fab, .hc-aviso, .hx-cuerpo { animation: none; }
+            .hw-img { transition: none; }
           }
         `}</style>
 
@@ -837,7 +905,7 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="hx-logo" src={LOGO_HANS} alt="Joyería Hans" />
             <span className="hx-tag">Mayor y menudeo</span>
-            <h2 className="hx-h">Joyería<br />Hans</h2>
+            <h2 className="hx-h">Joyería Hans</h2>
             <p className="hx-p">Pulseras y joyas para llevar una pieza o surtir tu negocio. Compra al detal o al por mayor.</p>
             <div className="hx-cta">
               {wa !== '#' && (
@@ -847,26 +915,25 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
                 <button type="button" className="hh-b ghost" onClick={() => setCarrito(true)}><IcoBolsa /> Mi pedido ({uds})</button>
               )}
             </div>
-            <p className="hx-pista">Elige el tipo en el disco, gira la rueda y toca una pieza.</p>
           </div>
 
           <div className="hx-vis">
             {items.length === 0 ? (
               <p className="hh-vacio">Muy pronto: nuestro catálogo de Hans.</p>
             ) : (
-             <Disco
-  key={cat}
-  lista={lista}
-  cats={cats}
-  cat={cat}
-  setCat={setCat}
-  conteo={(c) => (c === 'todas' ? items.length : items.filter((x) => catDe(x) === c).length)}
-  quieto={!!ver || carrito}
-  liked={gusta}
-  onLike={alternarLike}
-  onVer={setVer}
-  onAdd={agregar}
-/>
+              <Disco
+                key={cat}
+                lista={lista}
+                cats={cats}
+                cat={cat}
+                setCat={setCat}
+                conteo={(c) => (c === 'todas' ? items.length : items.filter((x) => catDe(x) === c).length)}
+                quieto={!!ver || carrito}
+                liked={gusta}
+                onLike={alternarLike}
+                onVer={setVer}
+                onAdd={agregar}
+              />
             )}
           </div>
         </div>

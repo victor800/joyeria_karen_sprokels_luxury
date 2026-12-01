@@ -775,6 +775,18 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; z-index: 3;
   background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
 
+  /* Foto de terciopelo de fondo + degradado para dar profundidad y legibilidad */
+.hx-fondo { object-fit: cover; object-position: 50% 42%; z-index: -2; }
+.hx-vel { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(2,8,5,.62) 0%, rgba(2,8,5,.15) 38%, rgba(2,8,5,.32) 68%, rgba(2,8,5,.9) 100%),
+    linear-gradient(90deg, rgba(2,8,5,.55) 0%, transparent 30%, transparent 70%, rgba(2,8,5,.55) 100%),
+    radial-gradient(ellipse 60% 55% at 50% 45%, rgba(20,100,64,.28), transparent 75%); }
+@media (max-width: 860px) {
+  .hx-fondo { object-position: 58% 50%; }
+  .hx-vel { background: linear-gradient(180deg, rgba(2,8,5,.6) 0%, rgba(2,8,5,.25) 35%, rgba(2,8,5,.4) 65%, rgba(2,8,5,.92) 100%); }
+}
+
 .hx-giant { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
 .hx-giant span { display: block; white-space: nowrap;
@@ -1063,7 +1075,8 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero: terciopelo esmeralda + palabra gigante + joya + tarjetas de cristal ───── */}
       <section className="hx" id="inicio">
-        <Terciopelo id="hx" tono="esmeralda" semilla={11} ang={-18} />
+        <Image className="hx-fondo" src="/terciopelo.jpeg" alt="" fill priority sizes="100vw" quality={70} aria-hidden />
+<div className="hx-vel" aria-hidden />
         <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
         <div className="hx-luz" aria-hidden />
 
