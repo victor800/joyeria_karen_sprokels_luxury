@@ -55,7 +55,7 @@ type Params = { params: Promise<{ slug: string }> };
 const MARCA = "Karen Sprockel's";
 /** Foto de terciopelo que está en /public (hero y pie). OJO: el nombre debe coincidir EXACTO con el archivo.
  *  Tu archivo se llama "terciopelo.jepg". Recomendado: renombrarlo a "terciopelo.jpeg" y cambiar aquí la extensión. */
-const FOTO_TERCIOPELO = '/terciopelo.jepg';
+const FOTO_TERCIOPELO = '/terciopelo.jpeg';
 /** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
 const HERO_VIDEO_MOVIL = '/sprokel-web.mp4';
