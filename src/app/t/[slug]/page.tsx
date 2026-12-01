@@ -1,17 +1,17 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: los datos salen de la caché (src/lib/tienda-datos.ts) y se leen en paralelo; la página se sirve estática y se refresca sola cada 60 s.
-// Rendimiento: posters/fotos en WebP, logos y mosaico con next/image, primer poster precargado,
-// secciones de abajo con content-visibility, chispas solo en el hero y sin animaciones/blur pesados en móvil (mejora INP).
+// Rendimiento: posters/fotos en WebP, logos y mosaico con next/image, secciones de abajo con content-visibility
+// y sin animaciones/blur pesados en móvil (mejora INP).
+// HERO NUEVO: degradado verde + palabra gigante de fondo + foto recortada de la mano con la joya + tarjetas de cristal. Sin video.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import { preload } from 'react-dom';
 import { Playfair_Display } from 'next/font/google';
 import { configTienda, prendasTienda, hansTienda, promosTienda, slugTienda } from '@/lib/tienda-datos';
 import CatalogoPublico, { CarritoHeader } from './CatalogoPublico';
 import { normalizarPrendas } from '@/lib/prendas-publicas';   // la misma lógica de precios la usa /api/pedido-web
 import { parseZonas, valorDomicilio } from '@/lib/zonas';      // zonas y domicilio de la hoja Configuración
-import HeroRueda from './HeroRueda';
+import HeroVideo from './HeroVideo';   // video del hero (cliente, mínimo)
 import BienvenidaUnaVez from './BienvenidaUnaVez';   // la bienvenida solo sale en la primera visita (cookie)
 import PromocionesPublicas, { type PromoP } from './PromocionesPublicas';
 import CotizacionModal from './CotizacionModal';
@@ -48,10 +48,17 @@ type Params = { params: Promise<{ slug: string }> };
    CONSTANTES DE LA MARCA
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
-/** Los 3 videos del hero se reproducen uno tras otro en bucle. Deben estar en /public con estos nombres (cámbialos por los tuyos). */
-const VIDEOS_HERO = ['/sprokel-web.mp4', '/exhibicion40-web.mp4', '/exhibicion41-web.mp4'];
-/** Foto de cada video (misma posición): se ve al instante mientras el video carga (WebP: generado por scripts/optimizar-medios.sh) */
-const POSTERS_HERO = ['/sprokel-poster.webp', '/exhibicion40-poster.webp', '/exhibicion41-poster.webp'];
+/** HERO escritorio: video de fondo con fondo negro (se funde con el verde). Para usar la foto de la mano en su lugar, deja HERO_VIDEO = ''.
+    HERO MÓVIL: el video de Sprockel a pantalla completa, como siempre (solo se descarga el que corresponde al ancho). */
+const HERO_VIDEO = '/exhibicion40-web.mp4';
+const HERO_VIDEO_MOVIL = '/sprokel-web.mp4';
+/** HERO alterno: foto de la mano sosteniendo la joya (solo se usa si HERO_VIDEO está vacío).
+    • Ideal: PNG/WebP con FONDO TRANSPARENTE (mano entrando desde abajo) → pon HERO_FOTO = '/hero-mano.webp' y HERO_SIN_FONDO = true.
+    • Mientras no la tengas: se usa la foto del banner con bordes difuminados (HERO_SIN_FONDO = false). */
+const HERO_FOTO = '/pieza13.webp';
+const HERO_SIN_FONDO = false;
+/** Palabra gigante de fondo del hero: una línea por elemento (puedes poner ['Luxury'], ['Joyería', 'JKS'], etc.) */
+const PALABRA_HERO = ['Karen', "Sprockel's"];
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
 const FOTO_BANNER = '/pieza13.webp';
 const LOGO_JKS = '/logo-jks.webp';
@@ -196,21 +203,6 @@ function Colapsa({ id, sub, titulo, children }: { id: string; sub: string; titul
     </div>
   );
 }
-/** Destellos dorados flotantes (decorativos). Solo se usan en el hero: cada uno es una animación infinita. */
-const CHISPAS = [
-  { l: '8%', t: '22%', d: '0s', s: 10 }, { l: '18%', t: '70%', d: '1.2s', s: 7 }, { l: '32%', t: '12%', d: '2.1s', s: 8 },
-  { l: '46%', t: '82%', d: '.6s', s: 9 }, { l: '58%', t: '30%', d: '1.8s', s: 6 }, { l: '71%', t: '64%', d: '2.7s', s: 10 },
-  { l: '84%', t: '18%', d: '.9s', s: 8 }, { l: '92%', t: '76%', d: '1.5s', s: 7 },
-];
-function Chispas() {
-  return (
-    <div className="mw-spk" aria-hidden>
-      {CHISPAS.map((c, i) => (
-        <i key={i} style={{ left: c.l, top: c.t, animationDelay: c.d, width: c.s, height: c.s }} />
-      ))}
-    </div>
-  );
-}
 
 /** Política de tratamiento de datos en ventana emergente (sin JavaScript propio: usa "popover" del navegador).
     Se cierra con la ✕, con el botón Cerrar, con la tecla Esc o tocando fuera. */
@@ -295,6 +287,8 @@ function PoliticaDatos({ direccion }: { direccion?: string }) {
 
 /* ═══════════════════════════════════════════════
    ESTILOS (organizados por secciones)
+   Nota: se conservan los estilos viejos del hero (.mw-hero, .hv, .hr-*) porque TallerSeccion y HansSeccion
+   todavía pueden usarlos. El hero NUEVO del inicio usa las clases .hx-* (sección 11c).
    ═══════════════════════════════════════════════ */
 const css = (ff: string) => `
 /* ───────── 0. BASE ───────── */
@@ -339,7 +333,7 @@ body { margin: 0; background: #030c08; }
 .mw .mc-hbtn { color: var(--o2); }
 .mw-head .mc-hbtn, .mw-head svg { color: var(--o3); }
 
-/* ───────── 2. HERO (compartido por Inicio, Taller y Hans) ───────── */
+/* ───────── 2. HERO VIEJO (compartido con Taller y Hans; el Inicio ya usa .hx-*) ───────── */
 .mw-hero { position: relative; display: flex; flex-direction: column; min-height: min(90vh, 820px); overflow: hidden; color: #f4efdc; scroll-margin-top: 68px;
   background:
     radial-gradient(ellipse 42% 60% at 70% 48%, rgba(224,183,63,.10), transparent 70%),
@@ -604,6 +598,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .gt-h { display: none; }
 
 /* ───────── 10. RESPONSIVE ───────── */
+@media (max-width: 1400px) and (min-width: 1061px) { .mw-head .mw-marca span { display: none; } }
 @media (max-width: 1060px) {
   .mw-nav { display: none; }
   .mw-head .mw-wrap { grid-template-columns: 1fr auto 1fr; gap: 10px; }
@@ -718,17 +713,15 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .pl-chk:checked ~ .pl-b .pl-in { visibility: visible; transition-delay: 0s; padding-bottom: 16px; }
 }
 
-/* ───────── 11. ESCRITORIO / WEB (601px en adelante): video más pequeño y difuminado ─────────
-   Sin marco: el video vertical se muestra a menor tamaño y sus bordes se funden con el fondo. */
+/* ───────── 11. ESCRITORIO / WEB (601px en adelante): video más pequeño y difuminado (hero viejo, usado por Taller/Hans) ───────── */
 @media (min-width: 601px) {
   .mw .hv { top: 0 !important; bottom: 128px !important; left: auto !important; margin: auto 0 !important;
     right: max(clamp(24px, 12vw, 220px), calc((100% - 1180px) / 2 + 60px)) !important;
-    height: min(calc(100% - 150px), 560px, 62vw) !important;   /* ← tamaño del video: baja 560px si lo quieres más pequeño */
+    height: min(calc(100% - 150px), 560px, 62vw) !important;
     width: auto !important; aspect-ratio: 478 / 850 !important; object-fit: cover !important; object-position: center !important;
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 16%, #000 80%, transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 16%, #000 80%, transparent 100%);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
-  /* resplandor suave detrás del video */
   .mw .mw-shade { background:
     radial-gradient(ellipse 26% 55% at 76% 42%, rgba(15,95,59,.32), transparent 72%),
     linear-gradient(0deg, rgba(3,12,8,.7) 0%, transparent 24%); }
@@ -738,7 +731,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw .hv { right: 3vw !important; }
 }
 
-/* ───────── 11b. HERO WEB: anillo giratorio centrado con logos en el disco ───────── */
+/* ───────── 11b. Anillo giratorio (hero viejo, por si otra sección lo usa) ───────── */
 .hr-movil { display: contents; }
 .hr-web { position: absolute; z-index: 1; top: 0; bottom: 96px; right: max(2vw, calc((100% - 1320px) / 2)); aspect-ratio: 1 / 1; max-width: none; }
 .hr-web::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; pointer-events: none;
@@ -756,14 +749,13 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hr-pts i[data-on="true"] { width: 24px; border-radius: 4px; background: var(--o2); }
 @media (min-width: 601px) {
   .hr-movil { display: none; }
-  /* el texto no tapa el anillo: solo el texto recibe clics */
   .mw .mw-hero-in { pointer-events: none; }
   .mw .mw-hero-txt { pointer-events: auto; }
 }
 @media (min-width: 601px) and (max-width: 1060px) { .hr-web { right: -2vw; } .mw .mw-hero-txt { max-width: 46vw; } }
 @media (max-width: 600px) { .hr-web { display: none; } }
 
-/* Foto previa del hero (antes de que cargue el video) */
+/* Foto previa del hero viejo */
 .hr-pre { position: absolute; z-index: 0; object-fit: cover; pointer-events: none; }
 @media (max-width: 600px) { .hr-pre { inset: 0; width: 100%; height: 100%; object-position: 62% 30%; } }
 @media (min-width: 601px) {
@@ -771,12 +763,114 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
     right: max(4vw, calc((100% - 1260px) / 2)); border-radius: 999px 999px 30px 30px; }
 }
 
+/* ───────── 11c. HERO NUEVO DEL INICIO (estilo referencia: verde + palabra gigante + mano con la joya) ───────── */
+.hx { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; min-height: min(92vh, 840px); scroll-margin-top: 68px;
+  background: radial-gradient(ellipse 55% 75% at 50% 30%, #3aa56a 0%, #12663f 38%, #06241a 72%, #030c08 100%); }
+/* cadena dorada en el borde inferior */
+.hx::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; z-index: 3;
+  background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
+
+/* Palabra gigante de fondo: nombre completo en dos líneas, centrado y muy suave (la mano la cruza por delante) */
+.hx-giant { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
+  font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
+.hx-giant span { display: block; white-space: nowrap;
+  background: linear-gradient(180deg, rgba(170,232,196,.5) 0%, rgba(70,160,108,.14) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px rgba(240,214,128,.30); }
+.hx-giant span:first-child { font-style: italic; font-weight: 400; }
+.hx-giant span + span { transform: translateX(6%); }   /* segunda línea desplazada: se ve más editorial */
+
+/* Foco de luz de vitrina: cono suave desde arriba sobre el espacio de la pieza */
+.hx-luz { position: absolute; z-index: 0; left: 50%; top: -6%; width: min(62vw, 780px); height: 112%; transform: translateX(-50%); pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,244,199,.26), rgba(255,244,199,.05) 70%, transparent);
+  clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%); filter: blur(26px); opacity: .85; }
+
+/* VIDEO del hero: centrado y más alto que el hero. screen = el negro desaparece y solo queda el brillo de la joya sobre el verde */
+.hx-video { opacity: 0; transition: opacity 1.6s ease; position: absolute; z-index: 1; left: 50%; top: -4%; height: 108%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
+  mix-blend-mode: screen; filter: contrast(1.14) saturate(1.06);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* aparece solo cuando el video ya está reproduciendo */
+.hx-video.on { opacity: 1; }
+/* viñeta arriba y abajo: el hero se funde con la cabecera y con la cadena dorada */
+.hx::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(3,12,8,.55) 0%, transparent 16%, transparent 78%, rgba(3,12,8,.6) 100%); }
+
+/* Foto de la mano (centro, sale desde abajo) */
+.hx-foto { position: absolute; z-index: 1; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(44vw, 560px); height: 100%; }
+.hx-foto img { object-fit: contain; object-position: center bottom; filter: drop-shadow(0 30px 40px rgba(0,0,0,.45)); }
+/* PROVISIONAL (HERO_SIN_FONDO = false): la foto con fondo se recorta en un disco con borde de luz y se funde con el verde */
+.hx-mask { top: 50%; bottom: auto; width: min(40vw, 520px); height: auto; aspect-ratio: 1; transform: translate(-50%, -46%); }
+.hx-mask img { object-fit: cover; object-position: center; border-radius: 50%; filter: none;
+  box-shadow: 0 0 0 1px rgba(240,214,128,.55), 0 0 0 10px rgba(240,214,128,.07), 0 40px 90px rgba(0,0,0,.55), 0 0 120px rgba(240,214,128,.18);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 62%, transparent 74%); mask-image: radial-gradient(circle at 50% 50%, #000 62%, transparent 74%); }
+
+/* Título arriba a la izquierda */
+.hx-tit { position: absolute; z-index: 2; left: clamp(24px, 6vw, 96px); top: 20%; max-width: 360px; }
+.hx-kick { display: inline-flex; align-items: center; gap: 12px; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--o3); }
+.hx-kick::before { content: ""; width: 32px; height: 1px; background: var(--o3); }
+.hx-tit h2 { margin: 16px 0 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300; font-size: clamp(30px, 3.4vw, 50px); line-height: 1.1; color: #fbf6e6; }
+
+/* Tarjetas de cristal */
+.hx-card { position: absolute; z-index: 2; border-radius: 24px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0,0,0,.28); }
+.hx-lema { left: clamp(24px, 6vw, 96px); bottom: 20%; width: 290px; padding: 18px 20px; }
+.hx-lema p { margin: 0; font-family: ${ff}, Georgia, serif; font-size: 14.5px; line-height: 1.55; color: #e6efe9; }
+.hx-oro { right: clamp(24px, 7vw, 120px); bottom: 14%; width: 300px; padding: 18px 22px; scroll-margin-top: 68px; }
+.hx-oro small { display: block; font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--o3); margin-bottom: 12px; }
+.hx-oro > div { display: flex; gap: 22px; }
+.hx-oro p { margin: 0; }
+.hx-oro em { display: block; font-style: normal; font-size: 11px; letter-spacing: .12em; color: #9fb7a8; margin-bottom: 2px; }
+.hx-oro b { font: 700 19px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #fff4c7; font-variant-numeric: lining-nums tabular-nums; }
+.hx-oro span { font-size: 11px; color: #9fb7a8; margin-left: 4px; }
+
+/* Botón pastilla */
+.hx-pill { position: absolute; z-index: 2; left: clamp(24px, 6vw, 96px); bottom: 9%; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 34px;
+  border-radius: 999px; background: #f7c99a; color: #2a1a08 !important; font-size: 15px; font-weight: 600; box-shadow: 0 10px 26px rgba(0,0,0,.35); transition: transform .25s, filter .25s; }
+.hx-pill:hover { transform: translateY(-3px); filter: brightness(1.06); }
+
+/* Tablet */
+@media (max-width: 1060px) {
+  .hx-lema { display: none; }
+  .hx-foto { width: min(54vw, 480px); }
+}
+/* Móvil: palabra arriba, mano al centro, botón y precio abajo */
+@media (max-width: 860px) {
+  .hx { min-height: max(720px, 90svh); }
+  .hx-giant { top: 36%; font-size: 21vw; }
+  /* MÓVIL: video de Sprockel a pantalla completa detrás de todo (como antes) */
+  .hx-video { left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; object-position: 62% 30%; mix-blend-mode: normal; filter: none;
+    -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,.45) 0%, #000 50%, #000 100%), linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(90deg, rgba(0,0,0,.45) 0%, #000 50%, #000 100%), linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%); }
+  .hx::before { background: linear-gradient(180deg, rgba(3,12,8,.3) 0%, rgba(3,12,8,.42) 45%, rgba(3,12,8,.7) 100%), linear-gradient(90deg, rgba(3,12,8,.35), transparent 70%); }
+  .hx-giant, .hx-luz { display: none; }
+  .hx-lema { display: block; left: 20px; right: 20px; width: auto; bottom: 158px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
+  .hx-lema p { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13.5px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
+  .hx-luz { width: 120vw; }
+  .hx-tit { left: 20px; right: 20px; top: 56px; max-width: none; text-align: center; }
+  .hx-kick::after { content: ""; width: 32px; height: 1px; background: var(--o3); }
+  .hx-tit h2 { font-size: 30px; }
+  .hx-foto { width: min(92vw, 440px); height: 58%; bottom: 150px; }
+  .hx-mask { width: min(78vw, 380px); height: auto; top: 50%; bottom: auto; }
+  .hx-pill { left: 50%; transform: translateX(-50%); bottom: 92px; }
+  .hx-pill:hover { transform: translateX(-50%); }
+  .hx-oro { left: 16px; right: 16px; width: auto; bottom: 18px; padding: 12px 16px; background: rgba(3,12,8,.7); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .hx-oro small { margin: 0; max-width: 90px; line-height: 1.3; }
+  .hx-oro > div { gap: 16px; }
+  .hx-oro b { font-size: 16px; }
+  .hx-card { backdrop-filter: none; }
+}
+/* Flotación suave solo en escritorio */
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  .hx-foto:not(.hx-mask) img { animation: hx-flota 7s ease-in-out infinite; }
+  @keyframes hx-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+}
+
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
   .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
   .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
-  .mw-pol, .hr-web::before { animation: none !important; }
+  .mw-pol, .hr-web::before, .hx-foto img { animation: none !important; }
 }
 
 /* ───────── 13. RENDIMIENTO (INP) ───────── */
@@ -876,15 +970,6 @@ export default async function TiendaPublica({ params }: Params) {
   // Logo optimizado: se descarga a su tamaño real en pantalla (pocos KB), no el archivo completo
   const logo = <Image src={LOGO_JKS} alt={nombre} width={128} height={128} sizes="64px" className="mw-logo" />;
 
-  /* Videos del hero: si Configuración trae un video_url va primero, y después siguen los 3 de VIDEOS_HERO.
-     Para usar SOLO los 3, deja: const videos = VIDEOS_HERO; */
-  const videoCfg = String((f as unknown as Record<string, unknown>).video_url ?? '').trim();
-  const videos = Array.from(new Set([...(videoCfg ? [videoCfg] : []), ...VIDEOS_HERO]));
-  const posters = videoCfg ? ['', ...POSTERS_HERO] : POSTERS_HERO;
-
-  // Lo primero que se ve: el navegador empieza a bajar el poster del hero antes que todo lo demás
-  if (posters[0]) preload(posters[0], { as: 'image', fetchPriority: 'high' });
-
   /* Categorías reales con la foto de su primera pieza */
   const cm = new Map<string, { n: string; c: number; foto: string }>();
   for (const p of PRENDAS) {
@@ -898,6 +983,7 @@ export default async function TiendaPublica({ params }: Params) {
     cm.set(k, e);
   }
   const cats = Array.from(cm.values());
+
 
   return (
     <div className="mw">
@@ -924,35 +1010,35 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
       </header>
 
-      {/* ───── Hero ───── */}
-      <section className="mw-hero" id="inicio">
-        <HeroRueda srcs={videos} logos={[LOGO_JKS, LOGO_HANS]} posters={posters} />
-        <div className="mw-shade" />
-        {/* Las chispas solo van aquí (en el hero): cada una es una animación infinita */}
-        <Chispas />
-        <div className="mw-wrap mw-hero-in">
-          <div className="mw-hero-txt">
-            <div className="mw-hero-logo">
-              <Image src={LOGO_JKS} alt={nombre} width={240} height={240} sizes="120px" />
-            </div>
-            <span className="mw-tag">Oro certificado</span>
-            <h2>Hechas para<br /><span className="mw-oroTxt">brillar siempre</span></h2>
-            <p>{lema}</p>
-            <div className="mw-cta">
-              <a className="mw-btn solid" href="#catalogo">Ver catálogo</a>
-              <a className="mw-btn" href="#atelier">Diseña tu joya</a>
-            </div>
+      {/* ───── Hero (estilo referencia): palabra gigante + mano con la joya + tarjetas de cristal ───── */}
+      <section className="hx" id="inicio">
+        <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
+        <div className="hx-luz" aria-hidden />
+
+        <div className="hx-tit">
+          <span className="hx-kick">Oro certificado</span>
+          <h2>Hechas para<br /><span className="mw-oroTxt">brillar siempre</span></h2>
+        </div>
+
+        {HERO_VIDEO ? (
+          <HeroVideo className="hx-video" src={HERO_VIDEO} srcsMovil={[HERO_VIDEO_MOVIL]} />
+        ) : (
+          <div className={`hx-foto${HERO_SIN_FONDO ? '' : ' hx-mask'}`}>
+            <Image src={HERO_FOTO} alt={`Joya de ${nombre}`} fill priority sizes="(max-width: 860px) 92vw, 560px" quality={80} />
+          </div>
+        )}
+
+        <div className="hx-card hx-lema"><p>{lema}</p></div>
+
+        <div className="hx-card hx-oro" id="oro">
+          <small>Precio del oro hoy</small>
+          <div>
+            <p><em>Oro 24K</em><b>{cop(f.p24) ?? '—'}</b><span>/ g</span></p>
+            <p><em>Oro 18K</em><b>{cop(f.p18) ?? '—'}</b><span>/ g</span></p>
           </div>
         </div>
-        <div className="mw-oro-bar" id="oro">
-          <div className="mw-oro-in">
-            <span>Precio del oro hoy</span>
-            <div>
-              <p style={{ margin: 0 }}><small>Oro 24K</small><b>{cop(f.p24) ?? '—'}</b><em>/ g</em></p>
-              <p style={{ margin: 0 }}><small>Oro 18K</small><b>{cop(f.p18) ?? '—'}</b><em>/ g</em></p>
-            </div>
-          </div>
-        </div>
+
+        <a className="hx-pill" href="#catalogo">Ver catálogo</a>
       </section>
 
       {/* ───── Beneficios + franja de lujo ───── */}

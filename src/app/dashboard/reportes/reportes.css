@@ -223,3 +223,13 @@
   .an-punto { animation: none; }
   .an-hb-r div, .an-emb-r div, .an.cargando .an-cuerpo { transition: none; }
 }
+
+.an-pag { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(0,0,0,.08); }
+.an-pag-txt { font-size: 12.5px; opacity: .7; }
+.an-pag-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.an-pag-btns button { min-width: 34px; height: 34px; padding: 0 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; color: inherit; background: transparent; border: 1px solid rgba(0,0,0,.15); }
+.an-pag-btns button:hover:not(:disabled) { border-color: #b08d3c; }
+.an-pag-btns button.on { background: #0f5f3b; border-color: #0f5f3b; color: #f3e2a6; }
+.an-pag-btns button:disabled { opacity: .35; cursor: not-allowed; }
+.an-pag-pts { padding: 0 4px; opacity: .5; }
+@media (max-width: 600px) { .an-pag { justify-content: center; } }

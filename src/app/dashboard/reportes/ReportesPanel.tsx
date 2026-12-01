@@ -1,4 +1,4 @@
-// 📁 RUTA: src/app/dashboard/reportes/ReportesPanel.tsx
+// 📁 RUTA: src/app/dashboard/reportes/ReportesPanel.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
@@ -82,6 +82,47 @@ function Panel({ t, sub, ancho, children }: { t: string; sub?: string; ancho?: b
 }
 
 const Vacio = ({ children }: { children: ReactNode }) => <p className="an-vacio">{children}</p>;
+
+/* ───────── Paginación ───────── */
+
+type Pagina<T> = {
+  actual: number; total: number; inicio: number; cantidad: number; por: number;
+  visibles: T[]; ir: (n: number) => void;
+};
+
+function usePagina<T>(items: T[], por: number): Pagina<T> {
+  const [pag, setPag] = useState(1);
+  const total = Math.max(1, Math.ceil(items.length / por));
+  const actual = Math.min(pag, total);
+  const inicio = (actual - 1) * por;
+  return { actual, total, inicio, cantidad: items.length, por, visibles: items.slice(inicio, inicio + por), ir: setPag };
+}
+
+function Paginador<T>({ pg }: { pg: Pagina<T> }) {
+  const { actual, total, inicio, cantidad, por, ir } = pg;
+  if (cantidad <= por) return null;
+  const fin = Math.min(cantidad, inicio + por);
+  // ventana de números: 1 … 4 [5] 6 … 20
+  const nums: (number | '…')[] = [];
+  for (let i = 1; i <= total; i++) {
+    if (i === 1 || i === total || Math.abs(i - actual) <= 1) nums.push(i);
+    else if (nums[nums.length - 1] !== '…') nums.push('…');
+  }
+  return (
+    <nav className="an-pag" aria-label="Paginación">
+      <span className="an-pag-txt">{inicio + 1}–{fin} de {fmtN(cantidad)}</span>
+      <div className="an-pag-btns">
+        <button type="button" disabled={actual <= 1} onClick={() => ir(actual - 1)} aria-label="Página anterior">‹</button>
+        {nums.map((n, i) =>
+          n === '…'
+            ? <span key={`e${i}`} className="an-pag-pts">…</span>
+            : <button key={n} type="button" className={n === actual ? 'on' : ''} aria-current={n === actual ? 'page' : undefined} onClick={() => ir(n)}>{n}</button>,
+        )}
+        <button type="button" disabled={actual >= total} onClick={() => ir(actual + 1)} aria-label="Página siguiente">›</button>
+      </div>
+    </nav>
+  );
+}
 
 /* ───────── Pestaña: Resumen ───────── */
 
@@ -188,8 +229,13 @@ function Catalogo({ a, nombres }: { a: Analitica; nombres: Record<string, string
   );
   const totalHistorico = topHistorico.length ? Object.values(historico ?? {}).reduce((s, n) => s + n, 0) : 0;
   const t = a.t;
-  const lista = useMemo(() => [...a.prendas].sort((x, y) => y[orden] - x[orden]).slice(0, 12), [a.prendas, orden]);
-  const maxV = Math.max(1, ...lista.map((x) => x[orden]));
+
+  // Ranking completo, paginado de 10 en 10
+  const ordenadas = useMemo(() => [...a.prendas].sort((x, y) => y[orden] - x[orden]), [a.prendas, orden]);
+  const pg = usePagina(ordenadas, 10);
+  const lista = pg.visibles;
+  const maxV = Math.max(1, ordenadas[0]?.[orden] ?? 0);
+
   return (
     <>
       <div className="an-kpis">
@@ -204,7 +250,7 @@ function Catalogo({ a, nombres }: { a: Analitica; nombres: Record<string, string
             <>
               <div className="an-sub">
                 {([['vistas', 'Más vistas'], ['likes', 'Más me gusta'], ['carrito', 'Más al carrito']] as const).map(([id, tx]) => (
-                  <button key={id} className={orden === id ? 'on' : ''} onClick={() => setOrden(id)}>{tx}</button>
+                  <button key={id} className={orden === id ? 'on' : ''} onClick={() => { setOrden(id); pg.ir(1); }}>{tx}</button>
                 ))}
               </div>
               <div className="an-scroll">
@@ -214,7 +260,7 @@ function Catalogo({ a, nombres }: { a: Analitica; nombres: Record<string, string
                     {lista.map((x, i) => (
                       <tr key={x.id}>
                         <td>
-                          <span className="an-pos">{i + 1}</span><b>{x.nombre}</b>
+                          <span className="an-pos">{pg.inicio + i + 1}</span><b>{x.nombre}</b>
                           <div className="an-bar-mini"><div style={{ width: `${(x[orden] / maxV) * 100}%` }} /></div>
                         </td>
                         <td>{x.cat || '—'}</td>
@@ -227,6 +273,7 @@ function Catalogo({ a, nombres }: { a: Analitica; nombres: Record<string, string
                   </tbody>
                 </table>
               </div>
+              <Paginador pg={pg} />
             </>
           ) : (
             <Vacio>Todavía nadie abrió una joya en este período. Apenas un cliente toque una pieza, la agregue al carrito o le dé me gusta, aparecerá aquí.</Vacio>
@@ -368,6 +415,8 @@ function Rendimiento({ a }: { a: Analitica }) {
 /* ───────── Pestaña: Ventas ───────── */
 
 function Ventas({ v }: { v: VentasDatos | null }) {
+  // El hook va antes del return temprano (regla de los hooks)
+  const pg = usePagina(v?.recientes ?? [], 8);
   if (!v) return <Panel t="Ventas"><Vacio>No se pudo leer el resumen de ventas en este momento. Intenta actualizar en unos segundos.</Vacio></Panel>;
   const k = v.kpis;
   return (
@@ -404,16 +453,19 @@ function Ventas({ v }: { v: VentasDatos | null }) {
         )}
         <Panel t="Pedidos recientes" ancho>
           {v.recientes.length ? (
-            <div className="an-scroll">
-              <table className="an-tabla">
-                <thead><tr><th>Código</th><th>Cliente</th><th>Fecha</th><th>Estado</th><th className="n">Total</th></tr></thead>
-                <tbody>
-                  {v.recientes.map((p) => (
-                    <tr key={p.id}><td><b>{p.codigo}</b></td><td>{p.cliente || 'Cliente'}</td><td>{p.cuando}</td><td><span className={`an-est ${p.estado}`}>{ESTADO[p.estado] ?? p.estado}</span></td><td className="n">{fmtCop(p.total)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="an-scroll">
+                <table className="an-tabla">
+                  <thead><tr><th>Código</th><th>Cliente</th><th>Fecha</th><th>Estado</th><th className="n">Total</th></tr></thead>
+                  <tbody>
+                    {pg.visibles.map((p) => (
+                      <tr key={p.id}><td><b>{p.codigo}</b></td><td>{p.cliente || 'Cliente'}</td><td>{p.cuando}</td><td><span className={`an-est ${p.estado}`}>{ESTADO[p.estado] ?? p.estado}</span></td><td className="n">{fmtCop(p.total)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Paginador pg={pg} />
+            </>
           ) : <Vacio>No hay pedidos registrados.</Vacio>}
         </Panel>
       </div>
@@ -449,6 +501,7 @@ const hace = (desde: number, t: number) => {
 
 function Vivo({ a }: { a: Analitica }) {
   const vv = a.vivo;
+  const pg = usePagina(vv.ultimos, 10);
   return (
     <>
       <div className="an-kpis an-kpis-3">
@@ -458,15 +511,18 @@ function Vivo({ a }: { a: Analitica }) {
       </div>
       <Panel t="Lo que está pasando" sub="Se actualiza solo cada 20 segundos">
         {vv.ultimos.length ? (
-          <ul className="an-feed">
-            {vv.ultimos.map((x, i) => (
-              <li key={`${x.t}-${i}`}>
-                <i className={`an-ev an-ev-${x.e}`} />
-                <span><b>{textoEvento(x)}</b><small>{[DISP[x.dev ?? ''], x.ciudad, x.nav].filter(Boolean).join(' · ')}</small></span>
-                <em>{hace(a.hasta, x.t)}</em>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="an-feed">
+              {pg.visibles.map((x, i) => (
+                <li key={`${x.t}-${pg.inicio + i}`}>
+                  <i className={`an-ev an-ev-${x.e}`} />
+                  <span><b>{textoEvento(x)}</b><small>{[DISP[x.dev ?? ''], x.ciudad, x.nav].filter(Boolean).join(' · ')}</small></span>
+                  <em>{hace(a.hasta, x.t)}</em>
+                </li>
+              ))}
+            </ul>
+            <Paginador pg={pg} />
+          </>
         ) : <Vacio>Todavía no hay actividad. Abre tu tienda en otra pestaña (sin ?notrack=1) y la verás aparecer aquí.</Vacio>}
       </Panel>
     </>

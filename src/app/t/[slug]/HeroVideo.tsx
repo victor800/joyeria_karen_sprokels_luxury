@@ -3,8 +3,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-/** Usa `srcs` para varios videos (se reproducen uno tras otro en bucle) o `src` para uno solo. */
-type Props = { src?: string; srcs?: string[]; poster?: string };
+/** Usa `srcs` para varios videos (se reproducen uno tras otro en bucle) o `src` para uno solo.
+    NUEVO: `srcsMovil` = videos solo para pantallas angostas (≤ movilHasta px). Elige UNO u otro al cargar
+    (no descarga el que no se usa). `className` permite usar los mismos estilos de otro hero (por defecto 'hv'). */
+type Props = {
+  src?: string;
+  srcs?: string[];
+  srcsMovil?: string[];
+  movilHasta?: number;
+  poster?: string;
+  className?: string;
+};
 
 /**
  * Video de fondo del hero, en bucle continuo.
@@ -15,17 +24,35 @@ type Props = { src?: string; srcs?: string[]; poster?: string };
  * - Vigilante: si se pausa o el tiempo deja de avanzar (buffer o loop trabado), lo reanuda.
  * - Solo insiste mientras el hero está en pantalla y la pestaña visible.
  */
-export default function HeroVideo({ src, srcs, poster }: Props) {
+export default function HeroVideo({ src, srcs, srcsMovil, movilHasta = 860, poster, className = 'hv' }: Props) {
   const ref = useRef<HTMLVideoElement>(null);
   const [on, setOn] = useState(false);
 
-  const lista = (srcs && srcs.length ? srcs : src ? [src] : []).filter(Boolean);
+  const base = (srcs && srcs.length ? srcs : src ? [src] : []).filter(Boolean);
+  const movil = (srcsMovil ?? []).filter(Boolean);
+  const claveBase = base.join('|');
+  const claveMovil = movil.join('|');
+
+  /* Con srcsMovil la lista se decide en el navegador (al cargar y si cambia el ancho); sin srcsMovil se comporta como siempre */
+  const [elegida, setElegida] = useState<string[]>([]);
+  useEffect(() => {
+    if (!movil.length) return;
+    const mq = window.matchMedia(`(max-width: ${movilHasta}px)`);
+    const elegir = () => setElegida(mq.matches ? movil : base);
+    elegir();
+    mq.addEventListener('change', elegir);
+    return () => mq.removeEventListener('change', elegir);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveBase, claveMovil, movilHasta]);
+
+  const lista = movil.length ? elegida : base;
   const clave = lista.join('|');
 
   useEffect(() => {
     const v = ref.current;
     if (!v || lista.length === 0) return;
 
+    setOn(false);                // si cambia la lista (otro ancho de pantalla), vuelve a aparecer con el fundido
     const varios = lista.length > 1;
     let i = 0;
 
@@ -152,17 +179,18 @@ export default function HeroVideo({ src, srcs, poster }: Props) {
     <>
       <style>{`
         /* Oculta controles y el botón de play de Safari / iOS */
-        .hv::-webkit-media-controls,
-        .hv::-webkit-media-controls-panel,
-        .hv::-webkit-media-controls-play-button,
-        .hv::-webkit-media-controls-start-playback-button,
-        .hv::-webkit-media-controls-overlay-play-button,
-        .hv::-webkit-media-controls-enclosure { display: none !important; opacity: 0 !important; -webkit-appearance: none; appearance: none; pointer-events: none; }
-        .hv { pointer-events: none; -webkit-touch-callout: none; user-select: none; }
+        .hv-ctl::-webkit-media-controls,
+        .hv-ctl::-webkit-media-controls-panel,
+        .hv-ctl::-webkit-media-controls-play-button,
+        .hv-ctl::-webkit-media-controls-start-playback-button,
+        .hv-ctl::-webkit-media-controls-overlay-play-button,
+        .hv-ctl::-webkit-media-controls-enclosure { display: none !important; opacity: 0 !important; -webkit-appearance: none; appearance: none; pointer-events: none; }
+        .hv-ctl { pointer-events: none; -webkit-touch-callout: none; user-select: none; }
       `}</style>
       <video
+        key={clave}
         ref={ref}
-        className={`hv${on ? ' on' : ''}`}
+        className={`${className} hv-ctl${on ? ' on' : ''}`}
         src={lista[0]}
         poster={poster}
         autoPlay
