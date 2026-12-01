@@ -652,7 +652,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
     mask-image: linear-gradient(90deg, rgba(0,0,0,.45) 0%, #000 50%, #000 100%), linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%);
     -webkit-mask-composite: source-in; mask-composite: intersect; }
   .mw .hv.on { opacity: 1; }
-  .mw-shade { background: linear-gradient(180deg, rgba(3,12,8,.3) 0%, rgba(3,12,8,.42) 45%, rgba(3,12,8,.7) 100%), linear-gradient(90deg, rgba(3,12,8,.35), transparent 70%); }
+  .mw-shade { background: linear-gradient(180deg, rgba(2,8,5,.45) 0%, rgba(2,8,5,.55) 45%, rgba(2,8,5,.82) 100%), linear-gradient(90deg, rgba(2,8,5,.4), transparent 70%); }
   .mw-btn { flex: 1; padding: 15px 16px; }
   .mw-oro-bar { padding: 8px 16px 22px; }
   .mw-oro-in { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; text-align: center; }
@@ -765,7 +765,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 
 /* ───────── 11c. HERO NUEVO DEL INICIO (estilo referencia: verde + palabra gigante + mano con la joya) ───────── */
 .hx { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; min-height: min(92vh, 840px); scroll-margin-top: 68px;
-  background: radial-gradient(ellipse 55% 75% at 50% 30%, #3aa56a 0%, #12663f 38%, #06241a 72%, #030c08 100%); }
+  background: radial-gradient(ellipse 48% 68% at 50% 36%, #1d6a43 0%, #0a3a24 32%, #04160e 62%, #020805 100%); }
 /* cadena dorada en el borde inferior */
 .hx::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; z-index: 3;
   background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
@@ -774,18 +774,18 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-giant { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
 .hx-giant span { display: block; white-space: nowrap;
-  background: linear-gradient(180deg, rgba(170,232,196,.5) 0%, rgba(70,160,108,.14) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  background: linear-gradient(180deg, rgba(150,215,178,.42) 0%, rgba(60,140,96,.10) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
   -webkit-text-stroke: 1px rgba(240,214,128,.30); }
 .hx-giant span:first-child { font-style: italic; font-weight: 400; }
 .hx-giant span + span { transform: translateX(6%); }   /* segunda línea desplazada: se ve más editorial */
 
 /* Foco de luz de vitrina: cono suave desde arriba sobre el espacio de la pieza */
-.hx-luz { position: absolute; z-index: 0; left: 50%; top: -6%; width: min(62vw, 780px); height: 112%; transform: translateX(-50%); pointer-events: none;
-  background: linear-gradient(180deg, rgba(255,244,199,.26), rgba(255,244,199,.05) 70%, transparent);
-  clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%); filter: blur(26px); opacity: .85; }
+.hx-luz { position: absolute; z-index: 0; left: 50%; top: 0; width: min(76vw, 980px); height: 100%; transform: translateX(-50%); pointer-events: none;
+  background: conic-gradient(from 0deg at 50% 0%, transparent 0deg 154deg, rgba(255,244,199,.05) 168deg, rgba(255,244,199,.15) 180deg, rgba(255,244,199,.05) 192deg, transparent 206deg 360deg);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%); mask-image: linear-gradient(180deg, #000 0%, transparent 88%); filter: blur(10px); }
 
 /* VIDEO del hero: centrado y más alto que el hero. screen = el negro desaparece y solo queda el brillo de la joya sobre el verde */
-.hx-video { opacity: 0; transition: opacity 1.6s ease; position: absolute; z-index: 1; left: 50%; top: -4%; height: 108%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
+.hx-video { opacity: 0; transition: opacity 1.6s ease; position: absolute; z-index: 1; left: 50%; top: -22%; height: 150%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
   mix-blend-mode: screen; filter: contrast(1.14) saturate(1.06);
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
@@ -794,7 +794,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-video.on { opacity: 1; }
 /* viñeta arriba y abajo: el hero se funde con la cabecera y con la cadena dorada */
 .hx::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, rgba(3,12,8,.55) 0%, transparent 16%, transparent 78%, rgba(3,12,8,.6) 100%); }
+  background: linear-gradient(180deg, rgba(2,8,5,.7) 0%, transparent 18%, transparent 72%, rgba(2,8,5,.8) 100%), linear-gradient(90deg, rgba(2,8,5,.55) 0%, transparent 28%, transparent 72%, rgba(2,8,5,.55) 100%); }
 
 /* Foto de la mano (centro, sale desde abajo) */
 .hx-foto { position: absolute; z-index: 1; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(44vw, 560px); height: 100%; }
@@ -812,7 +812,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-tit h2 { margin: 16px 0 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300; font-size: clamp(30px, 3.4vw, 50px); line-height: 1.1; color: #fbf6e6; }
 
 /* Tarjetas de cristal */
-.hx-card { position: absolute; z-index: 2; border-radius: 24px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0,0,0,.28); }
+.hx-card { position: absolute; z-index: 2; border-radius: 24px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0,0,0,.4); }
 .hx-lema { left: clamp(24px, 6vw, 96px); bottom: 20%; width: 290px; padding: 18px 20px; }
 .hx-lema p { margin: 0; font-family: ${ff}, Georgia, serif; font-size: 14.5px; line-height: 1.55; color: #e6efe9; }
 .hx-oro { right: clamp(24px, 7vw, 120px); bottom: 14%; width: 300px; padding: 18px 22px; scroll-margin-top: 68px; }
