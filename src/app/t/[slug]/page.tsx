@@ -798,8 +798,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-giant { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
 .hx-giant span { display: block; white-space: nowrap;
-  background: linear-gradient(180deg, rgba(170,230,195,.60) 0%, rgba(70,150,105,.18) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px rgba(240,214,128,.50); }
+  background: linear-gradient(180deg, rgba(170,230,195,.48) 0%, rgba(70,150,105,.14) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px rgba(240,214,128,.40); }
 .hx-giant span:first-child { font-style: italic; font-weight: 400; }
 .hx-giant span + span { transform: translateX(6%); }
 
@@ -808,7 +808,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%); mask-image: linear-gradient(180deg, #000 0%, transparent 88%); filter: blur(10px); }
 
 .hx-video { opacity: 0; transition: opacity 1.6s ease; position: absolute; z-index: 1; left: 50%; top: -22%; height: 150%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
-  mix-blend-mode: screen; filter: contrast(1.14) saturate(1.06);
+  mix-blend-mode: screen; filter: contrast(1.22) saturate(1.1) brightness(1.18);
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
