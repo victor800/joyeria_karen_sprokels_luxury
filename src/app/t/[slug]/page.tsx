@@ -1,8 +1,8 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
-// DISEÑO: terciopelo esmeralda (foto public/terciopelo-esmeralda.webp) SOLO como piso del hero; el resto de secciones
-// en verde oscuro liso (colecciones, taller, vitrina y pie casi negro)
-// + tipografía premium (Playfair Display para títulos, Jost para texto).
+// DISEÑO: terciopelo REAL con filtro SVG (pliegues diagonales con brillo y sombra, sin imágenes ni librerías)
+// en cada sección con un color distinto (hero esmeralda, colecciones verde bosque, taller vino, vitrina zafiro,
+// pie verde casi negro) + tipografía premium (Playfair Display para títulos, Jost para texto).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -78,34 +78,57 @@ const WA_JKS_2 = '3215400151';
 const WA_HANS = '3046298269';
 
 /* ═══════════════════════════════════════════════
-   TERCIOPELO: foto de ~35 KB usada solo como piso del hero. Resto de secciones: verde oscuro liso.
+   TERCIOPELO REAL (filtro SVG, 0 KB de imágenes, 0 JavaScript)
+   feTurbulence genera los pliegues → una tabla de color convierte cada
+   pliegue en sombra profunda + brillo en la cresta (como la tela real)
+   → grano fino encima para la textura aterciopelada.
    ═══════════════════════════════════════════════ */
-/** Foto de terciopelo (public/terciopelo-esmeralda.webp, 1920x1080, ~35 KB). SOLO se usa como PISO del hero. */
-const TELA = '/terciopelo-esmeralda.webp';
-/** Resto de secciones: verde oscuro liso con un resplandor suave (sin tela) */
-const FONDOS = {
-  bosque: 'radial-gradient(ellipse 70% 55% at 50% 0%, rgba(20,100,66,.38), transparent 70%), linear-gradient(180deg, #04150e, #020805)',
-  taller: 'radial-gradient(ellipse 60% 50% at 50% 0%, rgba(20,100,66,.30), transparent 70%), linear-gradient(180deg, #05160f, #020a06)',
-  vitrina: 'radial-gradient(ellipse 55% 60% at 75% 50%, rgba(20,100,66,.34), transparent 70%), linear-gradient(180deg, #041109, #020805)',
-  pie: 'linear-gradient(180deg, #03100a, #010504)',
+/** Perfil de luz de los pliegues: sombra → brillo suave → sombra → brillo fuerte → sombra */
+const PATRON_TELA = [0.02, 0.07, 0.24, 0.58, 0.25, 0.11, 0.47, 1, 0.45, 0.11, 0.02];
+/** Color del brillo máximo de cada tela (R, G, B de 0 a 1) */
+const TONOS = {
+  esmeralda: [0.14, 0.55, 0.36],
+  bosque: [0.1, 0.42, 0.28],
+  vino: [0.6, 0.13, 0.26],
+  zafiro: [0.14, 0.34, 0.62],
+  pie: [0.07, 0.3, 0.2],
 } as const;
-type Tono = 'piso' | keyof typeof FONDOS;
+type Tono = keyof typeof TONOS;
+const tablaTela = (c: number) => PATRON_TELA.map((v) => +(v * c).toFixed(3)).join(' ');
 
 /**
- * Fondo de sección. Va como PRIMER hijo de una sección con `position: relative; isolation: isolate`.
- * tono="piso": terciopelo como suelo del hero (se desvanece hacia arriba en la pared oscura).
- * Los demás tonos: verde oscuro liso.
+ * Terciopelo de fondo. Va como PRIMER hijo de una sección con `position: relative; isolation: isolate`.
+ * id: único por sección · tono: color · semilla: cambia la forma de los pliegues · ang: inclinación
  */
-function Terciopelo({ tono }: { tono: Tono }) {
-  if (tono === 'piso') {
-    return (
-      <>
-        <div className="tp-pared" aria-hidden />
-        <div className="tp tp-piso" aria-hidden style={{ backgroundImage: `url(${TELA})` }} />
-      </>
-    );
-  }
-  return <div className="tp tp-liso" aria-hidden style={{ background: FONDOS[tono] }} />;
+function Terciopelo({ id, tono, semilla = 11, ang = -18 }: { id: string; tono: Tono; semilla?: number; ang?: number }) {
+  const [r, g, b] = TONOS[tono];
+  return (
+    <svg className="tp" viewBox="0 0 1400 800" preserveAspectRatio="xMidYMid slice" aria-hidden focusable="false">
+      <defs>
+        <filter id={`tp-${id}`} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.0011 0.0042" numOctaves={2} seed={semilla} result="n" />
+          <feColorMatrix in="n" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="m" />
+          <feComponentTransfer in="m" result="c">
+            <feFuncR type="table" tableValues={tablaTela(r)} />
+            <feFuncG type="table" tableValues={tablaTela(g)} />
+            <feFuncB type="table" tableValues={tablaTela(b)} />
+          </feComponentTransfer>
+          <feGaussianBlur in="c" stdDeviation="3" result="s" />
+          <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves={1} seed={3} result="gr" />
+          <feColorMatrix in="gr" type="matrix" values="0 0 0 0 .6  0 0 0 0 .8  0 0 0 0 .7  1 0 0 0 -.45" result="g2" />
+          <feComposite in="g2" in2="s" operator="arithmetic" k1={0} k2={0.08} k3={1} k4={0} />
+        </filter>
+        <radialGradient id={`tpv-${id}`} cx="50%" cy="42%" r="70%">
+          <stop offset="40%" stopColor="#000" stopOpacity="0" />
+          <stop offset="100%" stopColor="#010604" stopOpacity=".85" />
+        </radialGradient>
+      </defs>
+      <g transform={`rotate(${ang} 700 400)`}>
+        <rect x="-600" y="-600" width="2600" height="2000" filter={`url(#tp-${id})`} />
+      </g>
+      <rect width="1400" height="800" fill={`url(#tpv-${id})`} />
+    </svg>
+  );
 }
 
 /* Versión CSS liviana (solo para las cabeceras plegables del móvil) */
@@ -337,15 +360,8 @@ body { margin: 0; background: #030c08; }
 .mw-pie .mw-logo { width: 64px; height: 64px; }
 .mw .mc-precio b, .mw .mw-oro-bar b, .mw .mc-badge, .mw .mc-tot b, .mw .mc-it b { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif !important; font-weight: 700 !important; font-variant-numeric: lining-nums tabular-nums; }
 
-/* Terciopelo (foto): capa de fondo de cada sección */
-.mw .tp { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
-/* Pared del hero: verde casi negro con un foco de luz arriba */
-.mw .tp-pared { position: absolute; inset: 0; z-index: -3; pointer-events: none;
-  background: radial-gradient(ellipse 60% 50% at 50% 18%, rgba(20,110,72,.28), transparent 70%), linear-gradient(180deg, #020805 0%, #03120b 55%, #04170f 100%); }
-/* Piso de terciopelo: ocupa la parte baja y se funde con la pared hacia arriba */
-.mw .tp-piso { top: auto; height: 66%; z-index: -2; background-size: cover; background-position: 50% 60%; background-repeat: no-repeat; background-color: #04170f;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,.55) 22%, #000 48%, #000 100%); mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,.55) 22%, #000 48%, #000 100%); }
-.mw .tp-piso::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 85% 80% at 50% 60%, transparent 40%, rgba(1,6,4,.75) 100%); }
+/* Terciopelo SVG: capa de fondo de cada sección */
+.mw .tp { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: -2; pointer-events: none; stroke-width: 0; }
 
 /* Dorado con brillo que recorre. En títulos va en cursiva (más editorial) */
 .mw-oroTxt { background: linear-gradient(100deg, #b08d3c 0%, #f0d680 30%, #fff4c7 50%, #e0b73f 70%, #b08d3c 100%); background-size: 220% 100%;
@@ -470,24 +486,24 @@ body { margin: 0; background: #030c08; }
 #hans p { color: #d3ddd6; } #hans h2 { color: #fbf6e6; }
 #hans .mw-btn { color: #f4efdc !important; } #hans .mw-btn.solid { color: #1a1405 !important; }
 
-/* ───────── 7. TALLER: terciopelo VERDE OSCURO ───────── */
-.mw-atelier { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; scroll-margin-top: 68px; padding: 84px 0 44px; background: #031009; }
+/* ───────── 7. TALLER: terciopelo VINO ───────── */
+.mw-atelier { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; scroll-margin-top: 68px; padding: 84px 0 44px; background: #12040a; }
 .mw-atelier::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
-.mw-atelier::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(2,8,5,.55) 0%, transparent 16%, transparent 84%, rgba(2,8,5,.6) 100%); }
+.mw-atelier::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(8,2,5,.55) 0%, transparent 16%, transparent 84%, rgba(8,2,5,.6) 100%); }
 .mw-atelier .mw-tit h3 { color: #fbf6e6; } .mw-atelier .mw-tit small { color: var(--o3); }
-.mw-atelier .mw-tit p { margin: 18px auto 0; max-width: 560px; font-size: 15px; font-weight: 300; line-height: 1.75; color: #d3e4d9; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+.mw-atelier .mw-tit p { margin: 18px auto 0; max-width: 560px; font-size: 15px; font-weight: 300; line-height: 1.75; color: #e3cfd5; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
 .mw-atelier > .mw-wrap, .mw-atelier > section, .mw-atelier > div { position: relative; z-index: 1; }
 
 .mw-pasos { list-style: none; margin: 34px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: paso; }
 .mw-paso { position: relative; padding: 26px 18px 22px; text-align: center; border-radius: 14px; border: 1px solid rgba(224,183,63,.3);
-  background: linear-gradient(170deg, rgba(255,255,255,.07), rgba(2,10,6,.55)); backdrop-filter: blur(6px); transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .3s, box-shadow .35s; }
+  background: linear-gradient(170deg, rgba(255,255,255,.07), rgba(10,2,6,.55)); backdrop-filter: blur(6px); transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .3s, box-shadow .35s; }
 .mw-paso:hover { transform: translateY(-6px); border-color: var(--o3); box-shadow: 0 20px 40px rgba(0,0,0,.45), 0 0 30px rgba(224,183,63,.18); }
 .mw-paso::before { counter-increment: paso; content: "0" counter(paso); position: absolute; top: 10px; right: 14px; font: italic 400 28px/1 ${ff}, Georgia, serif; color: rgba(224,183,63,.26); }
 .mw-paso > span { width: 54px; height: 54px; margin: 0 auto 14px; display: grid; place-items: center; border-radius: 50%; color: var(--o3); border: 1px solid var(--o2);
-  background: radial-gradient(circle at 30% 25%, rgba(240,214,128,.25), rgba(2,10,6,.6)); box-shadow: 0 0 0 5px rgba(224,183,63,.08); transition: .35s; }
+  background: radial-gradient(circle at 30% 25%, rgba(240,214,128,.25), rgba(10,2,6,.6)); box-shadow: 0 0 0 5px rgba(224,183,63,.08); transition: .35s; }
 .mw-paso:hover > span { transform: rotate(-8deg) scale(1.08); background: var(--o2); color: #1a1405; }
 .mw-paso b { display: block; font: 500 19px/1.2 ${ff}, Georgia, serif; color: #fbf6e6; margin-bottom: 6px; }
-.mw-paso small { display: block; font-size: 13px; font-weight: 300; line-height: 1.6; color: #b4cbbd; }
+.mw-paso small { display: block; font-size: 13px; font-weight: 300; line-height: 1.6; color: #c9b4bb; }
 .mw-paso + .mw-paso::after { content: ""; position: absolute; top: 52px; left: -17px; width: 18px; height: 1px; background: linear-gradient(90deg, transparent, var(--o2)); }
 
 .mw-atelier-sep { position: relative; z-index: 1; display: flex; align-items: center; gap: 18px; max-width: 1180px; margin: 36px auto 0; padding: 0 28px; color: var(--o3); font-size: 11px; font-weight: 600; letter-spacing: .32em; text-transform: uppercase; }
@@ -496,23 +512,23 @@ body { margin: 0; background: #030c08; }
 .mw button.mw-btn { cursor: pointer; font-family: inherit; background-color: transparent; }
 .mw button.mw-btn.solid { background: linear-gradient(135deg, var(--o3), var(--o2) 55%, var(--o)); }
 .mw-rep { position: relative; z-index: 1; max-width: 1180px; margin: 28px auto 0; padding: 0 28px; display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; }
-.mw-rep-info { padding: 32px 30px; border-radius: 24px; border: 1px solid rgba(224,183,63,.38); background: linear-gradient(160deg, rgba(5,22,14,.9), rgba(2,9,6,.92)); box-shadow: 0 24px 50px rgba(0,0,0,.45); }
+.mw-rep-info { padding: 32px 30px; border-radius: 24px; border: 1px solid rgba(224,183,63,.38); background: linear-gradient(160deg, rgba(24,8,14,.9), rgba(8,3,6,.92)); box-shadow: 0 24px 50px rgba(0,0,0,.45); }
 .mw-rep-info h3 { font-size: clamp(26px, 3vw, 34px); color: #fbf6e6; }
-.mw-rep-info > p { margin: 10px 0 0; font-size: 14px; font-weight: 300; line-height: 1.7; color: #a9c1b2; }
+.mw-rep-info > p { margin: 10px 0 0; font-size: 14px; font-weight: 300; line-height: 1.7; color: #bda9b0; }
 .mw-rep-pasos { list-style: none; margin: 24px 0; padding: 0; display: grid; gap: 18px; }
 .mw-rep-pasos li { display: flex; gap: 14px; align-items: flex-start; }
 .mw-rep-pasos li > b { flex: 0 0 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font: 700 14px/1 system-ui, sans-serif; color: #1a1405; background: linear-gradient(135deg, var(--o3), var(--o2)); }
 .mw-rep-pasos strong { display: block; font-size: 15px; font-weight: 600; color: #f4efdc; margin-bottom: 2px; }
-.mw-rep-pasos span { font-size: 13px; font-weight: 300; line-height: 1.55; color: #9db6a7; }
+.mw-rep-pasos span { font-size: 13px; font-weight: 300; line-height: 1.55; color: #b19ea5; }
 .mw-rep-tip { padding: 12px 14px; border-radius: 12px; border: 1px dashed rgba(224,183,63,.5); background: rgba(224,183,63,.06); font-size: 12.5px; line-height: 1.55; color: var(--o3); }
-.mw-rep-srv { display: flex; flex-direction: column; padding: 32px 30px; border-radius: 24px; border: 1px solid rgba(224,183,63,.2); background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(2,10,6,.7)); }
+.mw-rep-srv { display: flex; flex-direction: column; padding: 32px 30px; border-radius: 24px; border: 1px solid rgba(224,183,63,.2); background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(10,2,6,.7)); }
 .mw-rep-srv h4 { font: 500 26px/1.2 ${ff}, Georgia, serif; color: #fbf6e6; margin: 0; }
-.mw-rep-srv > p { margin: 8px 0 0; font-size: 13.5px; font-weight: 300; color: #a9c1b2; line-height: 1.6; }
+.mw-rep-srv > p { margin: 8px 0 0; font-size: 13.5px; font-weight: 300; color: #bda9b0; line-height: 1.6; }
 .mw-rep-lista { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 20px 0 26px; }
-.mw-rep-s { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; font-size: 13.5px; color: #dfece4; background: rgba(255,255,255,.045); border: 1px solid rgba(190,220,200,.22); transition: .3s; }
+.mw-rep-s { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; font-size: 13.5px; color: #eadfe2; background: rgba(255,255,255,.045); border: 1px solid rgba(220,190,200,.22); transition: .3s; }
 .mw-rep-s:hover { border-color: var(--o2); background: rgba(224,183,63,.09); transform: translateY(-3px); }
-.mw-rep-s > span { flex: 0 0 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--o3); border: 1px solid rgba(224,183,63,.55); background: rgba(2,10,6,.5); }
-.mw-rep-meta { margin: 0 0 22px; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13px; color: #b4cbbd; }
+.mw-rep-s > span { flex: 0 0 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--o3); border: 1px solid rgba(224,183,63,.55); background: rgba(10,2,6,.5); }
+.mw-rep-meta { margin: 0 0 22px; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13px; color: #c9b8be; }
 .mw-rep-meta li { display: flex; gap: 8px; align-items: center; } .mw-rep-meta svg { color: var(--o2); flex: 0 0 auto; }
 .mw-rep-srv .mw-btn { margin-top: auto; width: 100%; min-height: 54px; }
 #personalizado, #taller { color: #f4efdc; scroll-margin-top: 68px; }
@@ -523,14 +539,14 @@ body { margin: 0; background: #030c08; }
 #taller input, #taller select, #taller textarea { transition: border-color .25s, box-shadow .25s; }
 #taller input:focus, #taller select:focus, #taller textarea:focus { outline: none; border-color: var(--o2); box-shadow: 0 0 0 3px rgba(224,183,63,.22); }
 
-/* ───────── 8. BANNER VITRINA: terciopelo VERDE ───────── */
-.mw-ban { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; background: #031009; }
+/* ───────── 8. BANNER VITRINA: terciopelo ZAFIRO ───────── */
+.mw-ban { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; background: #040c18; }
 .mw-ban::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
-.mw-ban::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(2,8,5,.55), transparent 35%); }
+.mw-ban::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(2,8,16,.55), transparent 35%); }
 .mw-ban-in { max-width: 1180px; margin: 0 auto; padding: 84px 28px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; }
 .mw-ban-txt { max-width: 480px; }
 .mw-ban h3 { font-size: clamp(32px, 4.4vw, 54px); line-height: 1.06; letter-spacing: .005em; margin: 18px 0 16px; color: #fbf6e6; text-shadow: 0 4px 30px rgba(0,0,0,.5); }
-.mw-ban p { margin: 0 0 26px; font-size: 15px; font-weight: 300; line-height: 1.75; color: #cfe0d5; }
+.mw-ban p { margin: 0 0 26px; font-size: 15px; font-weight: 300; line-height: 1.75; color: #cfdbe8; }
 .mw-ban-cta { display: flex; gap: 12px; flex-wrap: wrap; }
 .mw-btn-ig { gap: 9px; }
 
@@ -915,7 +931,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 /* ───────── 13. RENDIMIENTO (INP) ───────── */
 .cl, .mw-ban, .mw-pie { content-visibility: auto; contain-intrinsic-size: auto 800px; }
 .mw-atelier { content-visibility: auto; contain-intrinsic-size: auto 1500px; }
-.mw .tp-piso, .mw .tp-liso { contain: strict; }
+.mw .tp { contain: strict; transform: translateZ(0); }
 @media (max-width: 860px) {
   .mw-head { background: rgba(3,12,8,.97); backdrop-filter: none; }
   .mw-oro-in, .mw-paso, .hr-ctl button { backdrop-filter: none; }
@@ -937,7 +953,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 function ColeccionesBento({ cats }: { cats: { n: string; c: number; foto: string }[] }) {
   return (
     <section className="cl" id="categorias">
-      <Terciopelo tono="bosque" />
+      <Terciopelo id="cl" tono="bosque" semilla={23} ang={-14} />
       <div className="cl-giant" aria-hidden>Colecciones</div>
       <div className="mw-wrap">
         <header className="cl-head">
@@ -1047,7 +1063,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero: terciopelo esmeralda + palabra gigante + joya + tarjetas de cristal ───── */}
       <section className="hx" id="inicio">
-        <Terciopelo tono="piso" />
+        <Terciopelo id="hx" tono="esmeralda" semilla={11} ang={-18} />
         <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
         <div className="hx-luz" aria-hidden />
 
@@ -1119,9 +1135,9 @@ export default async function TiendaPublica({ params }: Params) {
         <GuiaTallas wa={wa} nombre={nombre} />
       </Colapsa>
 
-      {/* ───── TALLER (terciopelo verde oscuro): fabricación + reparación ───── */}
+      {/* ───── TALLER (terciopelo vino): fabricación + reparación ───── */}
       <section className="mw-atelier" id="atelier">
-        <Terciopelo tono="taller" />
+        <Terciopelo id="atelier" tono="vino" semilla={5} ang={-22} />
         <div className="mw-wrap">
           <div className="mw-tit c">
             <small>Taller de joyería</small>
@@ -1152,9 +1168,9 @@ export default async function TiendaPublica({ params }: Params) {
 
       <TallerReparacionBloque wa={wa} />
 
-      {/* ───── Banner vitrina (terciopelo verde) ───── */}
+      {/* ───── Banner vitrina (terciopelo zafiro) ───── */}
       <section className="mw-ban" aria-label="Joyas que cuentan tu historia">
-        <Terciopelo tono="vitrina" />
+        <Terciopelo id="ban" tono="zafiro" semilla={5} ang={-16} />
         <div className="mw-ban-in">
           <div className="mw-ban-txt">
             <span className="mw-tag">Cada joya, una historia</span>
@@ -1179,7 +1195,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Pie (terciopelo verde casi negro) ───── */}
       <footer className="mw-pie" id="contacto">
-        <Terciopelo tono="pie" />
+        <Terciopelo id="pie" tono="pie" semilla={31} ang={-12} />
         <div className="mw-wrap">
           <div className="mw-pie-marca">
             <a className="mw-marca" href="#inicio">{logo}<span>{nombre}</span></a>
