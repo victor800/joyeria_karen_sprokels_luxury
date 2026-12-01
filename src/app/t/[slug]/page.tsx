@@ -784,9 +784,9 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-fondo { object-fit: cover; object-position: 50% 42%; z-index: -2; }
 .hx-vel { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(2,8,5,.62) 0%, rgba(2,8,5,.15) 38%, rgba(2,8,5,.32) 68%, rgba(2,8,5,.9) 100%),
-    linear-gradient(90deg, rgba(2,8,5,.55) 0%, transparent 30%, transparent 70%, rgba(2,8,5,.55) 100%),
-    radial-gradient(ellipse 60% 55% at 50% 45%, rgba(20,100,64,.28), transparent 75%); }
+    linear-gradient(180deg, rgba(2,8,5,.40) 0%, rgba(2,8,5,.05) 38%, rgba(2,8,5,.15) 68%, rgba(2,8,5,.75) 100%),
+    linear-gradient(90deg, rgba(2,8,5,.35) 0%, transparent 30%, transparent 70%, rgba(2,8,5,.35) 100%),
+    radial-gradient(ellipse 60% 55% at 50% 45%, rgba(20,100,64,.20), transparent 75%); }
 @media (max-width: 860px) {
   .hx-fondo { object-position: 58% 50%; }
   .hx-vel { background: linear-gradient(180deg, rgba(2,8,5,.6) 0%, rgba(2,8,5,.25) 35%, rgba(2,8,5,.4) 65%, rgba(2,8,5,.92) 100%); }
@@ -795,8 +795,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-giant { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
 .hx-giant span { display: block; white-space: nowrap;
-  background: linear-gradient(180deg, rgba(150,215,178,.42) 0%, rgba(60,140,96,.10) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px rgba(240,214,128,.30); }
+  background: linear-gradient(180deg, rgba(170,230,195,.60) 0%, rgba(70,150,105,.18) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px rgba(240,214,128,.50); }
 .hx-giant span:first-child { font-style: italic; font-weight: 400; }
 .hx-giant span + span { transform: translateX(6%); }
 
@@ -812,7 +812,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-video.on { opacity: 1; }
 /* viñeta: oscurece bordes como en la referencia */
 .hx::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, rgba(2,8,5,.55) 0%, transparent 18%, transparent 72%, rgba(2,8,5,.7) 100%), linear-gradient(90deg, rgba(2,8,5,.45) 0%, transparent 28%, transparent 72%, rgba(2,8,5,.45) 100%); }
+  background: linear-gradient(180deg, rgba(2,8,5,.35) 0%, transparent 18%, transparent 72%, rgba(2,8,5,.5) 100%), linear-gradient(90deg, rgba(2,8,5,.25) 0%, transparent 28%, transparent 72%, rgba(2,8,5,.25) 100%); }
 
 .hx-foto { position: absolute; z-index: 1; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(44vw, 560px); height: 100%; }
 .hx-foto img { object-fit: contain; object-position: center bottom; filter: drop-shadow(0 30px 40px rgba(0,0,0,.45)); }
@@ -831,10 +831,10 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 
 /* Tarjetas de cristal */
 .hx-card { position: absolute; z-index: 3; border-radius: 24px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0,0,0,.4); }
-.hx-lema { left: clamp(24px, 6vw, 96px); bottom: 150px; width: 300px; padding: 18px 22px; }
+.hx-lema { left: clamp(24px, 6vw, 96px); bottom: auto; top: calc(20% + 230px); width: 300px; padding: 18px 22px; }
 .hx-lema p { margin: 0; font-family: ${ff}, Georgia, serif; font-style: italic; font-size: 16px; line-height: 1.55; color: #e6efe9; }
 /* Precio del oro: ABAJO en la esquina, ya no tapa la palabra gigante */
-.hx-oro { right: clamp(24px, 6vw, 96px); bottom: 32px; width: 290px; padding: 14px 20px; scroll-margin-top: 68px; background: rgba(3,14,9,.55); }
+.hx-oro { right: clamp(110px, 11vw, 190px); bottom: 32px; width: 290px; padding: 14px 20px; scroll-margin-top: 68px; background: rgba(3,14,9,.55); }
 .hx-oro small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--o3); margin-bottom: 10px; }
 .hx-oro > div { display: flex; gap: 22px; }
 .hx-oro p { margin: 0; }
@@ -857,7 +857,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
     mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%); }
   .hx::before { background: linear-gradient(180deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.1) 30%, rgba(3,12,8,.15) 60%, rgba(3,12,8,.75) 100%); }
   .hx-giant, .hx-luz { display: none; }
-  .hx-lema { display: block; left: 20px; right: 20px; width: auto; bottom: 168px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
+  .hx-lema { display: block; left: 20px; right: 20px; width: auto; top: auto; bottom: 168px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
   .hx-lema p { font-size: 14.5px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
   .hx-tit { left: 20px; right: 20px; top: 48px; max-width: none; text-align: center; }
   .hx-kick::after { content: ""; width: 38px; height: 1px; background: linear-gradient(270deg, transparent, var(--o3)); }
@@ -1080,7 +1080,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero: foto de terciopelo + palabra gigante + joya + tarjetas de cristal ───── */}
       <section className="hx" id="inicio">
-        <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={70} aria-hidden />
+        <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={85} aria-hidden />
         <div className="hx-vel" aria-hidden />
         <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
         <div className="hx-luz" aria-hidden />
