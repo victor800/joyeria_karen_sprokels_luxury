@@ -3,6 +3,8 @@
 // Rendimiento: posters/fotos en WebP, logos y mosaico con next/image, secciones de abajo con content-visibility
 // y sin animaciones/blur pesados en móvil (mejora INP).
 // HERO NUEVO: degradado verde + palabra gigante de fondo + foto recortada de la mano con la joya + tarjetas de cristal. Sin video.
+// COLECCIONES PREMIUM: fondo verde oscuro continuo con el hero, palabra gigante de contorno, tarjetas verticales con marco dorado
+// y carrusel con deslizamiento en móvil.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -289,6 +291,7 @@ function PoliticaDatos({ direccion }: { direccion?: string }) {
    ESTILOS (organizados por secciones)
    Nota: se conservan los estilos viejos del hero (.mw-hero, .hv, .hr-*) porque TallerSeccion y HansSeccion
    todavía pueden usarlos. El hero NUEVO del inicio usa las clases .hx-* (sección 11c).
+   Las colecciones nuevas usan las clases .cl-* (sección 11d).
    ═══════════════════════════════════════════════ */
 const css = (ff: string) => `
 /* ───────── 0. BASE ───────── */
@@ -416,8 +419,7 @@ body { margin: 0; background: #030c08; }
 .mw-tit.c { text-align: center; }
 .mw-tit.c i { margin: 14px auto 0; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
 
-/* ───────── 5. CATÁLOGO: colecciones en gris + rueda oscura ───────── */
-/* Fondo GRIS (combina con el negro y el verde) compartido por colecciones + catálogo */
+/* ───────── 5. CATÁLOGO: rueda oscura (las colecciones ahora son .cl-*, sección 11d) ───────── */
 .mw-gris { position: relative; color: var(--tx);
   background:
     radial-gradient(ellipse 50% 30% at 0% 0%, rgba(15,95,59,.18), transparent 70%),
@@ -427,30 +429,6 @@ body { margin: 0; background: #030c08; }
 .mw-gris::before, .mw-gris::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), var(--o3), var(--o2), transparent); }
 .mw-gris::before { top: 0; } .mw-gris::after { bottom: 0; }
 .mw-cat { padding: 40px 0 56px; scroll-margin-top: 68px; background: radial-gradient(ellipse 60% 40% at 50% 0%, rgba(15,95,59,.35), transparent 70%), #040a07; }
-.mw-col { padding: 72px 0 64px; scroll-margin-top: 68px; }
-.mw-col .mw-tit { text-align: center; }
-.mw-col .mw-tit i { margin: 14px auto 0; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
-
-/* Colecciones en mosaico (bento) */
-.mw-bento { display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows: 172px; grid-auto-flow: dense; gap: 14px; }
-.mw-tile { position: relative; isolation: isolate; overflow: hidden; display: block; border-radius: 26px; border: 1px solid rgba(11,74,46,.3);
-  background: linear-gradient(160deg, #0f5f3b, #06241a); box-shadow: 0 16px 34px rgba(3,12,8,.25);
-  transition: transform .45s cubic-bezier(.2,.7,.2,1), box-shadow .45s, border-color .3s; }
-.mw-tile:hover { transform: translateY(-6px); border-color: var(--o2); box-shadow: 0 28px 50px rgba(3,12,8,.38), 0 0 0 1px rgba(224,183,63,.55); }
-.mw-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; transition: transform 1.1s cubic-bezier(.2,.7,.2,1); }
-.mw-tile:hover img { transform: scale(1.08); }
-.mw-tile::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(3,12,8,.82), rgba(3,12,8,0) 58%); }
-.mw-tile-vacio { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; color: rgba(240,214,128,.3); }
-.mw-tile-lbl { position: absolute; left: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 3px; padding: 10px 18px 10px 16px; border-radius: 16px; color: #f4efdc;
-  background: rgba(3,12,8,.55); backdrop-filter: blur(10px); border: 1px solid rgba(224,183,63,.38); }
-.mw-tile-lbl b { font: 500 clamp(16px, 1.6vw, 21px)/1.15 ${ff}, Georgia, serif; }
-.mw-tile-lbl small { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--o3); }
-.mw-tile-go { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--o3);
-  background: rgba(3,12,8,.55); backdrop-filter: blur(6px); border: 1px solid rgba(224,183,63,.5); opacity: 0; transform: translate(6px, -6px) scale(.8); transition: .35s; }
-.mw-tile:hover .mw-tile-go, .mw-tile:focus-visible .mw-tile-go { opacity: 1; transform: none; }
-.mw-tile:focus-visible { outline: 2px solid var(--o2); outline-offset: 3px; }
-.t-a { grid-column: span 5; grid-row: span 2; } .t-b { grid-column: span 4; } .t-c { grid-column: span 3; grid-row: span 2; } .t-d { grid-column: span 4; }
-.t-w12 { grid-column: span 12; } .t-w6 { grid-column: span 6; grid-row: span 2; } .t-w4 { grid-column: span 4; grid-row: span 2; }
 .mw-aviso { text-align: center; font-size: 13px; color: #aebdb3; }
 
 .mw .mc-pedir, .mw .mc-sig { background: linear-gradient(135deg, var(--o3), var(--o2) 55%, var(--o)); color: #1a1405 !important; letter-spacing: .16em; text-transform: uppercase; font-size: 12.5px; border-radius: 6px; }
@@ -686,14 +664,6 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-rep-lista { grid-template-columns: 1fr 1fr; gap: 10px; }
   .mw-rep-s { flex-direction: column; text-align: center; gap: 8px; padding: 14px 8px; font-size: 12.5px; }
 
-  .mw-col { padding: 48px 0 40px; }
-  .mw-bento { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 150px; gap: 10px; }
-  .mw-tile { border-radius: 20px; }
-  .mw-tile-lbl { left: 10px; bottom: 10px; padding: 8px 12px; border-radius: 13px; }
-  .mw-tile-go { opacity: 1; transform: none; width: 34px; height: 34px; top: 10px; right: 10px; }
-  .t-a { grid-column: span 2; grid-row: span 2; } .t-b, .t-d { grid-column: span 1; grid-row: span 1; } .t-c { grid-column: span 1; grid-row: span 2; }
-  .t-w12 { grid-column: span 2; } .t-w6, .t-w4 { grid-column: span 1; grid-row: span 2; }
-
   .mw-pie .mw-wrap { grid-template-columns: 1fr; gap: 0; padding-top: 32px; }
   .mw-pie-marca { padding-bottom: 22px; }
   .pl-fijo { border-top: 1px solid rgba(255,255,255,.1); padding: 18px 0 20px; }
@@ -865,24 +835,84 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   @keyframes hx-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 }
 
+/* ───────── 11d. COLECCIONES PREMIUM (continúan el hero: verde oscuro + palabra gigante de contorno + tarjetas con marco dorado) ───────── */
+.cl { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; scroll-margin-top: 68px; padding: 100px 0 90px;
+  background: radial-gradient(ellipse 60% 45% at 50% 0%, rgba(29,106,67,.55), transparent 70%),
+              radial-gradient(ellipse 40% 30% at 90% 100%, rgba(224,183,63,.10), transparent 70%),
+              linear-gradient(180deg, #020805, #06241a 55%, #020805); }
+/* cadena dorada arriba: remata el hero y abre la sección */
+.cl::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; z-index: 2;
+  background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
+.cl-giant { position: absolute; z-index: -1; left: 50%; top: 34px; transform: translateX(-50%); white-space: nowrap; pointer-events: none; user-select: none;
+  font-family: ${ff}, Georgia, serif; font-style: italic; font-size: clamp(80px, 17vw, 300px); line-height: 1; letter-spacing: -.02em;
+  color: transparent; -webkit-text-stroke: 1px rgba(240,214,128,.16);
+  background: linear-gradient(180deg, rgba(150,215,178,.14), transparent 80%); -webkit-background-clip: text; background-clip: text; }
+.cl-head { text-align: center; margin-bottom: 48px; }
+.cl-head h3 { margin: 14px 0 12px; font-size: clamp(36px, 5.2vw, 62px); line-height: 1.05; color: #fbf6e6; }
+.cl-head p { margin: 0 auto; max-width: 460px; font-size: 14.5px; line-height: 1.65; color: #aebdb3; }
+
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 22px; margin: 0 auto; }
+.cl-grid[data-n="1"] { max-width: 420px; } .cl-grid[data-n="2"] { max-width: 780px; }
+
+.cl-card { position: relative; isolation: isolate; overflow: hidden; display: block; aspect-ratio: 4 / 5; border-radius: 28px;
+  border: 1px solid rgba(224,183,63,.38); background: #06241a; box-shadow: 0 24px 50px rgba(0,0,0,.5);
+  transition: transform .5s cubic-bezier(.2,.7,.2,1), box-shadow .5s, border-color .3s; }
+.cl-card:hover { transform: translateY(-8px); border-color: var(--o3); box-shadow: 0 34px 64px rgba(0,0,0,.6), 0 0 44px rgba(224,183,63,.2); }
+.cl-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; filter: contrast(1.05) saturate(1.05); transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+.cl-card:hover img { transform: scale(1.07); }
+.cl-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(2,8,5,.92) 0%, rgba(2,8,5,.35) 42%, rgba(2,8,5,0) 70%); }
+/* marco interior fino, estilo estuche de joyería */
+.cl-card::after { content: ""; position: absolute; inset: 10px; border-radius: 20px; border: 1px solid rgba(240,214,128,.22); pointer-events: none; transition: border-color .4s; }
+.cl-card:hover::after { border-color: rgba(240,214,128,.6); }
+.cl-vacio { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; color: rgba(240,214,128,.3); }
+.cl-num { position: absolute; top: 22px; left: 26px; font: italic 500 22px/1 ${ff}, Georgia, serif; color: var(--o3); letter-spacing: .06em; }
+.cl-info { position: absolute; left: 26px; right: 26px; bottom: 26px; display: flex; flex-direction: column; gap: 6px; }
+.cl-info small { font-size: 10.5px; letter-spacing: .26em; text-transform: uppercase; color: var(--o3); }
+.cl-info b { font: 500 clamp(26px, 2.6vw, 34px)/1.1 ${ff}, Georgia, serif; color: #fbf6e6; }
+.cl-ver { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--o3);
+  opacity: .75; transform: translateX(-4px); transition: .35s; }
+.cl-card:hover .cl-ver { opacity: 1; transform: none; }
+.cl-card:focus-visible { outline: 2px solid var(--o2); outline-offset: 3px; }
+
+.cl-hint { display: none; }
+.cl-cta { display: flex; justify-content: center; margin-top: 44px; }
+.hx-pill-s { display: inline-flex; align-items: center; min-height: 52px; padding: 0 34px; border-radius: 999px; background: #f7c99a; color: #2a1a08 !important; font-size: 15px; font-weight: 600;
+  box-shadow: 0 10px 26px rgba(0,0,0,.35); transition: transform .25s, filter .25s; }
+.hx-pill-s:hover { transform: translateY(-3px); filter: brightness(1.06); }
+
+/* MÓVIL: carrusel con deslizamiento, la siguiente tarjeta se asoma */
+@media (max-width: 860px) {
+  .cl { padding: 64px 0 56px; }
+  .cl-head { margin-bottom: 30px; }
+  .cl-grid, .cl-grid[data-n="1"], .cl-grid[data-n="2"] { display: flex; max-width: none; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
+    margin: 0 -16px; padding: 6px 16px 22px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .cl-grid::-webkit-scrollbar { display: none; }
+  .cl-card { flex: 0 0 76%; max-width: 340px; scroll-snap-align: center; border-radius: 24px; box-shadow: 0 16px 34px rgba(0,0,0,.5); transition: none; }
+  .cl-card:hover { transform: none; } .cl-card:hover img { transform: none; }
+  .cl-ver { opacity: 1; transform: none; }
+  .cl-hint { display: block; text-align: center; margin: 0; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: #7f9a8a; }
+  .cl-cta { margin-top: 24px; }
+}
+
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
   .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
   .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
   .mw-pol, .hr-web::before, .hx-foto img { animation: none !important; }
+  .cl-card, .cl-card img, .cl-ver { transition: none; }
+  .cl-grid { scroll-behavior: auto; }
 }
 
 /* ───────── 13. RENDIMIENTO (INP) ───────── */
 /* Lo que está fuera de pantalla no se dibuja hasta que te acercas (menos trabajo al abrir la tienda) */
-.mw-col, .mw-ban, .mw-pie { content-visibility: auto; contain-intrinsic-size: auto 800px; }
+.cl, .mw-ban, .mw-pie { content-visibility: auto; contain-intrinsic-size: auto 800px; }
 .mw-atelier { content-visibility: auto; contain-intrinsic-size: auto 1500px; }
 /* Móvil: sin desenfoques de fondo ni animaciones decorativas continuas (son lo que más traba los toques) */
 @media (max-width: 860px) {
   .mw-head { background: rgba(3,12,8,.97); backdrop-filter: none; }
-  .mw-oro-in, .mw-tile-lbl, .mw-tile-go, .mw-paso, .hr-ctl button { backdrop-filter: none; }
+  .mw-oro-in, .mw-paso, .hr-ctl button { backdrop-filter: none; }
   .mw-oro-in { background: linear-gradient(135deg, #082a1b, #030c08); }
-  .mw-tile-lbl, .mw-tile-go { background: rgba(3,12,8,.78); }
   /* sin chispas, sin franja que se mueve, sin pulso del precio del oro */
   .mw-spk { display: none; }
   .mw-marq-t { animation: none; }
@@ -891,47 +921,52 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-btn.solid::after, .mw-hero-logo img, .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .hr-web::before { animation: none; }
   .mw-vit-stage { transform: none; }
   /* sin efectos hover (en táctil se quedan "pegados" y repintan) */
-  .mw-b, .mw-paso, .mw-tile, .mw-tile img, .mw-rep-s, .mw-btn { transition: none; }
-  .mw-b:hover, .mw-paso:hover, .mw-tile:hover, .mw-rep-s:hover { transform: none; }
-  .mw-tile:hover img { transform: none; }
+  .mw-b, .mw-paso, .mw-rep-s, .mw-btn { transition: none; }
+  .mw-b:hover, .mw-paso:hover, .mw-rep-s:hover { transform: none; }
 }
 `;
 
 /* ═══════════════════════════════════════════════
    PÁGINA
    ═══════════════════════════════════════════════ */
-/** Clase del mosaico según la posición (llena las filas sin dejar huecos) */
-function claseTile(i: number, n: number) {
-  const completos = n - (n % 4);
-  if (i < completos) return `t-${'abcd'[i % 4]}`;
-  const r = n % 4;
-  return r === 1 ? 't-w12' : r === 2 ? 't-w6' : 't-w4';
-}
-
+/** Colecciones premium: tarjetas verticales con marco dorado (web) y carrusel con deslizamiento (móvil) */
 function ColeccionesBento({ cats }: { cats: { n: string; c: number; foto: string }[] }) {
   return (
-    <section className="mw-col" id="categorias">
+    <section className="cl" id="categorias">
+      <div className="cl-giant" aria-hidden>Colecciones</div>
       <div className="mw-wrap">
-        <div className="mw-tit c"><small>Explora por categoría</small><h3>Nuestras colecciones</h3><i /></div>
-        <div className="mw-bento">
+        <header className="cl-head">
+          <span className="hx-kick">Explora por categoría</span>
+          <h3>Nuestras <span className="mw-oroTxt">colecciones</span></h3>
+          <p>Piezas en oro certificado, elegidas para acompañar cada momento.</p>
+        </header>
+
+        <div className="cl-grid" data-n={cats.length}>
           {cats.map((c, i) => (
-            <a key={c.n} className={`mw-tile ${claseTile(i, cats.length)}`} href={`#cat-${slugCat(c.n)}`} aria-label={`${c.n}, ${c.c} piezas`}>
+            <a key={c.n} className="cl-card" href={`#cat-${slugCat(c.n)}`} aria-label={`${c.n}, ${c.c} piezas`}>
+              <span className="cl-num">{String(i + 1).padStart(2, '0')}</span>
               {c.foto ? (
                 esFotoLocal(c.foto) ? (
-                  // Optimizada: WebP/AVIF y al tamaño del mosaico
-                  <Image src={c.foto} alt="" fill sizes="(max-width: 600px) 50vw, 40vw" quality={70} />
+                  // Optimizada: WebP/AVIF y al tamaño de la tarjeta
+                  <Image src={c.foto} alt="" fill sizes="(max-width: 860px) 78vw, 380px" quality={70} />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.foto} alt="" loading="lazy" decoding="async" />
                 )
               ) : (
-                <span className="mw-tile-vacio"><Ic n="gem" s={56} /></span>
+                <span className="cl-vacio"><Ic n="gem" s={56} /></span>
               )}
-              <span className="mw-tile-go"><Ic n="arrow" s={16} /></span>
-              <span className="mw-tile-lbl"><b>{c.n}</b><small>{c.c} {c.c === 1 ? 'pieza' : 'piezas'}</small></span>
+              <span className="cl-info">
+                <small>{c.c} {c.c === 1 ? 'pieza' : 'piezas'}</small>
+                <b>{c.n}</b>
+                <span className="cl-ver">Ver piezas <Ic n="arrow" s={15} /></span>
+              </span>
             </a>
           ))}
         </div>
+
+        <p className="cl-hint" aria-hidden>Desliza para ver más →</p>
+        <div className="cl-cta"><a className="hx-pill-s" href="#catalogo">Ver todo el catálogo</a></div>
       </div>
     </section>
   );
@@ -1069,8 +1104,8 @@ export default async function TiendaPublica({ params }: Params) {
         </section>
       )}
 
-      {/* ───── Colecciones (mosaico) ───── */}
-      {cats.length > 0 && <div className="mw-gris"><ColeccionesBento cats={cats} /></div>}
+      {/* ───── Colecciones premium (verde oscuro, continúan el hero) ───── */}
+      {cats.length > 0 && <ColeccionesBento cats={cats} />}
 
       {/* ───── Catálogo en rueda (el título va dentro del disco) ───── */}
       <section className="mw-cat" id="catalogo">
