@@ -1096,13 +1096,7 @@ export default async function TiendaPublica({ params }: Params) {
       </div>
 
       {/* ───── Promociones ───── */}
-      {PROMOS.length > 0 && (
-        <section className="mw-sec" id="promociones" style={{ paddingBottom: 56 }}>
-          <div className="mw-wrap">
-            <PromocionesPublicas promos={PROMOS} wa={wa} logo={LOGO_JKS} />
-          </div>
-        </section>
-      )}
+     {PROMOS.length > 0 && <PromocionesPublicas promos={PROMOS} wa={wa} logo={LOGO_JKS} />}
 
       {/* ───── Colecciones premium (verde oscuro, continúan el hero) ───── */}
       {cats.length > 0 && <ColeccionesBento cats={cats} />}
