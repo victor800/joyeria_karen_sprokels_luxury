@@ -775,13 +775,16 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 }
 
 /* ───────── 11c. HERO NUEVO: terciopelo ESMERALDA + palabra gigante + joya ───────── */
-.hx { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; min-height: min(92vh, 840px); scroll-margin-top: 68px; background: #04170f; }
+.hx { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; min-height: min(92vh, 840px); scroll-margin-top: 68px; background: #020805; }
 /* cadena dorada en el borde inferior */
 .hx::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; z-index: 3;
   background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
 
 /* Foto de terciopelo de fondo + degradado para dar profundidad y legibilidad */
-.hx-fondo { object-fit: cover; object-position: 50% 42%; z-index: -2; transform: scale(.9); transform-origin: 50% 45%; }
+.hx-fondo { object-fit: cover; object-position: 50% 42%; z-index: -2; transform: scale(.92); transform-origin: 50% 45%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
 .hx-vel { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(180deg, rgba(2,8,5,.40) 0%, rgba(2,8,5,.05) 38%, rgba(2,8,5,.15) 68%, rgba(2,8,5,.75) 100%),
