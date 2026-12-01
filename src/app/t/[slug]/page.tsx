@@ -781,7 +781,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
 
 /* Foto de terciopelo de fondo + degradado para dar profundidad y legibilidad */
-.hx-fondo { object-fit: cover; object-position: 50% 42%; z-index: -2; }
+.hx-fondo { object-fit: cover; object-position: 50% 42%; z-index: -2; transform: scale(.9); transform-origin: 50% 45%; }
 .hx-vel { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(180deg, rgba(2,8,5,.40) 0%, rgba(2,8,5,.05) 38%, rgba(2,8,5,.15) 68%, rgba(2,8,5,.75) 100%),
