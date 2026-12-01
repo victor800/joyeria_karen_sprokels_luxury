@@ -2,7 +2,7 @@
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
 // DISEÑO: terciopelo REAL con filtro SVG (pliegues diagonales con brillo y sombra, sin imágenes ni librerías)
 // en cada sección con un color distinto (hero esmeralda, colecciones verde bosque, taller vino, vitrina zafiro)
-// + FOTO /terciopelo.jepg (carpeta public) como fondo del hero y del pie de página.
+// + FOTO /terciopelo1.jpeg (carpeta public) como fondo del hero y del pie de página.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -54,8 +54,8 @@ type Params = { params: Promise<{ slug: string }> };
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
 /** Foto de terciopelo que está en /public (hero y pie). OJO: el nombre debe coincidir EXACTO con el archivo.
- *  Tu archivo se llama "terciopelo.jepg". Recomendado: renombrarlo a "terciopelo.jpeg" y cambiar aquí la extensión. */
-const FOTO_TERCIOPELO = '/terciopelo.jpeg';
+ *  Tu archivo se llama "terciopelo1.jpeg" (carpeta public). */
+const FOTO_TERCIOPELO = '/terciopelo1.jpeg';
 /** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
 const HERO_VIDEO_MOVIL = '/sprokel-web.mp4';
@@ -164,7 +164,7 @@ const waLink = (tel?: string) => {
   return d ? `https://wa.me/${d.length <= 10 ? '57' + d : d}` : '#';
 };
 const slugCat = (k: string) =>
-  k.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const esFotoLocal = (src: string) => /^\/[^?#]+\.(jpe?g|png|webp|avif)$/i.test(src);
 
 /* ═══════════════════════════════════════════════
