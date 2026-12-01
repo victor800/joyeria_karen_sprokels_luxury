@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 
 /**
  * Limpia la caché de la tienda pública (página + datos leídos al generarla).
- * Llamar después de crear, editar, publicar o borrar un producto de Hans o de Karen.
+ * Llamar después de crear, editar, publicar o borrar un producto de Han
  * El siguiente visitante ya ve el cambio, sin esperar los 60 s.
  */
 export function refrescarTienda() {
