@@ -1552,9 +1552,9 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
           .mc-sp-body { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
         }
         @keyframes mc-sp-sube { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-        @media (prefers-reduced-motion: reduce) {
+                @media (prefers-reduced-motion: reduce) {
           .mc-sp, .fx, .fx-foto img, .rd-info-txt { animation: none; }
-          .fx-foto img { transition: none; 
+          .fx-foto img { transition: none; }
         }
 
                   /* ══ VITRINA: terciopelo a todo el ancho ══ */
