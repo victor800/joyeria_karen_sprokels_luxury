@@ -7,6 +7,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { rutaFoto } from '@/lib/foto-url';
 import dynamic from 'next/dynamic';
 import type { DatosMalla } from './SeccionesTaller';
+
+
 /** El diseñador de manilla (con su vista 3D) es pesado: se descarga solo al abrir su pestaña */
 const cargarTaller = () => import('./SeccionesTaller');
 const ArmaMalla = dynamic(() => cargarTaller().then((m) => m.ArmaMalla), {

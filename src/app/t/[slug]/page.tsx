@@ -4,6 +4,8 @@
 // en cada sección con un color distinto (hero esmeralda, colecciones verde bosque, taller vino, vitrina zafiro)
 // + FOTO /terciopelo1.jpeg (carpeta public) como fondo del hero y del pie de página.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
+// CAMBIOS: (1) Promociones → "Colección privada" (ColeccionPrivadaPromos).
+//          (2) Hero móvil: sin el título "Hechas para brillar siempre" y con los dos videos en bucle.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -14,7 +16,8 @@ import { normalizarPrendas } from '@/lib/prendas-publicas';
 import { parseZonas, valorDomicilio } from '@/lib/zonas';
 import HeroVideo from './HeroVideo';
 import BienvenidaUnaVez from './BienvenidaUnaVez';
-import PromocionesPublicas, { type PromoP } from './PromocionesPublicas';
+import { type PromoP } from './PromocionesPublicas';
+import ColeccionPrivadaPromos from './ColeccionPrivadaPromos';
 import CotizacionModal from './CotizacionModal';
 import TallerSeccion from './TallerSeccion';
 import TallerReparacionBloque from './TallerReparacionBloque';
@@ -872,10 +875,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx-giant, .hx-luz, .hx-lux { display: none; }
   .hx-lema { display: block; left: 20px; right: 20px; width: auto; top: auto; bottom: 168px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
   .hx-lema p { font-size: 14.5px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
-  .hx-tit { left: 20px; right: 20px; top: 48px; max-width: none; text-align: center; }
-  .hx-kick::after { content: ""; width: 38px; height: 1px; background: linear-gradient(270deg, transparent, var(--o3)); }
-  .hx-tit h2 { font-size: 34px; }
-  .hx-tit::after { margin-left: auto; margin-right: auto; background: linear-gradient(90deg, transparent, var(--o3), transparent); }
+  /* En el celular el título "Oro certificado / Hechas para brillar siempre" se oculta: se veía feo sobre el video */
+  .hx-tit { display: none; }
   .hx-foto { width: min(92vw, 440px); height: 58%; bottom: 160px; }
   .hx-mask { width: min(78vw, 380px); height: auto; top: 50%; bottom: auto; }
   .hx-pill { left: 50%; transform: translateX(-50%); bottom: 96px; }
@@ -1099,13 +1100,15 @@ export default async function TiendaPublica({ params }: Params) {
         {PALABRA_LUX && <div className="hx-lux mw-oroTxt" aria-hidden>{PALABRA_LUX}</div>}
         <div className="hx-luz" aria-hidden />
 
+        {/* Título: solo escritorio (en el celular se oculta por CSS) */}
         <div className="hx-tit">
           <span className="hx-kick">Oro certificado</span>
           <h2>Hechas para<br /><span className="mw-oroTxt">brillar siempre</span></h2>
         </div>
 
         {HERO_VIDEO ? (
-          <HeroVideo className="hx-video" src={HERO_VIDEO} srcsMovil={[HERO_VIDEO_MOVIL]} />
+          /* Escritorio: un video. Celular: los dos videos uno tras otro en bucle (el móvil primero) */
+          <HeroVideo className="hx-video" src={HERO_VIDEO} srcsMovil={[HERO_VIDEO_MOVIL, HERO_VIDEO]} />
         ) : (
           <div className={`hx-foto${HERO_SIN_FONDO ? '' : ' hx-mask'}`}>
             <Image src={HERO_FOTO} alt={`Joya de ${nombre}`} fill priority sizes="(max-width: 860px) 92vw, 560px" quality={80} />
@@ -1144,8 +1147,8 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
       </div>
 
-      {/* ───── Promociones ───── */}
-      {PROMOS.length > 0 && <PromocionesPublicas promos={PROMOS} wa={wa} logo={LOGO_JKS} />}
+      {/* ───── Colección privada (promociones activas) ───── */}
+      {PROMOS.length > 0 && <ColeccionPrivadaPromos promos={PROMOS} logo={LOGO_JKS} />}
 
       {/* ───── Colecciones (terciopelo verde bosque) ───── */}
       {cats.length > 0 && <ColeccionesBento cats={cats} />}
