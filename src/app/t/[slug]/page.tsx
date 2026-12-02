@@ -949,6 +949,11 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .cl-cta { margin-top: 24px; }
 }
 
+/* ───────── 11e. COLECCIÓN PRIVADA: terciopelo ESMERALDA ───────── */
+.cp { position: relative; isolation: isolate; overflow: hidden; scroll-margin-top: 68px; background: #020805; border-top: 1px solid rgba(224,183,63,.3); }
+.cp::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(2,8,5,.5), transparent 22%, transparent 78%, rgba(2,8,5,.6)); }
+
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
@@ -1148,7 +1153,12 @@ export default async function TiendaPublica({ params }: Params) {
       </div>
 
       {/* ───── Colección privada (promociones activas) ───── */}
-      {PROMOS.length > 0 && <ColeccionPrivadaPromos promos={PROMOS} logo={LOGO_JKS} />}
+      {PROMOS.length > 0 && (
+        <section className="cp" id="promociones">
+          <Terciopelo id="cp" tono="esmeralda" semilla={17} ang={-20} />
+          <ColeccionPrivadaPromos promos={PROMOS} logo={LOGO_JKS} />
+        </section>
+      )}
 
       {/* ───── Colecciones (terciopelo verde bosque) ───── */}
       {cats.length > 0 && <ColeccionesBento cats={cats} />}
