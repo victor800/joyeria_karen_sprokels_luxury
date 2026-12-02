@@ -225,15 +225,15 @@ const M = 10;                 // tarjetas del anillo
 const PASO = 360 / M;         // grados entre tarjetas
 const ESPACIO = 1.12;         // separación entre tarjetas (1 = pegadas)
 type Dim = { w: number; h: number; alto: number; persp: number; px: number };
-const DIM_WEB: Dim = { w: 230, h: 320, alto: 420, persp: 1300, px: 0.3 };
-const DIM_MOVIL: Dim = { w: 150, h: 215, alto: 300, persp: 850, px: 0.45 };   // px = grados por píxel arrastrado
+const DIM_WEB: Dim = { w: 310, h: 440, alto: 530, persp: 1600, px: 0.25 };
+const DIM_MOVIL: Dim = { w: 220, h: 320, alto: 390, persp: 1000, px: 0.4 };
 const radioAnillo = (w: number) => (w / 2) / Math.tan(Math.PI / M) * ESPACIO;
 
 /** Transformación y opacidad de la tarjeta j cuando el anillo está girado "rot" grados */
 function estiloTarjeta(j: number, rot: number, r: number) {
   const rel = mod(j * PASO + rot + 180, 360) - 180;       // ángulo respecto al frente (−180…180)
   const a = Math.abs(rel);
-  const op = a >= 100 ? 0 : 1 - Math.pow(a / 100, 1.6);
+   const op = a >= 100 ? 0 : 1 - Math.pow(a / 100, 2.4);
   const sc = 1 + 0.07 * Math.max(0, 1 - a / PASO);
   return { op, front: a < PASO / 2, transform: `rotateY(${j * PASO}deg) translateZ(${r}px) scale(${sc})` };
 }
@@ -1554,9 +1554,56 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         @keyframes mc-sp-sube { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
         @media (prefers-reduced-motion: reduce) {
           .mc-sp, .fx, .fx-foto img, .rd-info-txt { animation: none; }
-          .fx-foto img { transition: none; }
+          .fx-foto img { transition: none; 
+        }
+
+                  /* ══ VITRINA: terciopelo a todo el ancho ══ */
+        html, body { overflow-x: clip; }
+        .rd { width: 100vw; max-width: 100vw; margin: 0 0 0 calc(50% - 50vw); }
+        .rd-escena { width: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; padding: 70px 16px 70px;
+          background:
+            linear-gradient(180deg, #050a08 0, transparent 130px, transparent calc(100% - 130px), #050a08 100%),
+            radial-gradient(ellipse 60% 45% at 50% 52%, rgba(255,236,180,.22), transparent 70%),
+            url('${FONDO_CATALOGO}') center / cover no-repeat,
+            #08110d; }
+
+        /* Tarjeta tipo exhibición: joya iluminada arriba, placa marfil abajo */
+        .rd-carta { background: #101c16; border: 2px solid rgba(240,214,128,.6); box-shadow: 0 30px 60px rgba(0,0,0,.45), 0 0 30px rgba(240,214,128,.18); }
+        .rd-carta img { height: calc(100% - 104px); filter: brightness(1.25) contrast(1.04) saturate(1.08); transition: transform .6s ease; }
+        .rd-carta[data-f="1"] img { transform: scale(1.06); }
+        .rd-carta .rd-gema { height: calc(100% - 104px); color: rgba(240,214,128,.7); }
+        .rd-carta::before { content: ""; position: absolute; inset: 0 0 104px 0; z-index: 1; pointer-events: none; mix-blend-mode: screen;
+          background: radial-gradient(ellipse 75% 60% at 50% 18%, rgba(255,241,200,.38), transparent 72%); }
+        .rd-carta-txt { height: 104px; align-content: center; justify-items: center; text-align: center; gap: 4px; padding: 8px 12px;
+          background: linear-gradient(180deg, #fffaf0, #f1e6c8); border-top: 2px solid #e0b73f; }
+        .rd-carta-txt small { color: #8a6a18; }
+        .rd-carta-txt b { color: #14251c; font-size: 18px; -webkit-line-clamp: 1; }
+        .rd-carta-txt span { color: #0b4a2e; font-size: 16px; }
+
+        /* Pieza al frente: halo que respira y destello que la recorre */
+        .rd-carta[data-f="1"] { border-color: #f7df8e; animation: rd-halo 3s ease-in-out infinite; }
+        .rd-carta::after { z-index: 3; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.45) 50%, transparent 60%);
+          background-size: 250% 100%; background-position: 150% 0; background-repeat: no-repeat; }
+        .rd-carta[data-f="1"]::after { animation: rd-brillo 3.8s ease-in-out infinite; }
+        @keyframes rd-brillo { 0% { background-position: 150% 0; } 55%, 100% { background-position: -80% 0; } }
+        @keyframes rd-halo {
+          0%, 100% { box-shadow: 0 30px 60px rgba(0,0,0,.45), 0 0 35px rgba(240,214,128,.35); }
+          50% { box-shadow: 0 30px 60px rgba(0,0,0,.45), 0 0 80px rgba(240,214,128,.65); } }
+
+        @media (max-width: 760px) {
+          .rd-escena { padding: 50px 8px; }
+          .rd-carta img, .rd-carta .rd-gema { height: calc(100% - 88px); }
+          .rd-carta::before { bottom: 88px; }
+          .rd-carta-txt { height: 88px; padding: 6px 8px; }
+          .rd-carta-txt b { font-size: 15px; }
+          .rd-carta-txt span { font-size: 14px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rd-carta[data-f="1"], .rd-carta[data-f="1"]::after { animation: none; }
         }
       `}</style>
+
+
 
       {categorias.slice(1).map((c) => <span key={c.clave} id={`cat-${c.clave}`} className="rd-ancla" aria-hidden />)}
 
