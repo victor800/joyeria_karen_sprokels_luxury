@@ -396,13 +396,10 @@ body { margin: 0; background: #030c08; }
 /* ───────── 1. CABECERA (solo nombre + carrito; el logo flotante y su menú viven en MenuLogo) ───────── */
 /* Sin línea dorada ni borde inferior: el logo queda DENTRO de la barra */
 .mw-head { background: rgba(3,12,8,.92); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20; }
-.mw-head .mw-wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; height: 68px; }
+.mw-head .mw-wrap { display: flex; justify-content: flex-end; align-items: center; gap: 12px; height: 68px; }
 .mw-marca { display: flex; align-items: center; gap: 12px; font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: #f4efdc; min-width: 0; }
 .mw-marca span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mw-iconos { grid-column: 3; display: flex; justify-content: flex-end; align-items: center; }
-.mw-head .mw-nombre { grid-column: 2; justify-self: center; text-align: center; max-width: 58vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: ${ff}, Georgia, serif; font-weight: 500; font-style: italic; font-size: 22px; letter-spacing: .06em;
-  color: #f0d680 !important; text-shadow: 0 0 18px rgba(224,183,63,.35), 0 1px 2px rgba(0,0,0,.6); }
 .mw .mc-hbtn { color: var(--o2); }
 .mw-head .mc-hbtn, .mw-head svg { color: var(--o3); }
 
@@ -657,8 +654,6 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 }
 @media (max-width: 600px) {
   .mw-wrap { padding: 0 16px; } .mw-head .mw-wrap { height: 58px; }
-  /* En móvil no se muestra el nombre de la cabecera: ya está la palabra gigante en el hero */
-  .mw-head .mw-nombre { display: none; }
   .mw-hero { min-height: max(72svh, 640px); justify-content: space-between; }
   .mw .mw-hero-in { flex: 0 0 auto; justify-content: center; padding: 14px 16px 8px; }
   .mw-hero-logo { display: none; }
@@ -1071,10 +1066,9 @@ export default async function TiendaPublica({ params }: Params) {
     <div className="mw">
       <style>{css(serif.style.fontFamily, sans.style.fontFamily)}</style>
 
-      {/* ───── Cabecera: solo el nombre (se oculta en móvil) y el carrito. El logo y el menú son flotantes, ver MenuLogo ───── */}
+      {/* ───── Cabecera: solo el carrito (sin nombre, ya está la palabra gigante en el hero). El logo y el menú son flotantes, ver MenuLogo ───── */}
       <header className="mw-head">
         <div className="mw-wrap">
-          <a className="mw-nombre" href="#inicio">{nombre}</a>
           <div className="mw-iconos"><CarritoHeader /></div>
         </div>
       </header>
