@@ -1,18 +1,17 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
 // DISEÑO: terciopelo REAL con filtro SVG (pliegues diagonales con brillo y sombra, sin imágenes ni librerías)
-// en cada sección con un color distinto (taller vino, vitrina zafiro)
-// + FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las colecciones, de las promociones y del pie de página.
+// en cada sección con un color distinto (colecciones verde bosque, taller vino, vitrina zafiro)
+// + FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las promociones y del pie de página.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
 // CAMBIOS: (1) Cabecera SIN barra de pestañas ni logo: solo el nombre y el carrito. El logo ahora es flotante
 //              (MenuLogo.tsx): con protagonismo, al tocarlo despliega el menú en arco y se abre solo cada cierto tiempo.
 //          (2) Hero: se quitó el título "Hechas para brillar siempre" y la tarjeta del lema.
 //          (3) Promociones → "Colección privada" usa PromocionesPublicas directamente.
 //          (4) Hero móvil: los dos videos en bucle con cruce rápido (HeroVideo) + palabra gigante de fondo.
-//          (5) Se quitó la línea dorada de la cabecera (el logo queda DENTRO de la barra).
-//          (6) En móvil se oculta el nombre de la cabecera (ya está la palabra gigante en el hero).
-//          (7) Toque de alta joyería londinense: corona (lucide) + "Alta joyería" con filetes dorados sobre la palabra gigante.
-//          (8) NUEVO: Colecciones = RUEDA giratoria (ColeccionesRueda.tsx) sobre la foto terciopelo2.webp, con popup por colección.
+//          (5) NUEVO: se quitó la línea dorada de la cabecera (el logo queda DENTRO de la barra).
+//          (6) NUEVO: en móvil se oculta el nombre de la cabecera (ya está la palabra gigante en el hero).
+//          (7) NUEVO: toque de alta joyería londinense: corona (lucide) + "Alta joyería" con filetes dorados sobre la palabra gigante.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -34,9 +33,9 @@ import MenuInferior from './MenuInferior';
 import MenuLogo from './MenuLogo';
 import WhatsAppFlotante from './WhatsAppFlotante';
 import HansSeccion from './HansSeccion';
-import ColeccionesRueda, { type CatRueda } from './ColeccionesRueda';
 import { estadoPromo, type Promocion } from '@/types/promocion';
 import { rutaFoto } from '@/lib/foto-url';
+import ColeccionesRueda, { type CatRueda } from './ColeccionesRueda';
 
 const serif = Playfair_Display({
   subsets: ['latin'],
@@ -65,7 +64,7 @@ type Params = { params: Promise<{ slug: string }> };
    CONSTANTES DE LA MARCA
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
-/** Foto de terciopelo que está en /public (hero, colecciones y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
+/** Foto de terciopelo que está en /public (hero y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
 const FOTO_TERCIOPELO = '/terciopelo2.webp';
 /** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
@@ -180,6 +179,7 @@ const waLink = (tel?: string) => {
 };
 const slugCat = (k: string) =>
   k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const esFotoLocal = (src: string) => /^\/[^?#]+\.(jpe?g|png|webp|avif)$/i.test(src);
 
 /* ═══════════════════════════════════════════════
    PROMOCIONES ACTIVAS
@@ -359,7 +359,7 @@ function PoliticaDatos({ direccion }: { direccion?: string }) {
 
 /* ═══════════════════════════════════════════════
    ESTILOS
-   Hero nuevo = .hx-*   ·   Colecciones = .cl-* / .cr-* / .cp-*   ·   Terciopelo = .tp   ·   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
+   Hero nuevo = .hx-*   ·   Colecciones = .cl-*   ·   Terciopelo = .tp   ·   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
    El menú del logo (.ml-*) tiene sus propios estilos dentro de MenuLogo.tsx
    ═══════════════════════════════════════════════ */
 const css = (ff: string, sf: string) => `
@@ -889,79 +889,60 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   @keyframes hx-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 }
 
-/* ───────── 11d. COLECCIONES: rueda sobre la foto de terciopelo ───────── */
-.cl { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; scroll-margin-top: 68px; padding: 96px 0 80px; background: #06241a; }
+/* ───────── 11d. COLECCIONES: terciopelo VERDE BOSQUE ───────── */
+.cl { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; scroll-margin-top: 68px; padding: 100px 0 90px; background: #020805; }
 .cl::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; z-index: 2;
   background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
-.cl::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(2,8,5,.28) 100%); }
-.cl-fondo { object-fit: cover; object-position: center; z-index: -2; }
-.cl-head { text-align: center; margin-bottom: 30px; }
-.mw .cl-head h3 { margin: 16px 0 12px; font-family: ${sf}, system-ui, sans-serif; font-weight: 300; font-size: clamp(24px, 4.2vw, 44px); letter-spacing: .2em; text-transform: uppercase; color: #fbf6e6; text-shadow: 0 2px 18px rgba(0,0,0,.5); }
-.cl-oro { color: var(--o3); font-weight: 500; }
-.cl-head p { margin: 0 auto; max-width: 440px; font-size: 14px; font-weight: 300; line-height: 1.7; color: #e3ece6; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+.cl::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(2,8,5,.45), transparent 20%, transparent 80%, rgba(2,8,5,.6)); }
+.cl-giant { position: absolute; z-index: -1; left: 50%; top: 34px; transform: translateX(-50%); white-space: nowrap; pointer-events: none; user-select: none;
+  font-family: ${ff}, Georgia, serif; font-style: italic; font-size: clamp(80px, 17vw, 300px); line-height: 1; letter-spacing: -.02em;
+  color: transparent; -webkit-text-stroke: 1px rgba(240,214,128,.16);
+  background: linear-gradient(180deg, rgba(150,215,178,.14), transparent 80%); -webkit-background-clip: text; background-clip: text; }
+.cl-head { text-align: center; margin-bottom: 48px; }
+.cl-head h3 { margin: 16px 0 14px; font-size: clamp(38px, 5.4vw, 66px); line-height: 1.04; color: #fbf6e6; }
+.cl-head h3::after { content: ""; display: block; width: 96px; height: 1px; margin: 22px auto 0; background: linear-gradient(90deg, transparent, var(--o3), transparent); }
+.cl-head p { margin: 0 auto; max-width: 460px; font-size: 15px; font-weight: 300; line-height: 1.75; color: #c4d3c9; }
 .cl-head .hx-kick::after { content: ""; width: 38px; height: 1px; background: linear-gradient(270deg, transparent, var(--o3)); }
 
-/* Rueda */
-.cr { --s: min(94vw, 640px); position: relative; width: var(--s); aspect-ratio: 1; margin: 0 auto; }
-.cr-rot { position: absolute; inset: 0; animation: cr-spin 120s linear infinite; }
-.cr-cnt { animation: cr-spin 120s linear infinite reverse; }
-.cr:hover .cr-rot, .cr:hover .cr-cnt, .cr:focus-within .cr-rot, .cr:focus-within .cr-cnt { animation-play-state: paused; }
-@keyframes cr-spin { to { transform: rotate(360deg); } }
-.cr-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 14px rgba(0,0,0,.3)); }
-.cr-pet { fill: url(#cr-vid); stroke: url(#cr-oro); stroke-width: .9; stroke-linejoin: round; cursor: pointer; transition: fill .3s; }
-.cr-pet:hover { fill: rgba(240,214,128,.2); }
-.cr-pet2 { fill: none; stroke: rgba(240,214,128,.5); stroke-width: .25; stroke-linejoin: round; pointer-events: none; }
-.cr-pos { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)); }
-.cr-up { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) rotate(calc(var(--a) * -1)); }
-.cr-lab { display: flex; flex-direction: column; align-items: center; gap: .5em; max-width: calc(var(--s) * .24); padding: .4em; background: none; border: 0; cursor: pointer; text-align: center;
-  color: #fbf6e6; font: 500 clamp(9px, calc(var(--s) * .027), 15px)/1.25 ${sf}, system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; overflow-wrap: anywhere; text-shadow: 0 1px 10px rgba(0,0,0,.65); }
-.cr-lab small { font-size: .78em; letter-spacing: .16em; color: var(--o3); }
-.cr-gem { display: block; width: calc(var(--s) * var(--g)); aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: 50%; cursor: pointer; background: #0d3a2b; color: var(--o3);
-  border: 1.5px solid var(--o3); box-shadow: 0 0 0 4px rgba(240,214,128,.16), 0 10px 24px rgba(0,0,0,.45), 0 0 28px rgba(240,214,128,.25); transition: box-shadow .35s, filter .35s; }
-.cr-gem img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s; }
-.cr-gem:hover { box-shadow: 0 0 0 5px rgba(240,214,128,.4), 0 12px 28px rgba(0,0,0,.5), 0 0 40px rgba(240,214,128,.55); filter: brightness(1.08); }
-.cr-gem:hover img { transform: scale(1.12); }
-.cr-gem svg { margin: auto; }
-.cr-lab:focus-visible, .cr-gem:focus-visible { outline: 2px solid var(--o2); outline-offset: 3px; }
-.cr-core { position: absolute; z-index: 2; left: 50%; top: 50%; width: calc(var(--s) * .27); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; pointer-events: none;
-  background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.38), rgba(255,255,255,.08) 62%); backdrop-filter: blur(10px); border: 1.5px solid var(--o3);
-  box-shadow: 0 0 0 7px rgba(240,214,128,.1), 0 14px 36px rgba(0,0,0,.4), 0 0 60px rgba(240,214,128,.35); animation: cr-pulso 6s ease-in-out infinite; }
-.cr-core img { width: 74%; height: 74%; object-fit: cover; border-radius: 50%; border: 1px solid rgba(240,214,128,.6); }
-@keyframes cr-pulso { 0%, 100% { box-shadow: 0 0 0 7px rgba(240,214,128,.1), 0 14px 36px rgba(0,0,0,.4), 0 0 40px rgba(240,214,128,.25); } 50% { box-shadow: 0 0 0 11px rgba(240,214,128,.14), 0 14px 36px rgba(0,0,0,.4), 0 0 70px rgba(240,214,128,.5); } }
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 22px; margin: 0 auto; }
+.cl-grid[data-n="1"] { max-width: 420px; } .cl-grid[data-n="2"] { max-width: 780px; }
 
-.cl-cta { display: flex; justify-content: center; margin-top: 34px; }
+.cl-card { position: relative; isolation: isolate; overflow: hidden; display: block; aspect-ratio: 4 / 5; border-radius: 28px;
+  border: 1px solid rgba(224,183,63,.38); background: #06241a; box-shadow: 0 24px 50px rgba(0,0,0,.5);
+  transition: transform .5s cubic-bezier(.2,.7,.2,1), box-shadow .5s, border-color .3s; }
+.cl-card:hover { transform: translateY(-8px); border-color: var(--o3); box-shadow: 0 34px 64px rgba(0,0,0,.6), 0 0 44px rgba(224,183,63,.2); }
+.cl-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; filter: contrast(1.05) saturate(1.05); transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+.cl-card:hover img { transform: scale(1.07); }
+.cl-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(2,8,5,.92) 0%, rgba(2,8,5,.35) 42%, rgba(2,8,5,0) 70%); }
+.cl-card::after { content: ""; position: absolute; inset: 10px; border-radius: 20px; border: 1px solid rgba(240,214,128,.22); pointer-events: none; transition: border-color .4s; }
+.cl-card:hover::after { border-color: rgba(240,214,128,.6); }
+.cl-vacio { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; color: rgba(240,214,128,.3); }
+.cl-num { position: absolute; top: 22px; left: 26px; font: italic 500 24px/1 ${ff}, Georgia, serif; color: var(--o3); letter-spacing: .06em; }
+.cl-info { position: absolute; left: 26px; right: 26px; bottom: 26px; display: flex; flex-direction: column; gap: 6px; }
+.cl-info small { font-size: 10.5px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--o3); }
+.cl-info b { font: 500 clamp(28px, 2.8vw, 36px)/1.08 ${ff}, Georgia, serif; color: #fbf6e6; }
+.cl-ver { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--o3);
+  opacity: .75; transform: translateX(-4px); transition: .35s; }
+.cl-card:hover .cl-ver { opacity: 1; transform: none; }
+.cl-card:focus-visible { outline: 2px solid var(--o2); outline-offset: 3px; }
+
+.cl-hint { display: none; }
+.cl-cta { display: flex; justify-content: center; margin-top: 44px; }
 .hx-pill-s { display: inline-flex; align-items: center; min-height: 52px; padding: 0 36px; border-radius: 999px; background: linear-gradient(135deg, #f7d9b0, #f0b98a); color: #2a1a08 !important; font-size: 14px; font-weight: 600; letter-spacing: .08em;
   box-shadow: 0 10px 26px rgba(0,0,0,.35); transition: transform .25s, filter .25s; }
 .hx-pill-s:hover { transform: translateY(-3px); filter: brightness(1.06); }
 
-/* Popup de colección */
-.cp { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(2,8,5,.72); backdrop-filter: blur(6px); animation: cp-f .25s ease both; }
-.cp-box { position: relative; width: min(860px, 100%); max-height: 90vh; max-height: 90dvh; overflow: auto; display: grid; grid-template-columns: .9fr 1.1fr; border-radius: 26px;
-  border: 1px solid rgba(240,214,128,.6); background: linear-gradient(160deg, rgba(14,70,48,.96), rgba(4,16,11,.98)); box-shadow: 0 34px 90px rgba(0,0,0,.65); animation: cp-in .35s cubic-bezier(.2,.7,.2,1) both; }
-.cp-x { position: absolute; top: 12px; right: 12px; z-index: 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--o3); background: rgba(3,12,8,.6); border: 1px solid rgba(240,214,128,.55); }
-.cp-x:hover { background: var(--o2); color: #1a1405; }
-.cp-portada { min-height: 320px; display: grid; place-items: center; color: rgba(240,214,128,.4); background: #0d3a2b; }
-.cp-portada img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cp-info { padding: 34px 26px 26px; display: flex; flex-direction: column; gap: 10px; }
-.cp-info small { font-size: 10.5px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--o3); }
-.mw .cp-info h4 { margin: 0; font-family: ${sf}, system-ui, sans-serif; font-weight: 300; font-size: clamp(24px, 4vw, 34px); letter-spacing: .16em; text-transform: uppercase; color: #fbf6e6; }
-.cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin: 8px 0 6px; }
-.cp-grid figure { margin: 0; }
-.cp-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 14px; border: 1px solid rgba(240,214,128,.4); }
-.cp-grid figcaption { margin-top: 4px; font-size: 11px; line-height: 1.3; color: #c9d6ce; }
-.cp-ver { align-self: flex-start; margin-top: auto; display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 26px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase;
-  background: linear-gradient(135deg, var(--o3), var(--o2) 55%, var(--o)); color: #1a1405 !important; }
-@keyframes cp-f { from { opacity: 0; } }
-@keyframes cp-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
-
 @media (max-width: 860px) {
   .cl { padding: 64px 0 56px; }
-  .cl-head { margin-bottom: 20px; }
-  .cr-core { backdrop-filter: none; }
-  .cp-box { grid-template-columns: 1fr; }
-  .cp-portada { min-height: 0; aspect-ratio: 16 / 10; }
-  .cp-info { padding: 22px 18px 20px; }
-  .cp-ver { align-self: stretch; justify-content: center; }
+  .cl-head { margin-bottom: 30px; }
+  .cl-grid, .cl-grid[data-n="1"], .cl-grid[data-n="2"] { display: flex; max-width: none; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
+    margin: 0 -16px; padding: 6px 16px 22px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .cl-grid::-webkit-scrollbar { display: none; }
+  .cl-card { flex: 0 0 76%; max-width: 340px; scroll-snap-align: center; border-radius: 24px; box-shadow: 0 16px 34px rgba(0,0,0,.5); transition: none; }
+  .cl-card:hover { transform: none; } .cl-card:hover img { transform: none; }
+  .cl-ver { opacity: 1; transform: none; }
+  .cl-hint { display: block; text-align: center; margin: 0; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: #7f9a8a; }
+  .cl-cta { margin-top: 24px; }
 }
 
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
@@ -969,8 +950,9 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
   .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
   .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
-  .mw-pol, .hr-web::before, .hx-foto img,
-  .cr-rot, .cr-cnt, .cr-core, .cp, .cp-box { animation: none !important; }
+  .mw-pol, .hr-web::before, .hx-foto img { animation: none !important; }
+  .cl-card, .cl-card img, .cl-ver { transition: none; }
+  .cl-grid { scroll-behavior: auto; }
 }
 
 /* ───────── 13. RENDIMIENTO (INP) ───────── */
@@ -995,17 +977,42 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 /* ═══════════════════════════════════════════════
    PÁGINA
    ═══════════════════════════════════════════════ */
-function ColeccionesBento({ cats }: { cats: CatRueda[] }) {
+function ColeccionesBento({ cats }: { cats: { n: string; c: number; foto: string }[] }) {
   return (
     <section className="cl" id="categorias">
-      <Image className="cl-fondo" src={FOTO_TERCIOPELO} alt="" fill sizes="100vw" quality={80} aria-hidden />
+      <Terciopelo id="cl" tono="bosque" semilla={23} ang={-14} />
+      <div className="cl-giant" aria-hidden>Colecciones</div>
       <div className="mw-wrap">
         <header className="cl-head">
           <span className="hx-kick">Explora por categoría</span>
-          <h3>Nuestras <span className="cl-oro">colecciones</span></h3>
+          <h3>Nuestras <span className="mw-oroTxt">colecciones</span></h3>
           <p>Piezas en oro certificado, elegidas para acompañar cada momento.</p>
         </header>
-        <ColeccionesRueda cats={cats} logo={LOGO_JKS} />
+
+        <div className="cl-grid" data-n={cats.length}>
+          {cats.map((c, i) => (
+            <a key={c.n} className="cl-card" href={`#cat-${slugCat(c.n)}`} aria-label={`${c.n}, ${c.c} piezas`}>
+              <span className="cl-num">{String(i + 1).padStart(2, '0')}</span>
+              {c.foto ? (
+                esFotoLocal(c.foto) ? (
+                  <Image src={c.foto} alt="" fill sizes="(max-width: 860px) 78vw, 380px" quality={70} />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.foto} alt="" loading="lazy" decoding="async" />
+                )
+              ) : (
+                <span className="cl-vacio"><Ic n="gem" s={56} /></span>
+              )}
+              <span className="cl-info">
+                <small>{c.c} {c.c === 1 ? 'pieza' : 'piezas'}</small>
+                <b>{c.n}</b>
+                <span className="cl-ver">Ver piezas <Ic n="arrow" s={15} /></span>
+              </span>
+            </a>
+          ))}
+        </div>
+
+        <p className="cl-hint" aria-hidden>Desliza para ver más →</p>
         <div className="cl-cta"><a className="hx-pill-s" href="#catalogo">Ver todo el catálogo</a></div>
       </div>
     </section>
@@ -1042,18 +1049,15 @@ export default async function TiendaPublica({ params }: Params) {
   const waHans = waLink(WA_HANS);
   const logo = <Image src={LOGO_JKS} alt={nombre} width={128} height={128} sizes="64px" className="mw-logo" />;
 
-  /* Categorías reales: foto de portada + hasta 8 piezas para el popup de cada colección */
-  const cm = new Map<string, CatRueda>();
+  /* Categorías reales con la foto de su primera pieza */
+  const cm = new Map<string, { n: string; c: number; foto: string }>();
   for (const p of PRENDAS) {
     const k = p.categoria.trim() || 'Otras piezas';
-    const e = cm.get(k) ?? { n: k, c: 0, foto: '', slug: slugCat(k), piezas: [] };
+    const e = cm.get(k) ?? { n: k, c: 0, foto: '' };
     e.c++;
-    const ff = p.variantes.find((v) => v.fotos.length)?.fotos[0];
-    let url = '';
-    if (ff) { try { url = rutaFoto(ff) || ff; } catch { url = ff; } }
-    if (!e.foto && url) e.foto = url;
-    if (url && e.piezas.length < 8) {
-      e.piezas.push({ foto: url, nombre: String((p as unknown as Record<string, unknown>).nombre ?? '') });
+    if (!e.foto) {
+      const ff = p.variantes.find((v) => v.fotos.length)?.fotos[0];
+      if (ff) { try { e.foto = rutaFoto(ff) || ff; } catch { e.foto = ff; } }
     }
     cm.set(k, e);
   }
@@ -1129,7 +1133,7 @@ export default async function TiendaPublica({ params }: Params) {
       {/* ───── Colección privada (promociones activas): trae su propia sección y la foto de terciopelo de fondo ───── */}
       {PROMOS.length > 0 && <PromocionesPublicas promos={PROMOS} logo={LOGO_JKS} />}
 
-      {/* ───── Colecciones: rueda giratoria sobre la foto de terciopelo ───── */}
+      {/* ───── Colecciones (terciopelo verde bosque) ───── */}
       {cats.length > 0 && <ColeccionesBento cats={cats} />}
 
       {/* ───── Catálogo ───── */}
