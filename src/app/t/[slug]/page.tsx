@@ -63,6 +63,8 @@ const HERO_FOTO = '/pieza13.webp';
 const HERO_SIN_FONDO = false;
 /** Palabra gigante de fondo del hero: una línea por elemento */
 const PALABRA_HERO = ['Karen', "Sprockel's"];
+/** Palabra pequeña dorada que va debajo de la palabra gigante (déjala '' para quitarla) */
+const PALABRA_LUX = 'Luxury';
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
 const FOTO_BANNER = '/pieza13.webp';
 const LOGO_JKS = '/logo-jks.webp';
@@ -795,20 +797,26 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx-vel { background: linear-gradient(180deg, rgba(2,8,5,.6) 0%, rgba(2,8,5,.25) 35%, rgba(2,8,5,.4) 65%, rgba(2,8,5,.92) 100%); }
 }
 
-.hx-giant { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
+.hx-giant { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
 .hx-giant span { display: block; white-space: nowrap;
-  background: linear-gradient(180deg, rgba(170,230,195,.48) 0%, rgba(70,150,105,.14) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px rgba(240,214,128,.40); }
+  background: linear-gradient(180deg, rgba(185,240,208,.78) 0%, rgba(80,165,118,.34) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px rgba(240,214,128,.80); }
 .hx-giant span:first-child { font-style: italic; font-weight: 400; }
 .hx-giant span + span { transform: translateX(6%); }
+/* "Luxury": mayúsculas muy espaciadas, dorado con brillo y filetes a los lados */
+.hx-giant .hx-lux { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 2vw, 34px); margin-top: clamp(14px, 2.2vw, 38px); padding-left: .85em; transform: translateX(6%);
+  font-family: ${sf}, system-ui, sans-serif; font-style: normal; font-weight: 500; font-size: clamp(14px, 2.3vw, 42px); line-height: 1; letter-spacing: .85em; text-transform: uppercase;
+  filter: drop-shadow(0 2px 14px rgba(0,0,0,.6)); }
+.hx-giant .hx-lux::before, .hx-giant .hx-lux::after { content: ""; flex: 0 0 auto; width: clamp(40px, 7vw, 130px); height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
+.hx-giant .hx-lux::after { background: linear-gradient(270deg, transparent, #f0d680); }
 
 .hx-luz { position: absolute; z-index: 0; left: 50%; top: 0; width: min(76vw, 980px); height: 100%; transform: translateX(-50%); pointer-events: none;
   background: conic-gradient(from 0deg at 50% 0%, transparent 0deg 154deg, rgba(255,244,199,.05) 168deg, rgba(255,244,199,.15) 180deg, rgba(255,244,199,.05) 192deg, transparent 206deg 360deg);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%); mask-image: linear-gradient(180deg, #000 0%, transparent 88%); filter: blur(10px); }
 
 .hx-video { opacity: 0; transition: opacity 1.6s ease; position: absolute; z-index: 1; left: 50%; top: -22%; height: 150%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
-  mix-blend-mode: screen; filter: contrast(1.22) saturate(1.1) brightness(1.18);
+  mix-blend-mode: screen; filter: contrast(1.3) saturate(1.15) brightness(1.4);
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
@@ -1085,7 +1093,10 @@ export default async function TiendaPublica({ params }: Params) {
       <section className="hx" id="inicio">
         <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={85} aria-hidden />
         <div className="hx-vel" aria-hidden />
-        <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
+        <div className="hx-giant" aria-hidden>
+          {PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}
+          {PALABRA_LUX && <b className="hx-lux mw-oroTxt">{PALABRA_LUX}</b>}
+        </div>
         <div className="hx-luz" aria-hidden />
 
         <div className="hx-tit">
