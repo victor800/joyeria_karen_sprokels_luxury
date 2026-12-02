@@ -874,9 +874,10 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx::before { background: linear-gradient(180deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.1) 30%, rgba(3,12,8,.15) 60%, rgba(3,12,8,.75) 100%); }
   .hx-luz { display: none; }
   /* Palabra gigante también en móvil (como en la web), detrás del video */
-  .hx-giant { top: 40%; font-size: clamp(60px, 17.5vw, 150px); }
+     /* Palabra gigante también en móvil (como en la web), detrás del video */
+  .hx-giant { top: 20%; font-size: clamp(60px, 17.5vw, 150px); }
   .hx-giant span + span { transform: none; }
-  .hx-lux { top: calc(40% + 0.86 * clamp(60px, 17.5vw, 150px) + 10px); transform: none; padding-left: .6em; gap: 12px;
+  .hx-lux { top: calc(20% + 0.86 * clamp(60px, 17.5vw, 150px) + 10px); transform: none; padding-left: .6em; gap: 12px;
     font-size: clamp(12px, 3.6vw, 20px); letter-spacing: .6em; }
   .hx-lux::before, .hx-lux::after { width: clamp(24px, 9vw, 60px); }
   .hx-lema { display: block; left: 20px; right: 20px; width: auto; top: auto; bottom: 168px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
