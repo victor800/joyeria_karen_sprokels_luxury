@@ -1,4 +1,3 @@
-// 📁 RUTA: src/app/dashboard/reportes/ReportesPanel.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
@@ -45,6 +44,21 @@ const CAL: Record<Calificacion, string> = { bueno: 'Buena', mejorable: 'Mejorabl
 const TIPO_COT: Record<string, string> = { personalizado: 'Joya a medida', reparacion: 'Reparación', general: 'General' };
 const ESTADO: Record<string, string> = { nuevo: 'Nuevo', recibido: 'Recibido', en_camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
 
+/* Íconos (trazos simples) */
+const D_CHEV = 'M6 9l6 6 6-6';
+const D_VENTAS = 'M12 2v20M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5 9.2 9.5 12 10s5 1.6 5 3.5-2.2 3-5 3-5-1.1-5-3';
+const D_PEDIDOS = 'M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0';
+const D_TICKET = 'M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM13 5v14';
+const D_HOY = 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z';
+const D_MOVIL = 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2';
+const D_TABLET = 'M5 2h14a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2';
+const D_PC = 'M3 4h18v12H3zM8 20h8M12 16v4';
+const ICO_DISP: Record<string, string> = { movil: D_MOVIL, tablet: D_TABLET, escritorio: D_PC };
+
+const Icono = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+);
+
 const nombrePais = (c: string) => {
   try { return new Intl.DisplayNames(['es'], { type: 'region' }).of(c) ?? c; } catch { return c; }
 };
@@ -77,6 +91,26 @@ function Panel({ t, sub, ancho, children }: { t: string; sub?: string; ancho?: b
     <section className={`an-panel ${ancho ? 'ancho' : ''}`}>
       <header><h3>{t}</h3>{sub && <p>{sub}</p>}</header>
       {children}
+    </section>
+  );
+}
+
+/** Panel que se abre y se cierra tocando el encabezado */
+function Colapsable({
+  t, sub, resumen, abierto = true, ancho, children,
+}: { t: string; sub?: string; resumen?: string; abierto?: boolean; ancho?: boolean; children: ReactNode }) {
+  const [on, setOn] = useState(abierto);
+  return (
+    <section className={`an-panel an-cp ${ancho ? 'ancho' : ''} ${on ? 'abierto' : ''}`}>
+      <button type="button" className="an-cp-cab" onClick={() => setOn((o) => !o)} aria-expanded={on}>
+        <span className="an-cp-txt">
+          <span className="an-cp-t">{t}</span>
+          {sub && <span className="an-cp-s">{sub}</span>}
+        </span>
+        {resumen && <span className="an-cp-res">{resumen}</span>}
+        <span className={`an-cp-chev ${on ? 'on' : ''}`}><Icono d={D_CHEV} /></span>
+      </button>
+      {on && <div className="an-cp-cuerpo">{children}</div>}
     </section>
   );
 }
@@ -357,6 +391,7 @@ function Rendimiento({ a }: { a: Analitica }) {
   }
   const tips = diagnostico(a);
   const hayLcp = v.lcpSerie.some((x) => x > 0);
+  const totalMed = v.porDispositivo.reduce((s, x) => s + x.n, 0) || 1;
   return (
     <>
       <div className="an-vel-top">
@@ -393,19 +428,46 @@ function Rendimiento({ a }: { a: Analitica }) {
             <AreaLinea etiquetas={a.etq} series={[{ nombre: 'LCP', color: '#0f5f3b', datos: v.lcpSerie }]} fmt={(n) => `${(n / 1000).toFixed(1)} s`} />
           </Panel>
         )}
-        <Panel t="Por dispositivo">
-          <table className="an-tabla">
-            <thead><tr><th>Dispositivo</th><th className="n">Medidas</th><th className="n">Carga</th><th className="n">Respuesta</th><th className="n">Servidor</th></tr></thead>
-            <tbody>
-              {v.porDispositivo.map((d) => (
-                <tr key={d.k}>
-                  <td><b>{DISP[d.k] ?? d.k}</b></td><td className="n">{fmtN(d.n)}</td>
-                  <td className="n">{fmtVital('lcp', d.lcp)}</td><td className="n">{fmtVital('inp', d.inp)}</td><td className="n">{fmtVital('ttfb', d.ttfb)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+        <Panel t="Por dispositivo" sub="Cómo carga la tienda en cada tipo de aparato" ancho>
+          <div className="an-dev-grid">
+            {v.porDispositivo.map((d) => {
+              const pct = Math.round((d.n / totalMed) * 100);
+              const filas = [
+                { m: 'lcp' as const, t: 'Carga', s: 'Aparece el contenido', val: d.lcp },
+                { m: 'inp' as const, t: 'Respuesta', s: 'Al tocar o hacer clic', val: d.inp },
+                { m: 'ttfb' as const, t: 'Servidor', s: 'Tiempo en responder', val: d.ttfb },
+              ];
+              return (
+                <article key={d.k} className="an-dev">
+                  <header className="an-dev-cab">
+                    <span className="an-dev-ico"><Icono d={ICO_DISP[d.k] ?? D_PC} /></span>
+                    <span className="an-dev-tit">
+                      <b>{DISP[d.k] ?? d.k}</b>
+                      <small>{fmtN(d.n)} mediciones · {pct}%</small>
+                    </span>
+                  </header>
+                  <div className="an-dev-share"><div style={{ width: `${Math.max(3, pct)}%` }} /></div>
+                  <ul className="an-dev-m">
+                    {filas.map((f) => {
+                      const cal = f.val > 0 ? calificar(f.m, f.val) : null;
+                      return (
+                        <li key={f.m}>
+                          <span className="an-dev-l"><b>{f.t}</b><small>{f.s}</small></span>
+                          <span className="an-dev-v">
+                            <strong style={{ color: cal ? COLOR_CAL[cal] : undefined }}>{f.val > 0 ? fmtVital(f.m, f.val) : '—'}</strong>
+                            {cal && <em className={`an-cal ${cal}`}>{CAL[cal]}</em>}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
         </Panel>
+
         <Panel t="Calidad de la conexión de tus visitantes"><Dona items={etiquetar(v.conexiones, NET)} /></Panel>
       </div>
     </>
@@ -414,60 +476,110 @@ function Rendimiento({ a }: { a: Analitica }) {
 
 /* ───────── Pestaña: Ventas ───────── */
 
+function VKpi({ t, v, sub, icono, tono }: { t: string; v: string; sub?: string; icono: string; tono: 'oscuro' | 'oro' | 'claro' }) {
+  return (
+    <div className={`an-vk ${tono}`}>
+      <span className="an-vk-ico"><Icono d={icono} /></span>
+      <div className="an-vk-txt">
+        <small>{t}</small>
+        <b>{v}</b>
+        {sub && <em>{sub}</em>}
+      </div>
+    </div>
+  );
+}
+
 function Ventas({ v }: { v: VentasDatos | null }) {
   // El hook va antes del return temprano (regla de los hooks)
   const pg = usePagina(v?.recientes ?? [], 8);
   if (!v) return <Panel t="Ventas"><Vacio>No se pudo leer el resumen de ventas en este momento. Intenta actualizar en unos segundos.</Vacio></Panel>;
   const k = v.kpis;
+
+  const totalSemana = v.semana.reduce((s, x) => s + x.total, 0);
+  const promedio = v.semana.length ? Math.round(totalSemana / v.semana.length) : 0;
+  const mejor = v.semana.reduce((m, x) => (x.total > m.total ? x : m), { f: '—', total: 0 });
+
+  const operacion: { t: string; n: number; alerta?: boolean }[] = [
+    { t: 'Pedidos activos', n: k.activos },
+    { t: 'Por despachar', n: k.porDespachar },
+    { t: 'Domicilios en ruta', n: k.enRuta },
+    { t: 'Sin asignar', n: k.sinAsignar, alerta: k.sinAsignar > 0 },
+    { t: 'Stock bajo', n: k.stockBajo, alerta: k.stockBajo > 0 },
+  ];
+
   return (
     <>
-      <div className="an-kpis">
-        <Kpi t="Ventas del mes" v={fmtCop(k.ventasMes)} />
-        <Kpi t="Pedidos del mes" v={fmtN(k.pedidosMes)} />
-        <Kpi t="Ticket promedio" v={fmtCop(k.ticket)} />
-        <Kpi t="Ventas de hoy" v={fmtCop(k.ventasHoy)} sub={`${k.pedidosHoy} ${k.pedidosHoy === 1 ? 'pedido' : 'pedidos'}`} />
+      <div className="an-vks">
+        <VKpi tono="oscuro" icono={D_VENTAS} t="Ventas del mes" v={fmtCop(k.ventasMes)} sub={`${fmtN(k.pedidosMes)} ${k.pedidosMes === 1 ? 'pedido' : 'pedidos'}`} />
+        <VKpi tono="claro" icono={D_PEDIDOS} t="Pedidos del mes" v={fmtN(k.pedidosMes)} />
+        <VKpi tono="claro" icono={D_TICKET} t="Ticket promedio" v={fmtCop(k.ticket)} sub="por pedido" />
+        <VKpi tono="oro" icono={D_HOY} t="Ventas de hoy" v={fmtCop(k.ventasHoy)} sub={`${k.pedidosHoy} ${k.pedidosHoy === 1 ? 'pedido' : 'pedidos'}`} />
       </div>
+
       <div className="an-grid">
-        <Panel t={`Ventas de los últimos ${v.semana.length} días`} sub={`Total: ${fmtCop(v.semana.reduce((s, x) => s + x.total, 0))}`} ancho>
+        <Panel t={`Ventas de los últimos ${v.semana.length} días`} ancho>
+          <div className="an-chips">
+            <div><small>Total</small><b>{fmtCop(totalSemana)}</b></div>
+            <div><small>Promedio por día</small><b>{fmtCop(promedio)}</b></div>
+            <div><small>Mejor día</small><b>{mejor.total > 0 ? `${mejor.f} · ${fmtCop(mejor.total)}` : '—'}</b></div>
+          </div>
           <Columnas items={v.semana.map((s) => ({ k: s.f, n: s.total }))} fmt={fmtCorto} alto={230} />
         </Panel>
-        <Panel t="Operación ahora">
-          <ul className="an-lista">
-            <li><span>Pedidos activos</span><b>{k.activos}</b></li>
-            <li><span>Por despachar</span><b>{k.porDespachar}</b></li>
-            <li><span>Domicilios en ruta</span><b>{k.enRuta}</b></li>
-            <li><span>Sin asignar</span><b>{k.sinAsignar}</b></li>
-            <li><span>Artículos con stock bajo</span><b>{k.stockBajo}</b></li>
-          </ul>
+
+        <Panel t="Operación ahora" sub="Estado actual de pedidos e inventario">
+          <div className="an-ops">
+            {operacion.map((o) => (
+              <div key={o.t} className={`an-op ${o.alerta ? 'alerta' : ''}`}>
+                <b>{fmtN(o.n)}</b>
+                <small>{o.t}</small>
+              </div>
+            ))}
+          </div>
         </Panel>
-        <Panel t="Catálogo por categoría" sub="Participación de cada una">
-          <Barras items={v.categorias.map((c) => ({ k: c.nombre, n: c.n }))} extra={(it) => `${v.categorias.find((c) => c.nombre === it.k)?.pct ?? 0}%`} />
-        </Panel>
+
         {v.oro && (
-          <Panel t="Precio del gramo de oro hoy">
-            <ul className="an-lista">
-              <li><span>Oro 24K</span><b>{v.oro.k24 ? fmtCop(v.oro.k24) : '—'}</b></li>
-              <li><span>Oro 18K</span><b>{v.oro.k18 ? fmtCop(v.oro.k18) : '—'}</b></li>
-            </ul>
+          <Panel t="Precio del gramo de oro hoy" sub="Referencia para cotizar">
+            <div className="an-oro">
+              <div className="an-oro-c">
+                <small>Oro 24K</small>
+                <b>{v.oro.k24 ? fmtCop(v.oro.k24) : '—'}</b>
+                <em>por gramo</em>
+              </div>
+              <div className="an-oro-c">
+                <small>Oro 18K</small>
+                <b>{v.oro.k18 ? fmtCop(v.oro.k18) : '—'}</b>
+                <em>por gramo</em>
+              </div>
+            </div>
           </Panel>
         )}
-        <Panel t="Pedidos recientes" ancho>
+
+        <Colapsable t="Catálogo por categoría" sub="Participación de cada una" resumen={`${v.categorias.length} categorías`}>
+          <Barras items={v.categorias.map((c) => ({ k: c.nombre, n: c.n }))} extra={(it) => `${v.categorias.find((c) => c.nombre === it.k)?.pct ?? 0}%`} />
+        </Colapsable>
+
+        <Colapsable t="Pedidos recientes" sub="Los últimos pedidos de la tienda" resumen={`${v.recientes.length} pedidos`} ancho>
           {v.recientes.length ? (
             <>
-              <div className="an-scroll">
-                <table className="an-tabla">
-                  <thead><tr><th>Código</th><th>Cliente</th><th>Fecha</th><th>Estado</th><th className="n">Total</th></tr></thead>
-                  <tbody>
-                    {pg.visibles.map((p) => (
-                      <tr key={p.id}><td><b>{p.codigo}</b></td><td>{p.cliente || 'Cliente'}</td><td>{p.cuando}</td><td><span className={`an-est ${p.estado}`}>{ESTADO[p.estado] ?? p.estado}</span></td><td className="n">{fmtCop(p.total)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="an-ped-grid">
+                {pg.visibles.map((p) => (
+                  <article key={p.id} className="an-ped">
+                    <div className="an-ped-top">
+                      <b>{p.codigo}</b>
+                      <span className={`an-est ${p.estado}`}>{ESTADO[p.estado] ?? p.estado}</span>
+                    </div>
+                    <div className="an-ped-cli">{p.cliente || 'Cliente'}</div>
+                    <div className="an-ped-pie">
+                      <small>{p.cuando}</small>
+                      <strong>{fmtCop(p.total)}</strong>
+                    </div>
+                  </article>
+                ))}
               </div>
               <Paginador pg={pg} />
             </>
           ) : <Vacio>No hay pedidos registrados.</Vacio>}
-        </Panel>
+        </Colapsable>
       </div>
       {v.fallos.length > 0 && <p className="an-aviso">No se pudo leer {v.fallos.join(', ')}; las cifras pueden estar incompletas.</p>}
     </>
