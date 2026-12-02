@@ -2,6 +2,27 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Bell,
+  BellOff,
+  CalendarClock,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Eye,
+  Gem,
+  Mail,
+  MessageCircle,
+  Pencil,
+  Phone,
+  RefreshCw,
+  Search,
+  Trash2,
+  Wallet,
+  X,
+} from 'lucide-react';
 import type { Apartado } from '@/lib/apartados';
 import {
   desbloquearAudio,
@@ -55,6 +76,16 @@ const vigente = (p: Apartado) => p.estado === 'solicitado' || p.estado === 'acti
 const efectivo = (p: Apartado) => (vigente(p) && diasHasta(p.vence) < 0 ? 'vencido' : p.estado);
 const pctAbono = (p: Apartado) => (num(p.total) > 0 ? Math.min(100, Math.round((num(p.abonado) / num(p.total)) * 100)) : 0);
 
+/** Color de acento de la tarjeta móvil según urgencia */
+const tono = (p: Apartado) => {
+  const e = efectivo(p);
+  if (e === 'vencido') return 'rojo';
+  if (e === 'entregado') return 'verde';
+  if (e === 'cancelado') return 'gris';
+  const d = diasHasta(p.vence);
+  return !isNaN(d) && d <= 5 ? 'ambar' : 'oro';
+};
+
 /** Historial de abonos guardado como JSON en la hoja */
 const pagosDe = (p: Apartado): Pago[] => {
   try {
@@ -95,17 +126,6 @@ function waCliente(p: Apartado) {
   return `https://wa.me/${t}?text=${encodeURIComponent(msg)}`;
 }
 
-/* ───────── iconos ───────── */
-const Ico = ({ children }: { children: ReactNode }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    {children}
-  </svg>
-);
-const IcPagos = () => (<Ico><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.4" /><path d="M6.5 9.5v.01M17.5 14.5v.01" /></Ico>);
-const IcEditar = () => (<Ico><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="m13.5 6.5 4 4" /></Ico>);
-const IcWhatsApp = () => (<Ico><path d="M3 21l1.65-4.9A9 9 0 1 1 8 19.4L3 21z" /><path d="M9.2 8.6c-.5.6-.5 1.5 0 2.5 1 2 2.600 3.200 4.600 3.800.8.200 1.500-.1 1.900-.8l-1.600-.9-.9.600c-1.100-.5-2-1.400-2.500-2.500l.6-.9-.9-1.600c-.4 0-.9.300-1.200.8z" /></Ico>);
-const IcBorrar = () => (<Ico><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" /></Ico>);
-
 /* ───────── piezas pequeñas ───────── */
 function Miniatura({ p, grande = false }: { p: Apartado; grande?: boolean }) {
   const [mal, setMal] = useState(false);
@@ -116,7 +136,11 @@ function Miniatura({ p, grande = false }: { p: Apartado; grande?: boolean }) {
       <img src={p.foto} alt={p.pieza} className={`apz-img${grande ? ' g' : ''}`} loading="lazy" onError={() => setMal(true)} />
     );
   }
-  return <span className={`apz-img vacio${grande ? ' g' : ''}`} aria-label="Sin foto">💍</span>;
+  return (
+    <span className={`apz-img vacio${grande ? ' g' : ''}`} aria-label="Sin foto">
+      <Gem size={grande ? 28 : 22} strokeWidth={1.6} aria-hidden />
+    </span>
+  );
 }
 
 function Abono({ p }: { p: Apartado }) {
@@ -189,12 +213,17 @@ function ListaPagos({ p }: { p: Apartado }) {
   );
 }
 
-/** Cierra el popup con Escape */
-function useEscape(onCerrar: () => void) {
+/** Popup: cierra con Escape y bloquea el scroll del fondo mientras está abierto */
+function useModal(onCerrar: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const previo = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previo;
+    };
   }, [onCerrar]);
 }
 
@@ -503,28 +532,64 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
   const actual = modal ? rows.find((p) => p.id === modal.id) ?? null : null;
   useEffect(() => { if (modal && !cargando && !actual) setModal(null); }, [modal, cargando, actual]);
 
-  /** Botones de acción de una fila: los nuevos son solo icono para ocupar menos espacio */
-  const Acciones = ({ p, completo = false }: { p: Apartado; completo?: boolean }) => (
-    <div className={`apz-acc${completo ? ' full' : ''}`}>
+  /** Acciones en la tabla de escritorio */
+  const accionesEscritorio = (p: Apartado) => (
+    <div className="apz-acc">
       <button type="button" onClick={() => abrir(p, 'detalle')}>Ver detalles</button>
       {p.telefono && (
-        <a className="apz-wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" title="Escribir por WhatsApp" aria-label={`Escribir por WhatsApp a ${p.cliente}`} onClick={() => marcarVisto(p.id)}><IcWhatsApp /></a>
+        <a className="apz-wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" title="Escribir por WhatsApp" aria-label={`Escribir por WhatsApp a ${p.cliente}`} onClick={() => marcarVisto(p.id)}>
+          <MessageCircle size={16} strokeWidth={1.9} aria-hidden />
+        </a>
       )}
       <button type="button" className="apz-ic" title={`Historial de pagos (${cantPagos(p)})`} aria-label={`Historial de pagos de ${p.cliente}: ${cantPagos(p)} ${cantPagos(p) === 1 ? 'pago' : 'pagos'}`} onClick={() => abrir(p, 'pagos')}>
-        <IcPagos />
+        <Wallet size={16} strokeWidth={1.9} aria-hidden />
         {cantPagos(p) > 0 && <span className="apz-cnt" aria-hidden>{cantPagos(p)}</span>}
       </button>
-      <button type="button" className="apz-ic" title="Editar apartado" aria-label={`Editar apartado de ${p.cliente}`} onClick={() => abrir(p, 'editar')}><IcEditar /></button>
-      <button type="button" className="apz-ic peligro" title="Eliminar apartado" aria-label={`Eliminar apartado de ${p.cliente}`} onClick={() => abrir(p, 'eliminar')}><IcBorrar /></button>
+      <button type="button" className="apz-ic" title="Editar apartado" aria-label={`Editar apartado de ${p.cliente}`} onClick={() => abrir(p, 'editar')}>
+        <Pencil size={16} strokeWidth={1.9} aria-hidden />
+      </button>
+      <button type="button" className="apz-ic peligro" title="Eliminar apartado" aria-label={`Eliminar apartado de ${p.cliente}`} onClick={() => abrir(p, 'eliminar')}>
+        <Trash2 size={16} strokeWidth={1.9} aria-hidden />
+      </button>
+    </div>
+  );
+
+  /** Acciones en la tarjeta móvil: botones grandes con icono + etiqueta */
+  const accionesMovil = (p: Apartado) => (
+    <div className="apz-mac">
+      <div className="apz-mac-grid">
+        <button type="button" className="apz-mac-b" onClick={() => abrir(p, 'detalle')}>
+          <Eye size={20} strokeWidth={1.8} aria-hidden />
+          <span>Detalles</span>
+        </button>
+        <button type="button" className="apz-mac-b" onClick={() => abrir(p, 'pagos')} aria-label={`Pagos de ${p.cliente}: ${cantPagos(p)}`}>
+          <Wallet size={20} strokeWidth={1.8} aria-hidden />
+          <span>Pagos</span>
+          {cantPagos(p) > 0 && <em className="apz-cnt" aria-hidden>{cantPagos(p)}</em>}
+        </button>
+        <button type="button" className="apz-mac-b" onClick={() => abrir(p, 'editar')}>
+          <Pencil size={20} strokeWidth={1.8} aria-hidden />
+          <span>Editar</span>
+        </button>
+        {p.telefono && (
+          <a className="apz-mac-b wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" onClick={() => marcarVisto(p.id)}>
+            <MessageCircle size={20} strokeWidth={1.8} aria-hidden />
+            <span>WhatsApp</span>
+          </a>
+        )}
+      </div>
+      <button type="button" className="apz-mac-del" onClick={() => abrir(p, 'eliminar')}>
+        <Trash2 size={15} strokeWidth={1.9} aria-hidden /> Eliminar apartado
+      </button>
     </div>
   );
 
   const textoSync = sesionVencida
     ? 'Actualización detenida'
     : reintento > 0
-      ? `Reconectando con la hoja… (intento ${reintento + 1})`
+      ? `Reconectando… (intento ${reintento + 1})`
       : ultima
-        ? `Actualizado ${horaCorta(ultima)} · se refresca cada ${INTERVALO_MS / 1000} s`
+        ? `Actualizado ${horaCorta(ultima)}`
         : 'Conectando…';
 
   return (
@@ -533,42 +598,66 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
 
       {aviso && (
         <div className="apz-aviso" role="status">
-          <span className="apz-aviso-ico" aria-hidden>🔖</span>
+          <span className="apz-aviso-ico" aria-hidden><Bell size={20} strokeWidth={1.8} /></span>
           <span className="apz-aviso-tx">
             <b>{aviso.n === 1 ? 'Nuevo apartado' : `${aviso.n} nuevos apartados`}</b>
             <small>{aviso.texto}</small>
           </span>
           <button type="button" onClick={() => { setAviso(null); setFiltro('todos'); setBusca(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Ver</button>
-          <button type="button" className="x" onClick={() => setAviso(null)} aria-label="Cerrar aviso">×</button>
+          <button type="button" className="x" onClick={() => setAviso(null)} aria-label="Cerrar aviso"><X size={18} aria-hidden /></button>
         </div>
       )}
 
       <div className="apz-kpis">
-        <div><small>Apartados activos</small><b>{vigentes.length}</b></div>
-        <div><small>Saldo por cobrar</small><b>{cop(saldoPorCobrar)}</b></div>
-        <div><small>Vencen esta semana</small><b>{vencenSemana}</b></div>
-        <div><small>Vencidos</small><b>{vencidos}</b></div>
+        <div><small>Activos</small><b>{vigentes.length}</b></div>
+        <div className="apz-kpi-saldo"><small>Saldo por cobrar</small><b>{cop(saldoPorCobrar)}</b></div>
+        <div className={vencenSemana ? 'alerta-ambar' : ''}><small>Vencen en 7 días</small><b>{vencenSemana}</b></div>
+        <div className={vencidos ? 'alerta-roja' : ''}><small>Vencidos</small><b>{vencidos}</b></div>
       </div>
 
       <div className="apz-sync">
         <span className={`apz-punto ${sesionVencida ? 'off' : ''}`} aria-hidden />
-        <span>{textoSync}</span>
-        <button type="button" onClick={() => cargar()} disabled={actualizando}>{actualizando ? 'Actualizando…' : 'Actualizar'}</button>
-        {permiso === 'default' && <button type="button" className="apz-activar" onClick={activarAvisos}>🔔 Activar avisos</button>}
-        {permiso === 'granted' && <span className="apz-ok">🔔 Avisos activados</span>}
-        {permiso === 'denied' && <span className="apz-off">Avisos bloqueados: actívalos en el candado de la barra de direcciones</span>}
+        <span className="apz-sync-tx">
+          {textoSync}
+          <span className="apz-solo-pc">{!sesionVencida && reintento === 0 && ultima ? ` · se refresca cada ${INTERVALO_MS / 1000} s` : ''}</span>
+        </span>
+        <button type="button" className="apz-sync-b" onClick={() => cargar()} disabled={actualizando} aria-label="Actualizar ahora">
+          <RefreshCw size={14} strokeWidth={2} className={actualizando ? 'apz-girar' : ''} aria-hidden />
+          <span className="apz-txt">{actualizando ? 'Actualizando…' : 'Actualizar'}</span>
+        </button>
+        {permiso === 'default' && (
+          <button type="button" className="apz-sync-b apz-activar" onClick={activarAvisos} aria-label="Activar avisos">
+            <Bell size={14} strokeWidth={2} aria-hidden />
+            <span className="apz-txt">Activar avisos</span>
+          </button>
+        )}
+        {permiso === 'granted' && (
+          <span className="apz-ok" title="Avisos activados">
+            <Bell size={14} strokeWidth={2} aria-hidden />
+            <span className="apz-txt">Avisos activados</span>
+          </span>
+        )}
+        {permiso === 'denied' && (
+          <span className="apz-off" title="Avisos bloqueados: actívalos en el candado de la barra de direcciones">
+            <BellOff size={14} strokeWidth={2} aria-hidden />
+            <span className="apz-txt">Avisos bloqueados: actívalos en el candado de la barra de direcciones</span>
+          </span>
+        )}
       </div>
 
       <div className="apz-barra">
+        <label className="apz-busca-w">
+          <Search size={18} strokeWidth={1.9} aria-hidden />
+          <input className="apz-busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, pieza, teléfono, APA-…" aria-label="Buscar apartados" />
+        </label>
         <div className="apz-filtros apz-filtros-estado" role="group" aria-label="Filtrar por estado">
-          <button className={filtro === 'todos' ? 'on' : ''} onClick={() => setFiltro('todos')}>Todos ({rows.length})</button>
+          <button type="button" className={filtro === 'todos' ? 'on' : ''} onClick={() => setFiltro('todos')}>Todos <i>{rows.length}</i></button>
           {[...ESTADOS, { v: 'vencido', l: 'Vencido' }].map((e) => (
-            <button key={e.v} className={filtro === e.v ? 'on' : ''} onClick={() => setFiltro(e.v)}>
-              {e.l} ({cuenta(e.v)})
+            <button type="button" key={e.v} className={filtro === e.v ? 'on' : ''} onClick={() => setFiltro(e.v)}>
+              {e.l} <i>{cuenta(e.v)}</i>
             </button>
           ))}
         </div>
-        <input className="apz-busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, pieza, teléfono, APA-…" aria-label="Buscar apartados" />
       </div>
 
       {error && <p className="apz-error" role="alert">{error}</p>}
@@ -617,7 +706,7 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
                 <td><b>{cop(saldo(p))}</b></td>
                 <td className="apz-venc"><span>{fechaVence(p.vence)}</span><ChipVence p={p} /></td>
                 <td className="apz-est"><SelectorEstado p={p} ocupado={ocupados.has(p.id)} onCambiar={(e) => guardar(p.id, { estado: e })} /></td>
-                <td><Acciones p={p} /></td>
+                <td>{accionesEscritorio(p)}</td>
               </tr>
             ))}
           </tbody>
@@ -627,37 +716,65 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
       {/* Móvil */}
       <div className="apz-cards">
         {cargando && <p className="apz-vacio">Cargando apartados…</p>}
-        {!cargando && !lista.length && <p className="apz-vacio">{rows.length ? 'Ningún apartado coincide con el filtro.' : 'Aún no hay apartados.'}</p>}
+        {!cargando && !lista.length && (
+          <p className="apz-vacio">{rows.length ? 'Ningún apartado coincide con el filtro.' : 'Aún no hay apartados. Aparecerán aquí cuando un cliente use “Separar” en el catálogo.'}</p>
+        )}
         {visibles.map((p) => {
           const abierta = abiertas.has(p.id);
+          const e = efectivo(p);
           return (
-            <article key={p.id} className={`apz-m ${nuevos.has(p.id) ? 'apz-nueva' : ''}`}>
+            <article key={p.id} className={`apz-m t-${tono(p)}${nuevos.has(p.id) ? ' apz-nueva' : ''}${abierta ? ' abierta' : ''}`}>
               <button type="button" className="apz-m-cab" onClick={() => alternarAbierta(p.id)} aria-expanded={abierta}>
                 <Miniatura p={p} />
                 <span className="apz-m-tit">
-                  <b>{p.pieza}{nuevos.has(p.id) && <span className="apz-badge">Nuevo</span>}</b>
-                  <span>{p.cliente} · {p.id.toUpperCase()}</span>
-                  <ChipVence p={p} />
+                  <b>
+                    <span className="apz-m-pieza">{p.pieza}</span>
+                    {nuevos.has(p.id) && <span className="apz-badge">Nuevo</span>}
+                  </b>
+                  <span className="apz-m-cli">{p.cliente} · {p.id.toUpperCase()}</span>
+                  <span className="apz-m-chips">
+                    <span className={`apz-estado-chip e-${e}`}>{ETIQ[e] ?? p.estado}</span>
+                    <ChipVence p={p} />
+                  </span>
                 </span>
-                <span className="apz-chev" aria-hidden>{abierta ? '▴' : '▾'}</span>
+                <ChevronDown className="apz-chev" size={20} strokeWidth={2} aria-hidden />
               </button>
-              <div className="apz-m-est">
-                <span className="apz-estado-chip">{ETIQ[efectivo(p)] ?? p.estado}</span>
-                <span className="apz-m-saldo">Saldo <b>{cop(saldo(p))}</b></span>
+
+              <div className="apz-m-res">
+                <div className="apz-m-saldo">
+                  <small>{saldo(p) > 0 ? 'Saldo pendiente' : 'Saldo'}</small>
+                  <b>{cop(saldo(p))}</b>
+                </div>
                 <Abono p={p} />
               </div>
+
               {abierta && (
                 <div className="apz-m-body">
-                  {p.nota && <p className="apz-nota-c">“{p.nota}”</p>}
-                  <dl className="apz-campos">
+                  <dl className="apz-m-cifras">
                     <div><dt>Total</dt><dd>{cop(num(p.total))}</dd></div>
                     <div><dt>Abonado</dt><dd>{cop(num(p.abonado))}</dd></div>
                     <div><dt>Vence</dt><dd>{fechaVence(p.vence)}</dd></div>
-                    {p.tamano && <div><dt>Tamaño</dt><dd>{p.tamano}</dd></div>}
-                    {p.telefono && <div><dt>WhatsApp</dt><dd>{p.telefono}</dd></div>}
                   </dl>
-                  <SelectorEstado p={p} ocupado={ocupados.has(p.id)} onCambiar={(e) => guardar(p.id, { estado: e })} />
-                  <Acciones p={p} completo />
+
+                  <ul className="apz-info">
+                    {p.telefono && (
+                      <li><Phone size={16} strokeWidth={1.8} aria-hidden /><a href={`tel:${p.telefono}`}>{p.telefono}</a></li>
+                    )}
+                    {p.correo && (
+                      <li><Mail size={16} strokeWidth={1.8} aria-hidden /><a href={`mailto:${p.correo}`}>{p.correo}</a></li>
+                    )}
+                    <li><CalendarClock size={16} strokeWidth={1.8} aria-hidden /><span>Separó el {fechaCorta(p.fecha)} · {p.dias} días</span></li>
+                    {p.tamano && <li><Gem size={16} strokeWidth={1.8} aria-hidden /><span>Tamaño {p.tamano}</span></li>}
+                  </ul>
+
+                  {p.nota && <p className="apz-nota-c">“{p.nota}”</p>}
+
+                  <div className="apz-m-estado">
+                    <small>Estado</small>
+                    <SelectorEstado p={p} ocupado={ocupados.has(p.id)} onCambiar={(v) => guardar(p.id, { estado: v })} />
+                  </div>
+
+                  {accionesMovil(p)}
                 </div>
               )}
             </article>
@@ -667,13 +784,17 @@ export default function ApartadosPanel({ tienda }: { tienda?: string }) {
 
       {lista.length > 0 && (
         <nav className="apz-pag" aria-label="Paginación">
-          <span className="apz-pag-info">Mostrando {desde}–{hasta} de {lista.length}</span>
+          <span className="apz-pag-info">{desde}–{hasta} de {lista.length}</span>
           <div className="apz-pag-ctl">
-            <button type="button" onClick={() => setPag(1)} disabled={pagina === 1} aria-label="Primera página">«</button>
-            <button type="button" onClick={() => setPag(pagina - 1)} disabled={pagina === 1}>Anterior</button>
-            <span className="apz-pag-n">Página {pagina} de {totalPag}</span>
-            <button type="button" onClick={() => setPag(pagina + 1)} disabled={pagina === totalPag}>Siguiente</button>
-            <button type="button" onClick={() => setPag(totalPag)} disabled={pagina === totalPag} aria-label="Última página">»</button>
+            <button type="button" className="apz-solo-pc-b" onClick={() => setPag(1)} disabled={pagina === 1} aria-label="Primera página"><ChevronsLeft size={16} aria-hidden /></button>
+            <button type="button" onClick={() => setPag(pagina - 1)} disabled={pagina === 1} aria-label="Página anterior">
+              <ChevronLeft size={16} aria-hidden /><span className="apz-txt-pag">Anterior</span>
+            </button>
+            <span className="apz-pag-n">{pagina} / {totalPag}</span>
+            <button type="button" onClick={() => setPag(pagina + 1)} disabled={pagina === totalPag} aria-label="Página siguiente">
+              <span className="apz-txt-pag">Siguiente</span><ChevronRight size={16} aria-hidden />
+            </button>
+            <button type="button" className="apz-solo-pc-b" onClick={() => setPag(totalPag)} disabled={pagina === totalPag} aria-label="Última página"><ChevronsRight size={16} aria-hidden /></button>
           </div>
           <label className="apz-pag-tam">
             Por página
@@ -710,7 +831,7 @@ function CabModal({ p, onCerrar, sub }: { p: Apartado; onCerrar: () => void; sub
   return (
     <>
       <div className="apz-asa" aria-hidden />
-      <button type="button" className="apz-x" onClick={onCerrar} aria-label="Cerrar">×</button>
+      <button type="button" className="apz-x" onClick={onCerrar} aria-label="Cerrar"><X size={22} aria-hidden /></button>
       <header className="apz-cab">
         <Miniatura p={p} grande />
         <div className="apz-cab-tx">
@@ -735,7 +856,7 @@ function Detalle({ p, guardando, onCerrar, onGuardar, onEstado, onPagos }: {
 }) {
   const [vence, setVence] = useState(p.vence);
   const [nota, setNota] = useState(p.nota_interna);
-  useEscape(onCerrar);
+  useModal(onCerrar);
 
   const sinCambios = vence === p.vence && nota === p.nota_interna;
 
@@ -744,7 +865,7 @@ function Detalle({ p, guardando, onCerrar, onGuardar, onEstado, onPagos }: {
       <div className="apz-card" onClick={(e) => e.stopPropagation()}>
         <CabModal p={p} onCerrar={onCerrar} sub={
           <div className="apz-cab-meta">
-            <span className={`apz-tag e-${efectivo(p)}`}>{ETIQ[efectivo(p)] ?? p.estado}</span>
+            <span className={`apz-estado-chip e-${efectivo(p)}`}>{ETIQ[efectivo(p)] ?? p.estado}</span>
             <ChipVence p={p} />
           </div>
         } />
@@ -789,11 +910,15 @@ function Detalle({ p, guardando, onCerrar, onGuardar, onEstado, onPagos }: {
           </label>
         </Seccion>
 
-        <div className="apz-btns">
+        <div className="apz-btns apz-pie">
           <button type="button" className="pri" disabled={guardando || sinCambios} onClick={() => onGuardar({ vence, nota_interna: nota })}>
             {guardando ? 'Guardando…' : 'Guardar cambios'}
           </button>
-          {p.telefono && <a className="apz-wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" title="Escribir por WhatsApp" aria-label={`Escribir por WhatsApp a ${p.cliente}`}><IcWhatsApp /></a>}
+          {p.telefono && (
+            <a className="apz-wa" href={waCliente(p)} target="_blank" rel="noopener noreferrer" title="Escribir por WhatsApp" aria-label={`Escribir por WhatsApp a ${p.cliente}`}>
+              <MessageCircle size={18} strokeWidth={1.9} aria-hidden />
+            </a>
+          )}
         </div>
       </div>
     </div>
@@ -811,7 +936,7 @@ function Historial({ p, ocupado, onCerrar, onAccion }: {
   const [nota, setNota] = useState('');
   const [error, setError] = useState('');
   const [quitando, setQuitando] = useState('');
-  useEscape(onCerrar);
+  useModal(onCerrar);
 
   const pagos = pagosDe(p).slice().reverse(); // el más reciente primero
   const detallado = pagos.reduce((a, x) => a + x.v, 0);
@@ -837,7 +962,7 @@ function Historial({ p, ocupado, onCerrar, onAccion }: {
   return (
     <div className="apz-modal" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Pagos de ${p.cliente}`}>
       <div className="apz-card" onClick={(e) => e.stopPropagation()}>
-        <CabModal p={p} onCerrar={onCerrar} sub={<span className={`apz-tag e-${efectivo(p)}`}>{ETIQ[efectivo(p)] ?? p.estado}</span>} />
+        <CabModal p={p} onCerrar={onCerrar} sub={<span className={`apz-estado-chip e-${efectivo(p)}`}>{ETIQ[efectivo(p)] ?? p.estado}</span>} />
 
         <div className="apz-resumen">
           <div><small>Valor total</small><b>{cop(num(p.total))}</b></div>
@@ -862,7 +987,9 @@ function Historial({ p, ocupado, onCerrar, onAccion }: {
                     <button type="button" onClick={() => setQuitando('')}>No</button>
                   </span>
                 ) : (
-                  <button type="button" className="apz-ic chico peligro" title="Quitar este pago" aria-label={`Quitar pago de ${cop(x.v)}`} onClick={() => setQuitando(x.id)}><IcBorrar /></button>
+                  <button type="button" className="apz-ic chico peligro" title="Quitar este pago" aria-label={`Quitar pago de ${cop(x.v)}`} onClick={() => setQuitando(x.id)}>
+                    <Trash2 size={15} strokeWidth={1.9} aria-hidden />
+                  </button>
                 )}
               </li>
             ))}
@@ -894,7 +1021,7 @@ function Historial({ p, ocupado, onCerrar, onAccion }: {
               <button type="button" className="apz-link" onClick={() => setMonto(String(pendiente))}>Usar el saldo completo ({cop(pendiente)})</button>
             )}
             {error && <p className="apz-err-box" role="alert">{error}</p>}
-            <div className="apz-btns">
+            <div className="apz-btns apz-pie">
               <button type="button" className="pri" disabled={ocupado || valor <= 0} onClick={registrar}>
                 {ocupado ? 'Guardando…' : 'Registrar abono'}
               </button>
@@ -920,7 +1047,7 @@ function Editar({ p, ocupado, onCerrar, onAccion }: {
     pieza: p.pieza, tamano: p.tamano, total: p.total, vence: p.vence, nota: p.nota,
   });
   const [error, setError] = useState('');
-  useEscape(onCerrar);
+  useModal(onCerrar);
   const poner = (k: keyof typeof f, v: string) => setF((prev) => ({ ...prev, [k]: v }));
 
   const guardarCambios = async () => {
@@ -933,7 +1060,7 @@ function Editar({ p, ocupado, onCerrar, onAccion }: {
     <div className="apz-modal" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Editar apartado de ${p.cliente}`}>
       <div className="apz-card" onClick={(e) => e.stopPropagation()}>
         <div className="apz-asa" aria-hidden />
-        <button type="button" className="apz-x" onClick={onCerrar} aria-label="Cerrar">×</button>
+        <button type="button" className="apz-x" onClick={onCerrar} aria-label="Cerrar"><X size={22} aria-hidden /></button>
         <header className="apz-cab">
           <Miniatura p={p} grande />
           <div className="apz-cab-tx">
@@ -961,7 +1088,7 @@ function Editar({ p, ocupado, onCerrar, onAccion }: {
         </Seccion>
 
         {error && <p className="apz-err-box" role="alert">{error}</p>}
-        <div className="apz-btns">
+        <div className="apz-btns apz-pie">
           <button type="button" className="pri" disabled={ocupado} onClick={guardarCambios}>{ocupado ? 'Guardando…' : 'Guardar cambios'}</button>
           <button type="button" onClick={onCerrar}>Cancelar</button>
         </div>
@@ -978,7 +1105,7 @@ function Eliminar({ p, ocupado, onCerrar, onEliminar }: {
   onEliminar: () => Promise<string>;
 }) {
   const [error, setError] = useState('');
-  useEscape(onCerrar);
+  useModal(onCerrar);
   const confirmar = async () => {
     setError('');
     const e = await onEliminar();
@@ -989,7 +1116,7 @@ function Eliminar({ p, ocupado, onCerrar, onEliminar }: {
       <div className="apz-card chico" onClick={(e) => e.stopPropagation()}>
         <div className="apz-asa" aria-hidden />
         <div className="apz-elim">
-          <span className="apz-elim-ico" aria-hidden><IcBorrar /></span>
+          <span className="apz-elim-ico" aria-hidden><Trash2 size={24} strokeWidth={1.8} /></span>
           <h3>¿Eliminar este apartado?</h3>
           <p>
             Se borrará <b>{p.pieza}</b> de <b>{p.cliente}</b> (#{p.id.toUpperCase()}) de la hoja de cálculo
@@ -1008,41 +1135,60 @@ function Eliminar({ p, ocupado, onCerrar, onEliminar }: {
 }
 
 const CSS = `
-.apz { display: grid; gap: 16px; }
-.apz-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.apz-kpis div { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(224,183,63,.3); background: rgba(15,95,59,.22); }
-.apz-kpis small { display: block; font-size: 11.5px; letter-spacing: .06em; opacity: .75; }
-.apz-kpis b { font-size: 26px; font-weight: 600; }
+.apz { display: grid; gap: 16px; min-width: 0; }
+.apz * { -webkit-tap-highlight-color: transparent; }
+.apz svg { flex: 0 0 auto; }
 
+/* KPIs */
+.apz-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.apz-kpis div { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(224,183,63,.3); background: rgba(15,95,59,.22); min-width: 0; }
+.apz-kpis small { display: block; font-size: 11.5px; letter-spacing: .06em; opacity: .75; }
+.apz-kpis b { font-size: 26px; font-weight: 600; overflow-wrap: anywhere; }
+.apz-kpis .alerta-ambar { border-color: rgba(224,160,40,.7); }
+.apz-kpis .alerta-ambar b { color: #f0c04a; }
+.apz-kpis .alerta-roja { border-color: rgba(220,80,70,.7); background: rgba(163,38,28,.18); }
+.apz-kpis .alerta-roja b { color: #ff8f86; }
+
+/* Aviso de nuevo apartado */
 .apz-aviso { position: sticky; top: 12px; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px;
   background: linear-gradient(135deg, #0f5f3b, #0b4a2e); color: #f4efdc; border: 1px solid #e0b73f; box-shadow: 0 14px 34px rgba(0,0,0,.35); animation: apz-in .4s cubic-bezier(.2,.7,.2,1) both; }
-.apz-aviso-ico { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 50%; font-size: 20px; background: rgba(224,183,63,.18); }
+.apz-aviso-ico { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 50%; color: #f0d680; background: rgba(224,183,63,.18); }
 .apz-aviso-tx { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .apz-aviso-tx b { font-size: 14.5px; color: #f0d680; }
 .apz-aviso-tx small { font-size: 12.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .apz-aviso button { padding: 8px 18px; border-radius: 99px; border: 0; background: linear-gradient(135deg, #f0d680, #e0b73f); color: #1c1608; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-.apz-aviso button.x { padding: 0; width: 30px; height: 30px; background: none; color: #f4efdc; font-size: 22px; line-height: 1; font-weight: 400; }
+.apz-aviso button.x { padding: 0; width: 34px; height: 34px; display: grid; place-items: center; background: none; color: #f4efdc; }
 @keyframes apz-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 @keyframes apz-giro { to { transform: rotate(360deg); } }
+.apz-girar { animation: apz-giro .8s linear infinite; }
 
+/* Estado de sincronización */
 .apz-sync { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
-.apz-sync > span:not(.apz-punto) { opacity: .85; }
-.apz-sync button { padding: 6px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.5); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-.apz-sync button:disabled { opacity: .5; cursor: progress; }
+.apz-sync-tx { opacity: .85; min-width: 0; }
+.apz-sync-b, .apz-ok, .apz-off { display: inline-flex; align-items: center; gap: 6px; }
+.apz-sync-b { padding: 6px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.5); background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.apz-sync-b:disabled { opacity: .6; cursor: progress; }
 .apz-sync .apz-activar { background: #e0b73f; border-color: #e0b73f; color: #1c1608; font-weight: 700; }
-.apz-sync .apz-ok { color: #2e9e5e; font-weight: 600; }
-.apz-off { color: #a3261c; font-size: 12px; }
-.apz-punto { width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.6); animation: apz-pulso 2s infinite; }
+.apz-ok { color: #2e9e5e; font-weight: 600; }
+.apz-off { color: #e0685d; font-size: 12px; }
+.apz-punto { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.6); animation: apz-pulso 2s infinite; }
 .apz-punto.off { background: #a3261c; animation: none; }
 @keyframes apz-pulso { 0% { box-shadow: 0 0 0 0 rgba(46,204,113,.55); } 70% { box-shadow: 0 0 0 8px rgba(46,204,113,0); } 100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); } }
 
+/* Búsqueda y filtros */
 .apz-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .apz-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
-.apz-filtros button { padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.4); background: none; color: inherit; cursor: pointer; font: inherit; font-size: 12.5px; }
+.apz-filtros button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.4); background: none; color: inherit; cursor: pointer; font: inherit; font-size: 12.5px; }
+.apz-filtros button i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: rgba(224,183,63,.2); }
 .apz-filtros button.on { background: #e0b73f; color: #1c1608; border-color: #e0b73f; font-weight: 600; }
-.apz-busca { min-width: 260px; padding: 9px 14px; border-radius: 99px; border: 1px solid #ddd5bd; background: #fff; color: #14201a; font: inherit; font-size: 16px; }
-.apz-error { margin: 0; padding: 10px 14px; border-radius: 10px; background: rgba(163,38,28,.12); color: #a3261c; font-size: 13px; font-weight: 600; }
+.apz-filtros button.on i { background: rgba(28,22,8,.18); }
+.apz-busca-w { position: relative; display: block; order: 2; }
+.apz-busca-w svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #8a6d1f; pointer-events: none; }
+.apz-busca { min-width: 280px; padding: 9px 14px 9px 40px; border-radius: 99px; border: 1px solid #ddd5bd; background: #fff; color: #14201a; font: inherit; font-size: 16px; box-sizing: border-box; }
+.apz-filtros-estado { order: 1; }
+.apz-error { margin: 0; padding: 10px 14px; border-radius: 10px; background: rgba(163,38,28,.12); color: #e0685d; font-size: 13px; font-weight: 600; }
 
+/* Tabla de escritorio */
 .apz-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid rgba(224,183,63,.25); }
 .apz table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .apz th { text-align: left; padding: 12px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; opacity: .75; white-space: nowrap; }
@@ -1061,21 +1207,25 @@ const CSS = `
 .apz-pz { display: flex; align-items: center; gap: 12px; }
 .apz-img { display: block; width: 54px; height: 54px; flex: 0 0 54px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(224,183,63,.4); background: #f3eedb; }
 .apz-img.g { width: 76px; height: 76px; flex: 0 0 76px; border-radius: 14px; }
-.apz-img.vacio { display: grid; place-items: center; font-size: 22px; color: #8a6d1f; background: rgba(224,183,63,.12); }
+.apz-img.vacio { display: grid; place-items: center; color: #8a6d1f; background: rgba(224,183,63,.12); }
 .apz-img-btn { padding: 0; border: 0; background: none; cursor: pointer; display: block; border-radius: 12px; }
 
 .apz tr.apz-nueva td { background: rgba(224,183,63,.14); }
 .apz tr.apz-nueva td:first-child { box-shadow: inset 4px 0 0 #e0b73f; }
 .apz-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #1c1608; background: #e0b73f; vertical-align: middle; }
-.apz-tag { display: block; width: fit-content; margin: 3px 0 2px; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; border: 1px solid rgba(224,183,63,.5); color: #8a6d1f; background: rgba(224,183,63,.12); }
-.apz-card .apz-tag { display: inline-block; }
-.apz-tag.e-vencido { color: #a3261c; border-color: rgba(163,38,28,.45); background: rgba(163,38,28,.1); }
-.apz-tag.e-entregado { color: #1f8a4d; border-color: rgba(31,138,77,.45); background: rgba(31,138,77,.1); }
-.apz-tag.e-cancelado { color: #5d6f68; border-color: rgba(93,111,104,.45); background: rgba(93,111,104,.1); }
+.apz-tag { display: block; width: fit-content; margin: 3px 0 2px; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; border: 1px solid rgba(224,183,63,.5); color: #d9b24a; background: rgba(224,183,63,.12); }
 
-.apz-vence { display: inline-block; width: fit-content; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; color: #1f6d41; background: rgba(46,158,94,.14); }
+/* Chips de estado y vencimiento */
+.apz-estado-chip { display: inline-flex; align-items: center; width: fit-content; padding: 3px 11px; border-radius: 99px; font-size: 11.5px; font-weight: 700; color: #1c1608; background: #e0b73f; white-space: nowrap; }
+.apz-estado-chip.e-vencido { color: #fff; background: #a3261c; }
+.apz-estado-chip.e-entregado { color: #fff; background: #1f8a4d; }
+.apz-estado-chip.e-cancelado { color: #fff; background: #5d6f68; }
+.apz-vence { display: inline-block; width: fit-content; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; color: #1f6d41; background: rgba(46,158,94,.14); white-space: nowrap; }
 .apz-vence.ambar { color: #8a5a00; background: rgba(224,160,40,.2); }
 .apz-vence.rojo { color: #a3261c; background: rgba(163,38,28,.13); }
+.apz-m .apz-vence { color: #8fe0b2; background: rgba(46,158,94,.2); }
+.apz-m .apz-vence.ambar { color: #f2c75c; background: rgba(224,160,40,.2); }
+.apz-m .apz-vence.rojo { color: #ff9b92; background: rgba(163,38,28,.28); }
 
 .apz select, .apz input, .apz textarea { padding: 8px 10px; border-radius: 10px; border: 1px solid #ddd5bd; background: #fff; color: #14201a; font: inherit; font-size: 13px; }
 .apz select:disabled { opacity: .6; }
@@ -1084,31 +1234,33 @@ const CSS = `
 .apz-sel small { opacity: .75; font-size: 11.5px; }
 .apz-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(224,183,63,.3); border-top-color: #e0b73f; animation: apz-giro .7s linear infinite; flex: 0 0 16px; }
 
+/* Barra de progreso del abono */
 .apz-prog { display: flex; align-items: center; gap: 8px; min-width: 100px; }
 .apz-prog-bar { flex: 1; height: 7px; border-radius: 99px; background: rgba(224,183,63,.2); overflow: hidden; }
 .apz-prog-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f0d680, #e0b73f); transition: width .5s ease; }
 .apz-prog-bar i.full { background: linear-gradient(90deg, #2e9e5e, #2ecc71); }
 .apz-prog span { font-size: 11.5px; font-weight: 700; opacity: .8; min-width: 34px; text-align: right; }
 
-/* Acciones: texto + iconos */
+/* Acciones de escritorio */
 .apz-acc { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.apz-acc.full { flex-wrap: wrap; white-space: normal; }
-.apz-acc button, .apz-btns button, .apz a.wa { padding: 8px 14px; border-radius: 99px; border: 1px solid #b08d3c; background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: none; line-height: 1.2; text-align: center; }
-.apz a.wa { background: #25d366; border-color: #25d366; color: #07240f; font-weight: 700; }
+.apz-acc > button:not(.apz-ic) { padding: 8px 14px; border-radius: 99px; border: 1px solid #b08d3c; background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; line-height: 1.2; }
 .apz a.apz-wa { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; padding: 0; border-radius: 50%; background: #25d366; border: 1px solid #25d366; color: #07240f; text-decoration: none; transition: filter .15s; }
 .apz a.apz-wa:hover { filter: brightness(.92); }
-.apz-acc .apz-ic, .apz .apz-ic { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; flex: 0 0 34px; border-radius: 50%; border: 1px solid #b08d3c; background: none; color: inherit; cursor: pointer; transition: background .15s, color .15s; }
-.apz .apz-ic { position: relative; }
-.apz .apz-cnt { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center; border-radius: 99px; background: #0b4a2e; color: #f3e2a6; border: 1.5px solid #fffdf8; font-size: 10px; font-weight: 800; line-height: 1; pointer-events: none; }
+.apz .apz-ic { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; flex: 0 0 34px; border-radius: 50%; border: 1px solid #b08d3c; background: none; color: inherit; cursor: pointer; transition: background .15s, color .15s; }
+.apz .apz-cnt { position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; display: grid; place-items: center; border-radius: 99px; background: #0b4a2e; color: #f3e2a6; border: 1.5px solid #fffdf8; font-size: 10px; font-weight: 800; font-style: normal; line-height: 1; pointer-events: none; }
 .apz .apz-ic:hover { background: rgba(224,183,63,.2); }
-.apz .apz-ic.peligro { color: #a3261c; border-color: rgba(163,38,28,.55); }
+.apz .apz-ic.peligro { color: #e0685d; border-color: rgba(224,104,93,.55); }
 .apz .apz-ic.peligro:hover { background: #a3261c; color: #fff; }
+.apz-card .apz-ic.peligro { color: #a3261c; }
 .apz .apz-ic.chico { width: 30px; height: 30px; flex-basis: 30px; }
-.apz-btns .pri { background: #0b4a2e; border-color: #0b4a2e; color: #f3e2a6; }
+.apz-btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.apz-btns button { padding: 10px 16px; border-radius: 99px; border: 1px solid #b08d3c; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; line-height: 1.2; text-align: center; }
+.apz-btns .pri { background: #0b4a2e; border-color: #0b4a2e; color: #f3e2a6; font-weight: 600; }
 .apz-btns .rojo { background: #a3261c; border-color: #a3261c; color: #fff; font-weight: 700; }
 .apz-btns button:disabled { opacity: .5; cursor: not-allowed; }
-.apz button:focus-visible, .apz a:focus-visible, .apz select:focus-visible, .apz input:focus-visible, .apz textarea:focus-visible { outline: 2px solid #b08d3c; outline-offset: 2px; }
+.apz button:focus-visible, .apz a:focus-visible, .apz select:focus-visible, .apz input:focus-visible, .apz textarea:focus-visible { outline: 2px solid #e0b73f; outline-offset: 2px; }
 
+/* Campos (popups) */
 .apz-campos { margin: 0; display: grid; gap: 6px; }
 .apz-campos > div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 10px; background: rgba(224,183,63,.1); }
 .apz-campos dt { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; opacity: .65; }
@@ -1117,32 +1269,67 @@ const CSS = `
 .apz-campos.fila > div { grid-template-columns: 1fr; gap: 2px; }
 .apz-nota-c { margin: 0; font-size: 13px; font-style: italic; opacity: .85; }
 
+/* Paginación */
 .apz-pag { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
 .apz-pag-info { opacity: .75; }
 .apz-pag-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.apz-pag-ctl button { padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.5); background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.apz-pag-ctl button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(224,183,63,.5); background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
 .apz-pag-ctl button:disabled { opacity: .35; cursor: not-allowed; }
 .apz-pag-n { padding: 0 8px; font-weight: 600; }
 .apz-pag-tam { display: flex; align-items: center; gap: 8px; opacity: .85; }
 
+/* ───────── Tarjetas móviles ───────── */
 .apz-cards { display: none; gap: 12px; }
-.apz-m { border-radius: 16px; border: 1px solid rgba(224,183,63,.3); background: rgba(15,95,59,.12); overflow: hidden; }
-.apz-m.apz-nueva { border-color: #e0b73f; box-shadow: inset 4px 0 0 #e0b73f; }
-.apz-m-cab { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 14px 6px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.apz-m { --acento: #e0b73f; position: relative; border-radius: 18px; border: 1px solid rgba(224,183,63,.25); background: rgba(15,95,59,.16); overflow: hidden; transition: border-color .2s, background .2s; }
+.apz-m::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--acento); }
+.apz-m.t-rojo { --acento: #d9473b; }
+.apz-m.t-ambar { --acento: #f0a52a; }
+.apz-m.t-verde { --acento: #2e9e5e; }
+.apz-m.t-gris { --acento: #6f817a; }
+.apz-m.abierta { background: rgba(15,95,59,.26); border-color: rgba(224,183,63,.45); }
+.apz-m.apz-nueva { border-color: #e0b73f; box-shadow: 0 0 0 1px rgba(224,183,63,.55); }
+.apz-m-cab { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 12px 8px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
 .apz-m-tit { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.apz-m-tit b { font-size: 15px; }
-.apz-m-tit > span:not(.apz-vence) { font-size: 12px; opacity: .7; }
-.apz-chev { font-size: 16px; opacity: .7; }
-.apz-m-est { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 14px 14px; }
-.apz-m-est .apz-prog { flex: 1 1 100%; }
-.apz-m-saldo { font-size: 12.5px; opacity: .85; }
-.apz-estado-chip { padding: 3px 11px; border-radius: 99px; font-size: 11.5px; font-weight: 700; color: #1c1608; background: #e0b73f; }
-.apz-m-body { display: grid; gap: 12px; padding: 12px 14px 14px; border-top: 1px dashed rgba(224,183,63,.35); animation: apz-in .25s ease both; }
-.apz-m-body .apz-sel select { flex: 1; }
+.apz-m-tit b { font-size: 15px; line-height: 1.25; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.apz-m-pieza { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.apz-m-tit .apz-badge { margin: 0; flex: 0 0 auto; }
+.apz-m-cli { font-size: 12.5px; opacity: .72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apz-m-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.apz-chev { opacity: .7; transition: transform .25s ease; }
+.apz-m.abierta .apz-chev { transform: rotate(180deg); }
+.apz-m-res { display: flex; align-items: center; gap: 14px; padding: 6px 16px 14px; }
+.apz-m-saldo { display: grid; gap: 1px; min-width: 0; }
+.apz-m-saldo small { font-size: 10.5px; letter-spacing: .06em; opacity: .65; text-transform: none; }
+.apz-m-saldo b { font-size: 17px; font-weight: 700; }
+.apz-m-res .apz-prog { flex: 1; min-width: 0; }
+.apz-m-body { display: grid; gap: 14px; padding: 14px 16px 16px; border-top: 1px dashed rgba(224,183,63,.35); animation: apz-in .25s ease both; }
+.apz-m-cifras { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.apz-m-cifras > div { padding: 9px 10px; border-radius: 12px; background: rgba(0,0,0,.18); min-width: 0; }
+.apz-m-cifras dt { font-size: 10.5px; opacity: .65; margin-bottom: 2px; }
+.apz-m-cifras dd { margin: 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.apz-info { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.apz-info li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; min-width: 0; }
+.apz-info li svg { color: #e0b73f; }
+.apz-info li a, .apz-info li span { color: inherit; min-width: 0; overflow-wrap: anywhere; }
+.apz-info li a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(224,183,63,.6); }
+.apz-m-body .apz-nota-c { padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.18); border-left: 3px solid rgba(224,183,63,.6); }
+.apz-m-estado { display: grid; gap: 6px; }
+.apz-m-estado > small { font-size: 11px; font-weight: 700; letter-spacing: .06em; opacity: .65; }
+.apz-m-estado .apz-sel select { flex: 1; min-height: 44px; }
 
-/* Popups */
+/* Acciones móviles */
+.apz-mac { display: grid; gap: 10px; }
+.apz-mac-grid { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.apz-mac-b { position: relative; display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 62px; padding: 8px 4px; border-radius: 14px; border: 1px solid rgba(224,183,63,.4); background: rgba(224,183,63,.08); color: inherit; font: inherit; font-size: 11.5px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background .15s, transform .1s; }
+.apz-mac-b:active { transform: scale(.97); background: rgba(224,183,63,.22); }
+.apz-mac-b.wa { background: #25d366; border-color: #25d366; color: #07240f; }
+.apz-mac-b .apz-cnt { top: 5px; right: 8px; border-color: #0f3d28; background: #e0b73f; color: #1c1608; }
+.apz-mac-del { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 0; border-radius: 12px; background: none; color: #ff9b92; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.apz-mac-del:active { background: rgba(163,38,28,.25); }
+
+/* ───────── Popups ───────── */
 .apz-modal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; }
-.apz-card { position: relative; width: min(580px, 100%); max-height: 92vh; overflow: auto; padding: 22px; border-radius: 20px; background: #fffdf8; color: #14201a; display: grid; gap: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.45); animation: apz-in .25s ease both; }
+.apz-card { position: relative; width: min(580px, 100%); max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; padding: 22px; border-radius: 20px; background: #fffdf8; color: #14201a; display: grid; gap: 12px; align-content: start; box-shadow: 0 24px 60px rgba(0,0,0,.45); animation: apz-in .25s ease both; }
 .apz-card.chico { width: min(420px, 100%); }
 .apz-asa { display: none; width: 44px; height: 5px; border-radius: 99px; background: #d8d0b8; margin: -6px auto 2px; }
 .apz-cab { display: flex; align-items: center; gap: 14px; padding-right: 34px; }
@@ -1150,22 +1337,26 @@ const CSS = `
 .apz-cab h3 { margin: 0; font-size: 20px; line-height: 1.15; }
 .apz-ref { font-size: 12px; font-weight: 700; letter-spacing: .05em; color: #8a6d1f; }
 .apz-ref.claro { color: #6b7a72; font-weight: 500; letter-spacing: 0; }
-.apz-cab-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.apz-cab-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .apz-estado-box { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: #f6f2e4; }
 .apz-card .apz-campos > div { background: #fff; }
 .apz-sec { border: 1px solid #ece4cc; border-radius: 14px; background: #fff; }
-.apz-sec > summary { cursor: pointer; list-style: none; padding: 12px 14px; font-size: 13px; font-weight: 700; color: #4f6159; display: flex; justify-content: space-between; align-items: center; }
+.apz-sec > summary { cursor: pointer; list-style: none; padding: 14px; font-size: 13px; font-weight: 700; color: #4f6159; display: flex; justify-content: space-between; align-items: center; min-height: 20px; }
 .apz-sec > summary::-webkit-details-marker { display: none; }
-.apz-sec > summary::after { content: '▾'; font-size: 14px; transition: transform .2s; }
-.apz-sec[open] > summary::after { transform: rotate(180deg); }
+.apz-sec > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .2s; }
+.apz-sec[open] > summary::after { transform: rotate(225deg) translateY(-2px); }
 .apz-sec-body { display: grid; gap: 10px; padding: 0 14px 14px; }
 .apz-card label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: #4f6159; }
 .apz-card label input, .apz-card label textarea { width: 100%; font-weight: 400; font-size: 16px; box-sizing: border-box; }
 .apz-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .apz-link { width: fit-content; border: 0; background: none; padding: 0; color: #0b4a2e; font: inherit; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.apz-btns { display: flex; gap: 10px; flex-wrap: wrap; }
-.apz-x { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: #4f6159; }
+.apz-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; cursor: pointer; color: #4f6159; }
+.apz-x:hover { background: #f1ecd9; }
 .apz-err-box { margin: 0; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; color: #b3372f; background: #fbeceb; border: 1px solid #efc2bd; }
+.apz-card .apz-vence { color: #1f6d41; }
+.apz-card .apz-vence.ambar { color: #8a5a00; }
+.apz-card .apz-vence.rojo { color: #a3261c; }
+.apz-card .apz-btns a.apz-wa { width: 40px; height: 40px; flex-basis: 40px; }
 
 /* Historial de pagos */
 .apz-resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1183,36 +1374,84 @@ const CSS = `
 .apz-pago-tx b { font-size: 15px; color: #14201a; }
 .apz-pago-tx small { font-size: 11.5px; color: #6b7a72; }
 .apz-conf { display: flex; gap: 6px; }
-.apz-conf button { padding: 5px 11px; border-radius: 99px; border: 1px solid #b08d3c; background: none; color: inherit; font: inherit; font-size: 11.5px; cursor: pointer; }
+.apz-conf button { padding: 6px 12px; border-radius: 99px; border: 1px solid #b08d3c; background: none; color: inherit; font: inherit; font-size: 11.5px; cursor: pointer; }
 .apz-conf button.si { background: #a3261c; border-color: #a3261c; color: #fff; font-weight: 700; }
 
 /* Eliminar */
 .apz-elim { display: grid; gap: 10px; text-align: center; justify-items: center; padding: 4px 4px 2px; }
 .apz-elim h3 { margin: 0; font-size: 19px; }
 .apz-elim p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #4f6159; }
-.apz-elim .apz-btns { justify-content: center; }
+.apz-elim .apz-btns { justify-content: center; width: 100%; }
 .apz-elim-ico { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; color: #a3261c; background: rgba(163,38,28,.12); }
-.apz-elim-ico svg { width: 24px; height: 24px; }
 
+/* ───────── Responsive ───────── */
+@media (min-width: 761px) {
+  .apz-txt-pag { display: inline; }
+}
 @media (max-width: 900px) { .apz-kpis { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) {
-  .apz-tabla { display: none; }
+  .apz { gap: 12px; }
+  .apz-tabla, .apz-solo-pc, .apz-solo-pc-b { display: none; }
   .apz-cards { display: grid; }
-  .apz-pag { justify-content: center; }
-  .apz-pag-info, .apz-pag-tam { width: 100%; justify-content: center; text-align: center; }
-  .apz-filtros-estado { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; width: 100%; }
-  .apz-filtros-estado button { white-space: nowrap; flex: 0 0 auto; }
+
+  /* KPIs compactos */
+  .apz-kpis { gap: 8px; }
+  .apz-kpis div { padding: 10px 12px; border-radius: 14px; }
+  .apz-kpis small { font-size: 11px; letter-spacing: .02em; }
+  .apz-kpis b { font-size: 21px; line-height: 1.2; }
+
+  /* Sincronización en una sola línea */
+  .apz-sync { flex-wrap: nowrap; gap: 8px; }
+  .apz-sync-tx { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .apz-sync-b, .apz-ok, .apz-off { flex: 0 0 auto; }
+  .apz-sync-b { width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .apz-txt { display: none; }
+
+  /* Búsqueda arriba, filtros deslizables debajo */
+  .apz-barra { display: grid; gap: 10px; }
+  .apz-busca-w { order: 1; }
+  .apz-busca { width: 100%; min-width: 0; min-height: 46px; }
+  .apz-filtros-estado { order: 2; flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * clamp(16px, 3.2vw, 40px)); padding: 2px clamp(16px, 3.2vw, 40px) 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .apz-filtros-estado::-webkit-scrollbar { display: none; }
+  .apz-filtros-estado button { flex: 0 0 auto; white-space: nowrap; min-height: 38px; scroll-snap-align: start; }
+
+  /* Paginación */
+  .apz-pag { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+  .apz-pag-info { justify-self: start; }
+  .apz-pag-tam { justify-self: end; }
+  .apz-pag-ctl { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+  .apz-pag-ctl button { min-height: 44px; }
+  .apz-pag-n { text-align: center; }
+
+  /* Formularios sin zoom en iOS */
+  .apz select, .apz input, .apz textarea { font-size: 16px; }
+
+  /* Popups como hoja inferior */
   .apz-modal { align-items: end; padding: 0; }
-  .apz-card, .apz-card.chico { width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; padding: 14px 16px 22px; animation: apz-sube .3s cubic-bezier(.2,.7,.2,1) both; }
+  .apz-card, .apz-card.chico { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 24px 24px 0 0; padding: 14px 16px 0; animation: apz-sube .3s cubic-bezier(.2,.7,.2,1) both; }
+  .apz-card > :last-child { margin-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
   .apz-asa { display: block; }
+  .apz-x { top: 18px; }
   .apz-campos > div { grid-template-columns: 1fr; gap: 2px; }
+  .apz-card .apz-pie { position: sticky; bottom: 0; z-index: 3; margin: 4px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: #fffdf8; border-top: 1px solid #ece4cc; flex-wrap: nowrap; }
+  .apz-card > .apz-pie:last-child { margin-bottom: 0; }
+  .apz-card .apz-pie button { flex: 1; min-height: 46px; }
+  .apz-card .apz-pie a.apz-wa { width: 46px; height: 46px; flex-basis: 46px; }
+  .apz-card .apz-btns button { min-height: 44px; }
+  .apz-card .apz-sec > summary { min-height: 24px; }
+  .apz-elim .apz-btns { flex-direction: column-reverse; }
+  .apz-elim .apz-btns button { width: 100%; min-height: 48px; }
 }
 @keyframes apz-sube { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 700px) {
   .apz-fila { grid-template-columns: 1fr; }
-  .apz-busca { width: 100%; min-width: 0; }
   .apz-aviso { top: 8px; }
 }
-@media (max-width: 420px) { .apz-resumen { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .apz-aviso, .apz-spin, .apz-card, .apz-m-body { animation: none; } }
+@media (max-width: 420px) {
+  .apz-resumen { grid-template-columns: 1fr; }
+  .apz-m-cifras { grid-template-columns: 1fr 1fr; }
+  .apz-m-cifras > div:last-child { grid-column: 1 / -1; }
+  .apz-img { width: 48px; height: 48px; flex-basis: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .apz-aviso, .apz-spin, .apz-card, .apz-m-body, .apz-girar, .apz-punto { animation: none; } .apz-chev, .apz-prog-bar i { transition: none; } }
 `;
