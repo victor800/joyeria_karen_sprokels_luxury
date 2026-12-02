@@ -9,10 +9,14 @@
 //          (2) Hero: se quitó el título "Hechas para brillar siempre" y la tarjeta del lema.
 //          (3) Promociones → "Colección privada" usa PromocionesPublicas directamente.
 //          (4) Hero móvil: los dos videos en bucle con cruce rápido (HeroVideo) + palabra gigante de fondo.
+//          (5) NUEVO: se quitó la línea dorada de la cabecera (el logo queda DENTRO de la barra).
+//          (6) NUEVO: en móvil se oculta el nombre de la cabecera (ya está la palabra gigante en el hero).
+//          (7) NUEVO: toque de alta joyería londinense: corona (lucide) + "Alta joyería" con filetes dorados sobre la palabra gigante.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { Playfair_Display, Jost } from 'next/font/google';
+import { Crown } from 'lucide-react';
 import { configTienda, prendasTienda, hansTienda, promosTienda, slugTienda } from '@/lib/tienda-datos';
 import CatalogoPublico, { CarritoHeader } from './CatalogoPublico';
 import { normalizarPrendas } from '@/lib/prendas-publicas';
@@ -70,6 +74,8 @@ const HERO_SIN_FONDO = false;
 const PALABRA_HERO = ['Karen', "Sprockel's"];
 /** Palabra pequeña dorada que va debajo de la palabra gigante (déjala '' para quitarla) */
 const PALABRA_LUX = 'Luxury';
+/** Leyenda pequeña con la corona, sobre la palabra gigante (déjala '' para quitar corona y leyenda) */
+const LEYENDA_CORONA = 'Alta joyería';
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
 const FOTO_BANNER = '/pieza13.webp';
 const LOGO_JKS = '/logo-jks.webp';
@@ -388,8 +394,8 @@ body { margin: 0; background: #030c08; }
 @keyframes mw-chispa { 0%,100% { opacity: 0; transform: scale(.3) rotate(0); } 45%,55% { opacity: .95; transform: scale(1) rotate(45deg); } }
 
 /* ───────── 1. CABECERA (solo nombre + carrito; el logo flotante y su menú viven en MenuLogo) ───────── */
-.mw-head { background: rgba(3,12,8,.92); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(224,183,63,.16); position: sticky; top: 0; z-index: 20; }
-.mw-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--o2), transparent); opacity: .55; }
+/* Sin línea dorada ni borde inferior: el logo queda DENTRO de la barra */
+.mw-head { background: rgba(3,12,8,.92); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20; }
 .mw-head .mw-wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; height: 68px; }
 .mw-marca { display: flex; align-items: center; gap: 12px; font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: #f4efdc; min-width: 0; }
 .mw-marca span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -651,7 +657,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 }
 @media (max-width: 600px) {
   .mw-wrap { padding: 0 16px; } .mw-head .mw-wrap { height: 58px; }
-  .mw-head .mw-nombre { font-size: 19px; letter-spacing: .04em; max-width: 50vw; }
+  /* En móvil no se muestra el nombre de la cabecera: ya está la palabra gigante en el hero */
+  .mw-head .mw-nombre { display: none; }
   .mw-hero { min-height: max(72svh, 640px); justify-content: space-between; }
   .mw .mw-hero-in { flex: 0 0 auto; justify-content: center; padding: 14px 16px 8px; }
   .mw-hero-logo { display: none; }
@@ -804,6 +811,14 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-lux::before, .hx-lux::after { content: ""; flex: 0 0 auto; width: clamp(40px, 7vw, 130px); height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
 .hx-lux::after { background: linear-gradient(270deg, transparent, #f0d680); }
 
+/* Corona + leyenda "Alta joyería": toque de casa de joyería londinense, sobre la palabra gigante */
+.hx-corona { position: absolute; z-index: 3; top: clamp(26px, 6vh, 64px); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  pointer-events: none; user-select: none; color: #f0d680; filter: drop-shadow(0 2px 12px rgba(0,0,0,.7)); }
+.hx-corona svg { stroke-width: 1.3; }
+.hx-corona span { display: flex; align-items: center; gap: 16px; font: 500 10.5px/1 ${sf}, system-ui, sans-serif; letter-spacing: .5em; text-transform: uppercase; padding-left: .5em; }
+.hx-corona span::before, .hx-corona span::after { content: ""; width: clamp(28px, 6vw, 90px); height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
+.hx-corona span::after { background: linear-gradient(270deg, transparent, #f0d680); }
+
 .hx-luz { position: absolute; z-index: 0; left: 50%; top: 0; width: min(76vw, 980px); height: 100%; transform: translateX(-50%); pointer-events: none;
   background: conic-gradient(from 0deg at 50% 0%, transparent 0deg 154deg, rgba(255,244,199,.05) 168deg, rgba(255,244,199,.15) 180deg, rgba(255,244,199,.05) 192deg, transparent 206deg 360deg);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%); mask-image: linear-gradient(180deg, #000 0%, transparent 88%); filter: blur(10px); }
@@ -854,6 +869,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
     mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%); }
   .hx::before { background: linear-gradient(180deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.1) 30%, rgba(3,12,8,.15) 60%, rgba(3,12,8,.75) 100%); }
   .hx-luz { display: none; }
+  .hx-corona { top: 20px; }
+  .hx-corona span { font-size: 9.5px; letter-spacing: .4em; padding-left: .4em; }
   /* Palabra gigante también en móvil (como en la web), detrás del video */
   .hx-giant { top: 20%; font-size: clamp(60px, 17.5vw, 150px); }
   .hx-giant span + span { transform: none; }
@@ -1054,7 +1071,7 @@ export default async function TiendaPublica({ params }: Params) {
     <div className="mw">
       <style>{css(serif.style.fontFamily, sans.style.fontFamily)}</style>
 
-      {/* ───── Cabecera: solo el nombre y el carrito (el logo y el menú son flotantes, ver MenuLogo) ───── */}
+      {/* ───── Cabecera: solo el nombre (se oculta en móvil) y el carrito. El logo y el menú son flotantes, ver MenuLogo ───── */}
       <header className="mw-head">
         <div className="mw-wrap">
           <a className="mw-nombre" href="#inicio">{nombre}</a>
@@ -1062,13 +1079,19 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
       </header>
 
-      {/* ───── Logo con protagonismo + menú en arco (se abre solo cada cierto tiempo) ───── */}
+      {/* ───── Logo dentro de la cabecera + menú en arco (se abre solo cada cierto tiempo) ───── */}
       <MenuLogo logo={LOGO_JKS} nombre={nombre} promos={PROMOS.length > 0} colecciones={cats.length > 0} />
 
       {/* ───── Hero: foto de terciopelo + palabra gigante + joya + precio del oro ───── */}
       <section className="hx" id="inicio">
         <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={85} aria-hidden />
         <div className="hx-vel" aria-hidden />
+        {LEYENDA_CORONA && (
+          <div className="hx-corona" aria-hidden>
+            <Crown size={22} strokeWidth={1.3} />
+            <span>{LEYENDA_CORONA}</span>
+          </div>
+        )}
         <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
         {PALABRA_LUX && <div className="hx-lux mw-oroTxt" aria-hidden>{PALABRA_LUX}</div>}
         <div className="hx-luz" aria-hidden />
