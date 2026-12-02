@@ -1,4 +1,3 @@
-// 📁 RUTA: src/app/dashboard/proveedores/ProveedoresResumen.tsx   (ARCHIVO NUEVO)
 'use client';
 
 import { useMemo } from 'react';
@@ -92,6 +91,7 @@ export default function ProveedoresResumen({
 
   const maxMes = Math.max(...d.meses.map((m) => m[1]), 1);
   const pct = d.total ? Math.round((d.pagado / d.total) * 100) : 0;
+  const mesesLista: Dato[] = d.meses.map(([m, v]) => ({ k: `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`, v }));
 
   return (
     <div className="pv-resumen">
@@ -107,15 +107,20 @@ export default function ProveedoresResumen({
         <section className="pv-panel">
           <h3>Compras por mes</h3>
           {d.meses.length ? (
-            <div className="pv-cols">
-              {d.meses.map(([m, v]) => (
-                <div key={m} className="pv-col" title={`${m}: ${cop(v)}`}>
-                  <span className="pv-col-v">{cop(v).replace('COP', '').trim()}</span>
-                  <div className="pv-col-b" style={{ height: `${Math.max(4, (v / maxMes) * 100)}%` }} />
-                  <span className="pv-col-l">{MESES[Number(m.slice(5, 7)) - 1]} {m.slice(2, 4)}</span>
-                </div>
-              ))}
-            </div>
+            <>
+              {/* Escritorio: columnas */}
+              <div className="pv-cols pv-desk">
+                {d.meses.map(([m, v]) => (
+                  <div key={m} className="pv-col" title={`${m}: ${cop(v)}`}>
+                    <span className="pv-col-v">{cop(v).replace('COP', '').trim()}</span>
+                    <div className="pv-col-b" style={{ height: `${Math.max(4, (v / maxMes) * 100)}%` }} />
+                    <span className="pv-col-l">{MESES[Number(m.slice(5, 7)) - 1]} {m.slice(2, 4)}</span>
+                  </div>
+                ))}
+              </div>
+              {/* Móvil: barras horizontales (sin números encimados) */}
+              <div className="pv-movil"><Barras datos={mesesLista} /></div>
+            </>
           ) : <div className="pv-vacio">Sin datos en este filtro.</div>}
         </section>
 
@@ -128,7 +133,7 @@ export default function ProveedoresResumen({
           <h3>Próximos vencimientos</h3>
           {d.prox.length ? d.prox.map((c) => (
             <div key={c.id} className="pv-fila">
-              <span>
+              <span style={{ minWidth: 0 }}>
                 <b>{c.proveedor}</b>
                 <span className="pv-sub">{c.id}{c.factura && ` · Fact. ${c.factura}`}</span>
               </span>

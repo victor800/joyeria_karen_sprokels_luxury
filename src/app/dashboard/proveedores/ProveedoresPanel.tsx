@@ -1,4 +1,3 @@
-// 📁 RUTA: src/app/dashboard/proveedores/ProveedoresPanel.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
@@ -24,6 +23,7 @@ const D_WA = 'M21 12a9 9 0 0 1-13.4 7.8L3 21l1.3-4.4A9 9 0 1 1 21 12z';
 const D_CHEV = 'M6 9l6 6 6-6';
 const D_PRINT = 'M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z';
 const D_DOWN = 'M12 3v12M7 10l5 5 5-5M4 21h16';
+const D_FILTRO = 'M3 5h18l-7 8v6l-4 2v-8z';
 
 type Modal =
   | { t: 'prov'; p?: Proveedor }
@@ -57,7 +57,9 @@ export default function ProveedoresPanel() {
   const [ordenC, setOrdenC] = useState('fecha_desc');
   const [ordenP, setOrdenP] = useState('nombre');
   const [limite, setLimite] = useState(PAGINA);
-  const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
+  const [abiertos, setAbiertos] = useState<Set<string>>(new Set()); // escritorio (historial proveedor)
+  const [abiertosM, setAbiertosM] = useState<Set<string>>(new Set()); // móvil (tarjetas)
+  const [verFiltros, setVerFiltros] = useState(false); // móvil
 
   /* ───── Carga ───── */
 
@@ -197,6 +199,7 @@ export default function ProveedoresPanel() {
 
   const lista = tab === 'compras' ? listaCompras : listaProv;
   const hayFiltros = !!(q || desde || hasta || provF || cat || metodo || estado !== 'todos');
+  const nFiltros = [desde || hasta, provF, cat, metodo, estado !== 'todos'].filter(Boolean).length;
   const filtrosTexto = [
     provF && `Proveedor: ${provPorId.get(provF)?.nombre ?? provF}`,
     cat && `Categoría: ${cat}`,
@@ -226,6 +229,15 @@ export default function ProveedoresPanel() {
       if (n.has(id)) n.delete(id); else n.add(id);
       return n;
     });
+  const alternarM = (id: string) =>
+    setAbiertosM((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+
+  const comprasDe = (id: string) =>
+    compras.filter((c) => c.proveedorId === id).sort((a, b) => (b.fecha + b.creado).localeCompare(a.fecha + a.creado));
 
   const exportar = (que: 'compras' | 'items' | 'abonos' | 'proveedores') => {
     setMenu(false);
@@ -242,6 +254,15 @@ export default function ProveedoresPanel() {
       980, 760,
     );
   };
+
+  const eliminarCompra = async (c: Compra) => {
+    if (confirm(`¿Eliminar la compra ${c.id}?`)) await enviar({ accion: 'eliminar_compra', id: c.id });
+  };
+  const eliminarProveedor = async (p: Proveedor) => {
+    if (confirm(`¿Eliminar a ${p.nombre}?`)) await enviar({ accion: 'eliminar_proveedor', id: p.id });
+  };
+  const historialCSV = (p: Proveedor) =>
+    descargarCSV(`historial_${p.nombre.replace(/\W+/g, '_')}_${hoy()}.csv`, csvCompras(compras.filter((c) => c.proveedorId === p.id)));
 
   const cantidad = lista.length;
   const nombreLista = tab === 'proveedores' ? (cantidad === 1 ? 'proveedor' : 'proveedores') : cantidad === 1 ? 'compra' : 'compras';
@@ -330,14 +351,17 @@ export default function ProveedoresPanel() {
         </div>
 
         {/* ───── Filtros ───── */}
-        <div className="pv-filtros">
-          <div className="pv-f-fila">
+        <div className={`pv-filtros ${verFiltros ? 'abierto' : ''}`}>
+          <div className="pv-f-fila pv-f-busca">
             <input
               className="pv-inp pv-buscar"
               placeholder={tab === 'proveedores' ? 'Buscar por nombre, NIT, contacto, producto, ciudad…' : 'Buscar por proveedor, factura, concepto, ítem o CMP-…'}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <button className={`pv-btn pv-filtros-btn ${nFiltros ? 'pri' : ''}`} onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros}>
+              <span className="pv-btn-i"><Ico d={D_FILTRO} /></span>Filtros{nFiltros > 0 && ` (${nFiltros})`}
+            </button>
             {hayFiltros && <button className="pv-btn" onClick={limpiar}>Limpiar filtros</button>}
           </div>
 
@@ -418,149 +442,283 @@ export default function ProveedoresPanel() {
         ) : tab === 'resumen' ? (
           <ProveedoresResumen compras={baseCompras} proveedores={proveedores} />
         ) : tab === 'compras' ? (
-          <div className="pv-tabla">
-            <table>
-              <thead>
-                <tr>
-                  <th>Fecha</th><th>Proveedor</th><th>Detalle</th><th className="n">Total</th><th className="n">Pagado</th>
-                  <th className="n">Saldo</th><th>Vence</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {listaCompras.slice(0, limite).map((c) => {
-                  const ev = estadoVisible(c);
-                  return (
-                    <tr key={c.id}>
-                      <td>{fmtFecha(c.fecha)}</td>
-                      <td><b>{c.proveedor}</b><span className="pv-chip">{c.id}</span></td>
-                      <td>
-                        {c.concepto || c.items[0]?.d || '—'}
-                        <span className="pv-sub">{c.factura ? `Factura ${c.factura} · ` : ''}{c.items.length} ítem{c.items.length === 1 ? '' : 's'}</span>
-                      </td>
-                      <td className="n"><b>{cop(c.total)}</b></td>
-                      <td className="n">{c.pagado > 0 ? cop(c.pagado) : '—'}</td>
-                      <td className="n">{saldoDe(c) > 0 ? <b>{cop(saldoDe(c))}</b> : '—'}</td>
-                      <td>
-                        {c.vence ? fmtFecha(c.vence) : '—'}
-                        {vencida(c) && <span className="pv-sub rojo">hace {diasVencida(c)} d</span>}
-                      </td>
-                      <td><span className={`pv-pill ${ev}`}>{ETIQUETA[ev]}</span></td>
-                      <td>
-                        <div className="pv-acc">
-                          {saldoDe(c) > 0 && <button className="pv-btn" onClick={() => setModal({ t: 'pago', c })}>Abonar</button>}
-                          <button className="pv-btn" onClick={() => setModal({ t: 'detalle', c })}>Ver detalles</button>
-                          <button className="pv-ico" title="Ticket con QR" aria-label="Ticket" onClick={() => imprimir(ticketCompra(c, tienda, provPorId.get(c.proveedorId)))}><Ico d={D_PRINT} /></button>
-                          {c.estado !== 'anulada' && (
-                            <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'compra', c })}><Ico d={D_EDIT} /></button>
-                          )}
-                          <button
-                            className="pv-ico rojo" title="Eliminar" aria-label="Eliminar"
-                            onClick={async () => { if (confirm(`¿Eliminar la compra ${c.id}?`)) await enviar({ accion: 'eliminar_compra', id: c.id }); }}
-                          ><Ico d={D_DEL} /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {!listaCompras.length && (
-                  <tr><td colSpan={9} className="pv-vacio">{compras.length ? 'Ninguna compra coincide con los filtros.' : 'Aún no hay compras. Crea la primera con “+ Compra”.'}</td></tr>
-                )}
-              </tbody>
-              {listaCompras.length > 0 && (
-                <tfoot>
+          <>
+            {/* ═══ ESCRITORIO: tabla ═══ */}
+            <div className="pv-tabla pv-desk">
+              <table>
+                <thead>
                   <tr>
-                    <td colSpan={3}>Totales ({listaCompras.length}, sin anuladas)</td>
-                    <td className="n">{cop(sumas.total)}</td>
-                    <td className="n">{cop(sumas.pagado)}</td>
-                    <td className="n">{cop(sumas.total - sumas.pagado)}</td>
-                    <td colSpan={3} />
+                    <th>Fecha</th><th>Proveedor</th><th>Detalle</th><th className="n">Total</th><th className="n">Pagado</th>
+                    <th className="n">Saldo</th><th>Vence</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th>
                   </tr>
-                </tfoot>
-              )}
-            </table>
-            {listaCompras.length > limite && (
-              <div className="pv-mas"><button className="pv-btn" onClick={() => setLimite((l) => l + PAGINA)}>Mostrar más ({listaCompras.length - limite} restantes)</button></div>
-            )}
-          </div>
-        ) : (
-          <div className="pv-tabla">
-            <table>
-              <thead>
-                <tr>
-                  <th>Proveedor</th><th>Contacto</th><th>Qué le compras</th><th>Condiciones</th><th className="n">Compras</th>
-                  <th className="n">Total comprado</th><th className="n">Por pagar</th><th>Última compra</th><th>Estado</th>
-                  <th style={{ textAlign: 'right' }}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {listaProv.slice(0, limite).map((p) => {
-                  const s = stats.get(p.id) ?? statsProveedor(p.id, compras);
-                  const abierto = abiertos.has(p.id);
-                  const wa = waLink(p);
-                  return (
-                    <Fragment key={p.id}>
-                      <tr className={abierto ? 'pv-abierta' : ''}>
+                </thead>
+                <tbody>
+                  {listaCompras.slice(0, limite).map((c) => {
+                    const ev = estadoVisible(c);
+                    return (
+                      <tr key={c.id}>
+                        <td>{fmtFecha(c.fecha)}</td>
+                        <td><b>{c.proveedor}</b><span className="pv-chip">{c.id}</span></td>
                         <td>
-                          <button className="pv-desplegar" onClick={() => alternar(p.id)} aria-expanded={abierto} title="Ver historial de compras">
-                            <span className={`pv-chev ${abierto ? 'on' : ''}`}><Ico d={D_CHEV} /></span>
-                            <span>
-                              <b>{p.nombre}</b>
-                              <span className="pv-chip">{p.categoria}</span>
-                              <span className="pv-sub">{p.nit ? `NIT ${p.nit}` : p.id}{p.ciudad && ` · ${p.ciudad}`}</span>
-                            </span>
-                          </button>
+                          {c.concepto || c.items[0]?.d || '—'}
+                          <span className="pv-sub">{c.factura ? `Factura ${c.factura} · ` : ''}{c.items.length} ítem{c.items.length === 1 ? '' : 's'}</span>
                         </td>
-                        <td>{p.contacto || '—'}<span className="pv-sub">{[p.telefono, p.correo].filter(Boolean).join(' · ')}</span></td>
-                        <td>{p.producto || '—'}</td>
-                        <td>{p.condiciones === 'credito' ? `Crédito ${p.diasCredito} d` : 'Contado'}</td>
-                        <td className="n">{s.n}</td>
-                        <td className="n">{s.total > 0 ? cop(s.total) : '—'}</td>
-                        <td className="n">{s.saldo > 0 ? <b>{cop(s.saldo)}</b> : '—'}{s.vencidas > 0 && <span className="pv-sub rojo">{s.vencidas} vencida{s.vencidas === 1 ? '' : 's'}</span>}</td>
-                        <td>{s.ultima ? fmtFecha(s.ultima) : '—'}</td>
-                        <td><span className={`pv-pill ${p.estado}`}>{ETIQUETA[p.estado]}</span></td>
+                        <td className="n"><b>{cop(c.total)}</b></td>
+                        <td className="n">{c.pagado > 0 ? cop(c.pagado) : '—'}</td>
+                        <td className="n">{saldoDe(c) > 0 ? <b>{cop(saldoDe(c))}</b> : '—'}</td>
+                        <td>
+                          {c.vence ? fmtFecha(c.vence) : '—'}
+                          {vencida(c) && <span className="pv-sub rojo">hace {diasVencida(c)} d</span>}
+                        </td>
+                        <td><span className={`pv-pill ${ev}`}>{ETIQUETA[ev]}</span></td>
                         <td>
                           <div className="pv-acc">
-                            <button className="pv-btn" onClick={() => alternar(p.id)}>{abierto ? 'Ocultar historial' : 'Historial'}</button>
-                            {wa && <a className="pv-ico wa" href={wa} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp"><Ico d={D_WA} /></a>}
-                            <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'prov', p })}><Ico d={D_EDIT} /></button>
-                            <button
-                              className="pv-ico rojo" title="Eliminar" aria-label="Eliminar"
-                              onClick={async () => { if (confirm(`¿Eliminar a ${p.nombre}?`)) await enviar({ accion: 'eliminar_proveedor', id: p.id }); }}
-                            ><Ico d={D_DEL} /></button>
+                            {saldoDe(c) > 0 && <button className="pv-btn" onClick={() => setModal({ t: 'pago', c })}>Abonar</button>}
+                            <button className="pv-btn" onClick={() => setModal({ t: 'detalle', c })}>Ver detalles</button>
+                            <button className="pv-ico" title="Ticket con QR" aria-label="Ticket" onClick={() => imprimir(ticketCompra(c, tienda, provPorId.get(c.proveedorId)))}><Ico d={D_PRINT} /></button>
+                            {c.estado !== 'anulada' && (
+                              <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'compra', c })}><Ico d={D_EDIT} /></button>
+                            )}
+                            <button className="pv-ico rojo" title="Eliminar" aria-label="Eliminar" onClick={() => eliminarCompra(c)}><Ico d={D_DEL} /></button>
                           </div>
                         </td>
                       </tr>
+                    );
+                  })}
+                  {!listaCompras.length && (
+                    <tr><td colSpan={9} className="pv-vacio">{compras.length ? 'Ninguna compra coincide con los filtros.' : 'Aún no hay compras. Crea la primera con “+ Compra”.'}</td></tr>
+                  )}
+                </tbody>
+                {listaCompras.length > 0 && (
+                  <tfoot>
+                    <tr>
+                      <td colSpan={3}>Totales ({listaCompras.length}, sin anuladas)</td>
+                      <td className="n">{cop(sumas.total)}</td>
+                      <td className="n">{cop(sumas.pagado)}</td>
+                      <td className="n">{cop(sumas.total - sumas.pagado)}</td>
+                      <td colSpan={3} />
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+              {listaCompras.length > limite && (
+                <div className="pv-mas"><button className="pv-btn" onClick={() => setLimite((l) => l + PAGINA)}>Mostrar más ({listaCompras.length - limite} restantes)</button></div>
+              )}
+            </div>
+
+            {/* ═══ MÓVIL: tarjetas colapsables ═══ */}
+            <div className="pv-movil">
+              {listaCompras.length > 0 && (
+                <div className="pv-tot-m">
+                  <div><small>Total</small><b>{cop(sumas.total)}</b></div>
+                  <div><small>Pagado</small><b>{cop(sumas.pagado)}</b></div>
+                  <div><small>Saldo</small><b>{cop(sumas.total - sumas.pagado)}</b></div>
+                </div>
+              )}
+              <div className="pv-lista">
+                {listaCompras.slice(0, limite).map((c) => {
+                  const ev = estadoVisible(c);
+                  const key = `c:${c.id}`;
+                  const abierto = abiertosM.has(key);
+                  return (
+                    <article key={c.id} className={`pv-card ${abierto ? 'abierta' : ''}`}>
+                      <button className="pv-card-cab" onClick={() => alternarM(key)} aria-expanded={abierto}>
+                        <span className="pv-card-l">
+                          <b>{c.proveedor}</b>
+                          <span className="pv-sub">{fmtFecha(c.fecha)} · {c.id}</span>
+                        </span>
+                        <span className="pv-card-r">
+                          <b>{cop(c.total)}</b>
+                          <span className={`pv-pill ${ev}`}>{ETIQUETA[ev]}</span>
+                        </span>
+                        <span className={`pv-chev ${abierto ? 'on' : ''}`}><Ico d={D_CHEV} /></span>
+                      </button>
                       {abierto && (
-                        <tr className="pv-hist-fila">
-                          <td colSpan={10}>
-                            <Historial
+                        <div className="pv-card-cuerpo">
+                          <p className="pv-card-txt">
+                            {c.concepto || c.items[0]?.d || 'Sin concepto'}
+                            <span className="pv-sub">{c.factura ? `Factura ${c.factura} · ` : ''}{c.items.length} ítem{c.items.length === 1 ? '' : 's'}</span>
+                          </p>
+                          <div className="pv-datos">
+                            <div><small>Pagado</small><b>{c.pagado > 0 ? cop(c.pagado) : '—'}</b></div>
+                            <div><small>Saldo</small><b>{saldoDe(c) > 0 ? cop(saldoDe(c)) : '—'}</b></div>
+                            <div className="full">
+                              <small>Vence</small>
+                              <b>{c.vence ? fmtFecha(c.vence) : '—'}</b>
+                              {vencida(c) && <span className="pv-sub rojo">Vencida hace {diasVencida(c)} d</span>}
+                            </div>
+                          </div>
+                          <div className="pv-card-acc">
+                            {saldoDe(c) > 0 && <button className="pv-btn pri" onClick={() => setModal({ t: 'pago', c })}>Abonar</button>}
+                            <button className="pv-btn" onClick={() => setModal({ t: 'detalle', c })}>Ver detalles</button>
+                            <button className="pv-ico" title="Ticket con QR" aria-label="Ticket" onClick={() => imprimir(ticketCompra(c, tienda, provPorId.get(c.proveedorId)))}><Ico d={D_PRINT} /></button>
+                            {c.estado !== 'anulada' && (
+                              <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'compra', c })}><Ico d={D_EDIT} /></button>
+                            )}
+                            <button className="pv-ico rojo" title="Eliminar" aria-label="Eliminar" onClick={() => eliminarCompra(c)}><Ico d={D_DEL} /></button>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+                {!listaCompras.length && (
+                  <div className="pv-vacio">{compras.length ? 'Ninguna compra coincide con los filtros.' : 'Aún no hay compras. Crea la primera con “+ Compra”.'}</div>
+                )}
+              </div>
+              {listaCompras.length > limite && (
+                <div className="pv-mas"><button className="pv-btn" onClick={() => setLimite((l) => l + PAGINA)}>Mostrar más ({listaCompras.length - limite} restantes)</button></div>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            {/* ═══ ESCRITORIO: tabla ═══ */}
+            <div className="pv-tabla pv-desk">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Proveedor</th><th>Contacto</th><th>Qué le compras</th><th>Condiciones</th><th className="n">Compras</th>
+                    <th className="n">Total comprado</th><th className="n">Por pagar</th><th>Última compra</th><th>Estado</th>
+                    <th style={{ textAlign: 'right' }}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {listaProv.slice(0, limite).map((p) => {
+                    const s = stats.get(p.id) ?? statsProveedor(p.id, compras);
+                    const abierto = abiertos.has(p.id);
+                    const wa = waLink(p);
+                    return (
+                      <Fragment key={p.id}>
+                        <tr className={abierto ? 'pv-abierta' : ''}>
+                          <td>
+                            <button className="pv-desplegar" onClick={() => alternar(p.id)} aria-expanded={abierto} title="Ver historial de compras">
+                              <span className={`pv-chev ${abierto ? 'on' : ''}`}><Ico d={D_CHEV} /></span>
+                              <span>
+                                <b>{p.nombre}</b>
+                                <span className="pv-chip">{p.categoria}</span>
+                                <span className="pv-sub">{p.nit ? `NIT ${p.nit}` : p.id}{p.ciudad && ` · ${p.ciudad}`}</span>
+                              </span>
+                            </button>
+                          </td>
+                          <td>{p.contacto || '—'}<span className="pv-sub">{[p.telefono, p.correo].filter(Boolean).join(' · ')}</span></td>
+                          <td>{p.producto || '—'}</td>
+                          <td>{p.condiciones === 'credito' ? `Crédito ${p.diasCredito} d` : 'Contado'}</td>
+                          <td className="n">{s.n}</td>
+                          <td className="n">{s.total > 0 ? cop(s.total) : '—'}</td>
+                          <td className="n">{s.saldo > 0 ? <b>{cop(s.saldo)}</b> : '—'}{s.vencidas > 0 && <span className="pv-sub rojo">{s.vencidas} vencida{s.vencidas === 1 ? '' : 's'}</span>}</td>
+                          <td>{s.ultima ? fmtFecha(s.ultima) : '—'}</td>
+                          <td><span className={`pv-pill ${p.estado}`}>{ETIQUETA[p.estado]}</span></td>
+                          <td>
+                            <div className="pv-acc">
+                              <button className="pv-btn" onClick={() => alternar(p.id)}>{abierto ? 'Ocultar historial' : 'Historial'}</button>
+                              {wa && <a className="pv-ico wa" href={wa} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp"><Ico d={D_WA} /></a>}
+                              <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'prov', p })}><Ico d={D_EDIT} /></button>
+                              <button className="pv-ico rojo" title="Eliminar" aria-label="Eliminar" onClick={() => eliminarProveedor(p)}><Ico d={D_DEL} /></button>
+                            </div>
+                          </td>
+                        </tr>
+                        {abierto && (
+                          <tr className="pv-hist-fila">
+                            <td colSpan={10}>
+                              <Historial
+                                p={p}
+                                s={s}
+                                compras={comprasDe(p.id)}
+                                onVer={(c) => setModal({ t: 'detalle', c })}
+                                onAbonar={(c) => setModal({ t: 'pago', c })}
+                                onTicket={(c) => imprimir(ticketCompra(c, tienda, p))}
+                                onNueva={() => setModal({ t: 'compra', proveedorId: p.id })}
+                                onEstadoCuenta={() => imprimir(estadoCuentaHTML(p, compras, tienda), 980, 760)}
+                                onExportar={() => historialCSV(p)}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                  {!listaProv.length && (
+                    <tr><td colSpan={10} className="pv-vacio">{proveedores.length ? 'Ningún proveedor coincide con los filtros.' : 'Aún no hay proveedores. Crea el primero con “+ Proveedor”.'}</td></tr>
+                  )}
+                </tbody>
+              </table>
+              {listaProv.length > limite && (
+                <div className="pv-mas"><button className="pv-btn" onClick={() => setLimite((l) => l + PAGINA)}>Mostrar más ({listaProv.length - limite} restantes)</button></div>
+              )}
+            </div>
+
+            {/* ═══ MÓVIL: tarjetas colapsables ═══ */}
+            <div className="pv-movil">
+              <div className="pv-lista">
+                {listaProv.slice(0, limite).map((p) => {
+                  const s = stats.get(p.id) ?? statsProveedor(p.id, compras);
+                  const key = `p:${p.id}`;
+                  const abierto = abiertosM.has(key);
+                  const histKey = `h:${p.id}`;
+                  const histAbierto = abiertosM.has(histKey);
+                  const wa = waLink(p);
+                  return (
+                    <article key={p.id} className={`pv-card ${abierto ? 'abierta' : ''}`}>
+                      <button className="pv-card-cab" onClick={() => alternarM(key)} aria-expanded={abierto}>
+                        <span className="pv-card-l">
+                          <b>{p.nombre}</b>
+                          <span className="pv-sub">{p.categoria}{p.ciudad && ` · ${p.ciudad}`}</span>
+                        </span>
+                        <span className="pv-card-r">
+                          {s.saldo > 0 ? <b>{cop(s.saldo)}</b> : <b className="pv-ok">Al día</b>}
+                          <span className={`pv-pill ${p.estado}`}>{ETIQUETA[p.estado]}</span>
+                        </span>
+                        <span className={`pv-chev ${abierto ? 'on' : ''}`}><Ico d={D_CHEV} /></span>
+                      </button>
+                      {abierto && (
+                        <div className="pv-card-cuerpo">
+                          <div className="pv-datos">
+                            <div className="full"><small>Contacto</small><b>{p.contacto || '—'}</b>{(p.telefono || p.correo) && <span className="pv-sub">{[p.telefono, p.correo].filter(Boolean).join(' · ')}</span>}</div>
+                            <div className="full"><small>Qué le compras</small><b>{p.producto || '—'}</b></div>
+                            <div><small>Condiciones</small><b>{p.condiciones === 'credito' ? `Crédito ${p.diasCredito} d` : 'Contado'}</b></div>
+                            <div><small>NIT</small><b>{p.nit || '—'}</b></div>
+                            <div><small>Compras</small><b>{s.n}</b></div>
+                            <div><small>Última compra</small><b>{s.ultima ? fmtFecha(s.ultima) : '—'}</b></div>
+                            <div><small>Total comprado</small><b>{s.total > 0 ? cop(s.total) : '—'}</b></div>
+                            <div>
+                              <small>Por pagar</small><b>{s.saldo > 0 ? cop(s.saldo) : '—'}</b>
+                              {s.vencidas > 0 && <span className="pv-sub rojo">{s.vencidas} vencida{s.vencidas === 1 ? '' : 's'}</span>}
+                            </div>
+                          </div>
+                          <div className="pv-card-acc">
+                            <button className="pv-btn pri" onClick={() => alternarM(histKey)}>{histAbierto ? 'Ocultar historial' : 'Historial'}</button>
+                            {wa && <a className="pv-ico wa" href={wa} target="_blank" rel="noreferrer" title="WhatsApp" aria-label="WhatsApp"><Ico d={D_WA} /></a>}
+                            <button className="pv-ico" title="Editar" aria-label="Editar" onClick={() => setModal({ t: 'prov', p })}><Ico d={D_EDIT} /></button>
+                            <button className="pv-ico rojo" title="Eliminar" aria-label="Eliminar" onClick={() => eliminarProveedor(p)}><Ico d={D_DEL} /></button>
+                          </div>
+                          {histAbierto && (
+                            <HistorialMovil
                               p={p}
                               s={s}
-                              compras={compras.filter((c) => c.proveedorId === p.id).sort((a, b) => (b.fecha + b.creado).localeCompare(a.fecha + a.creado))}
+                              compras={comprasDe(p.id)}
                               onVer={(c) => setModal({ t: 'detalle', c })}
                               onAbonar={(c) => setModal({ t: 'pago', c })}
                               onTicket={(c) => imprimir(ticketCompra(c, tienda, p))}
                               onNueva={() => setModal({ t: 'compra', proveedorId: p.id })}
                               onEstadoCuenta={() => imprimir(estadoCuentaHTML(p, compras, tienda), 980, 760)}
-                              onExportar={() =>
-                                descargarCSV(`historial_${p.nombre.replace(/\W+/g, '_')}_${hoy()}.csv`, csvCompras(compras.filter((c) => c.proveedorId === p.id)))
-                              }
+                              onExportar={() => historialCSV(p)}
                             />
-                          </td>
-                        </tr>
+                          )}
+                        </div>
                       )}
-                    </Fragment>
+                    </article>
                   );
                 })}
                 {!listaProv.length && (
-                  <tr><td colSpan={10} className="pv-vacio">{proveedores.length ? 'Ningún proveedor coincide con los filtros.' : 'Aún no hay proveedores. Crea el primero con “+ Proveedor”.'}</td></tr>
+                  <div className="pv-vacio">{proveedores.length ? 'Ningún proveedor coincide con los filtros.' : 'Aún no hay proveedores. Crea el primero con “+ Proveedor”.'}</div>
                 )}
-              </tbody>
-            </table>
-            {listaProv.length > limite && (
-              <div className="pv-mas"><button className="pv-btn" onClick={() => setLimite((l) => l + PAGINA)}>Mostrar más ({listaProv.length - limite} restantes)</button></div>
-            )}
-          </div>
+              </div>
+              {listaProv.length > limite && (
+                <div className="pv-mas"><button className="pv-btn" onClick={() => setLimite((l) => l + PAGINA)}>Mostrar más ({listaProv.length - limite} restantes)</button></div>
+              )}
+            </div>
+          </>
         )}
       </div>
 
@@ -615,15 +773,15 @@ export default function ProveedoresPanel() {
   );
 }
 
-/* ───────────── Historial de compras de un proveedor (colapsable) ───────────── */
+/* ───────────── Historial de compras de un proveedor (escritorio, tabla) ───────────── */
 
-function Historial({
-  p, s, compras, onVer, onAbonar, onTicket, onNueva, onEstadoCuenta, onExportar,
-}: {
+type HistProps = {
   p: Proveedor; s: StatsProv; compras: Compra[];
   onVer: (c: Compra) => void; onAbonar: (c: Compra) => void; onTicket: (c: Compra) => void;
   onNueva: () => void; onEstadoCuenta: () => void; onExportar: () => void;
-}) {
+};
+
+function Historial({ p, s, compras, onVer, onAbonar, onTicket, onNueva, onEstadoCuenta, onExportar }: HistProps) {
   return (
     <div className="pv-hist">
       <div className="pv-hist-top">
@@ -672,6 +830,59 @@ function Historial({
             })}
           </tbody>
         </table>
+      ) : (
+        <div className="pv-vacio">Todavía no le has hecho compras a este proveedor.</div>
+      )}
+    </div>
+  );
+}
+
+/* ───────────── Historial de un proveedor (móvil, tarjetas) ───────────── */
+
+function HistorialMovil({ p, s, compras, onVer, onAbonar, onTicket, onNueva, onEstadoCuenta, onExportar }: HistProps) {
+  return (
+    <div className="pv-hm">
+      <div className="pv-mini">
+        <div><small>Pagado</small><b>{cop(s.pagado)}</b></div>
+        <div><small>Por pagar</small><b>{cop(s.saldo)}</b></div>
+        <div><small>Compra promedio</small><b>{cop(s.promedio)}</b></div>
+        <div><small>Compras</small><b>{s.n}</b></div>
+      </div>
+      <div className="pv-card-acc">
+        <button className="pv-btn pri" onClick={onNueva}>+ Compra a {p.nombre.split(' ')[0]}</button>
+        <button className="pv-btn" onClick={onEstadoCuenta}>Estado de cuenta</button>
+        <button className="pv-btn" onClick={onExportar}>Exportar</button>
+      </div>
+
+      {compras.length ? (
+        <div className="pv-hm-lista">
+          {compras.map((c) => {
+            const ev = estadoVisible(c);
+            return (
+              <div key={c.id} className="pv-hm-fila">
+                <div className="pv-hm-top">
+                  <span>
+                    <b>{fmtFecha(c.fecha)}</b>
+                    <span className="pv-chip">{c.id}</span>
+                  </span>
+                  <span className={`pv-pill ${ev}`}>{ETIQUETA[ev]}</span>
+                </div>
+                <span className="pv-sub">{c.factura ? `Fact. ${c.factura} · ` : ''}{c.concepto || c.items.map((i) => i.d).join(', ')}</span>
+                <div className="pv-hm-nums">
+                  <div><small>Total</small><b>{cop(c.total)}</b></div>
+                  <div><small>Pagado</small><b>{c.pagado > 0 ? cop(c.pagado) : '—'}</b></div>
+                  <div><small>Saldo</small><b>{saldoDe(c) > 0 ? cop(saldoDe(c)) : '—'}</b></div>
+                </div>
+                {vencida(c) && <span className="pv-sub rojo">Vencida hace {diasVencida(c)} d</span>}
+                <div className="pv-card-acc">
+                  {saldoDe(c) > 0 && <button className="pv-btn" onClick={() => onAbonar(c)}>Abonar</button>}
+                  <button className="pv-btn" onClick={() => onVer(c)}>Ver</button>
+                  <button className="pv-ico" title="Ticket con QR" aria-label="Ticket" onClick={() => onTicket(c)}><Ico d={D_PRINT} /></button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <div className="pv-vacio">Todavía no le has hecho compras a este proveedor.</div>
       )}
