@@ -1,5 +1,7 @@
 // 📁 RUTA: src/app/t/[slug]/Bienvenida.tsx   (REEMPLAZA TODO EL ARCHIVO)
-// Sin video: una sola foto de la joya, sin marco (computador: a la derecha del texto; celular: entre el nombre y el mensaje).
+// Una sola foto de la joya, sin marco (computador: a la derecha del texto; celular: entre el nombre y el mensaje).
+// CAMBIOS: (1) Solo queda el primer párrafo ("Aquí no solo encuentras joyas… momentos inolvidables.").
+//          (2) El nombre ahora es GIGANTE: "Karen / Sprockel’s / Luxury", adaptado a celular y computador.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,17 +18,17 @@ type Props = {
 const LS = 'mw-bienvenida';   // se muestra una vez por sesión del navegador
 const SALIDA_MS = 900;
 
-const PARRAFOS = [
-  'Aquí no solo encuentras joyas… encuentras piezas que cuentan historias, celebran logros y sellan momentos inolvidables.',
-  'Cada diseño ha sido pensado para resaltar tu estilo, tu esencia y tu luz propia.',
-  'Permítenos acompañarte en la elección de esa joya especial que hablará por ti sin decir una sola palabra.',
-  'Estamos para brindarte una experiencia única y personalizada.',
-];
+/** Nombre gigante: una línea cada uno. Para quitar "Luxury" déjalo en ''. */
+const NOMBRE_1 = 'Karen';
+const NOMBRE_2 = 'Sprockel’s';
+const NOMBRE_LUX = 'Luxury';
+
+const MENSAJE = 'Aquí no solo encuentras joyas… encuentras piezas que cuentan historias, celebran logros y sellan momentos inolvidables.';
 
 /**
  * Bienvenida
- * - Celular: logo y nombre arriba, la joya al centro y el mensaje abajo.
- * - Computador: texto a la izquierda y la joya a la derecha, con los bordes difuminados en el fondo.
+ * - Celular: logo y nombre gigante arriba, la joya al centro y el mensaje abajo.
+ * - Computador: nombre gigante y mensaje a la izquierda, la joya a la derecha con los bordes difuminados en el fondo.
  */
 export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms = 11000 }: Props) {
   const [abierto, setAbierto] = useState(true);
@@ -75,7 +77,7 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
   if (!abierto) return null;
 
   return (
-    <div className={`bv${salir ? ' salir' : ''}`} role="dialog" aria-modal="true" aria-label="Bienvenida a Karen Sprockel’s">
+    <div className={`bv${salir ? ' salir' : ''}`} role="dialog" aria-modal="true" aria-label="Bienvenida a Karen Sprockel’s Luxury">
       <style>{`
         .bv { position: fixed; inset: 0; z-index: 200; overflow: hidden; color: #f4efdc;
           background:
@@ -86,7 +88,7 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
         .bv.salir { opacity: 0; visibility: hidden; pointer-events: none; }
 
         /* La joya: sin marco, los bordes se funden con el fondo */
-        .bv-joya { position: relative; flex: 1 1 0; width: 100%; min-height: 190px; margin: 6px 0 10px; pointer-events: none; animation: bv-aparece 1.6s ease .15s both; }
+        .bv-joya { position: relative; flex: 1 1 0; width: 100%; min-height: 150px; margin: 4px 0 10px; pointer-events: none; animation: bv-aparece 1.6s ease .15s both; }
         .bv-joya img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 60%; filter: brightness(1.18) contrast(1.06);
           -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 52%, transparent 100%);
           mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 52%, transparent 100%);
@@ -97,44 +99,52 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
         .bv-in { position: relative; z-index: 2; height: 100%; margin: 0 auto; width: min(620px, 100%);
           overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
           display: flex; flex-direction: column; align-items: center; text-align: center;
-          padding: calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom)); }
+          padding: calc(18px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
         .bv-in::-webkit-scrollbar { display: none; }
-        .bv-cab { flex: none; display: flex; flex-direction: column; align-items: center; }
+        .bv-cab { flex: none; display: flex; flex-direction: column; align-items: center; width: 100%; }
 
-        .bv-logos { position: relative; flex: none; width: clamp(76px, 12vh, 132px); aspect-ratio: 1; margin-bottom: clamp(12px, 2vh, 18px); animation: bv-flota 7s ease-in-out infinite; }
+        .bv-logos { position: relative; flex: none; width: clamp(60px, 9vh, 110px); aspect-ratio: 1; margin-bottom: clamp(8px, 1.6vh, 14px); animation: bv-flota 7s ease-in-out infinite; }
         .bv-logos img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; background: #030c08; border: 2px solid #e0b73f;
           box-shadow: 0 0 0 6px rgba(224,183,63,.14), 0 0 0 7px rgba(224,183,63,.38), 0 0 40px rgba(224,183,63,.32), 0 14px 32px rgba(0,0,0,.55);
           opacity: 0; transform: scale(.94); transition: opacity 1.2s ease, transform 1.2s ease; }
         .bv-logos img.on { opacity: 1; transform: none; }
         @keyframes bv-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 
-        .bv-tag { display: inline-flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: #f0d680;
+        .bv-tag { display: inline-flex; align-items: center; gap: 12px; font-size: 11.5px; letter-spacing: .26em; text-transform: uppercase; color: #f0d680;
           text-shadow: 0 1px 10px rgba(0,0,0,.7); animation: bv-sube .8s cubic-bezier(.2,.7,.2,1) .1s both; }
         .bv-tag::before, .bv-tag::after { content: ""; width: 30px; height: 1px; background: linear-gradient(90deg, transparent, #e0b73f); }
         .bv-tag::after { background: linear-gradient(270deg, transparent, #e0b73f); }
 
-        .bv .bv-nombre { margin: 10px 0 0; font-family: var(--serif, Georgia), Georgia, serif; font-weight: 500; font-size: clamp(30px, 7.4vw, 48px); line-height: 1.06; letter-spacing: .01em;
+        /* ───── NOMBRE GIGANTE: Karen / Sprockel’s / Luxury ───── */
+        .bv .bv-nombre { --fs: clamp(46px, 15.4vw, 84px); margin: 6px 0 0; width: 100%; font-family: var(--serif, Georgia), Georgia, serif; font-weight: 500; font-size: var(--fs); line-height: .98; letter-spacing: -.012em;
+          filter: drop-shadow(0 4px 22px rgba(0,0,0,.8)); }
+        .bv-nombre > span { display: block; white-space: nowrap; }
+        .bv-nombre .k, .bv-nombre .s {
           background: linear-gradient(100deg, #b08d3c 0%, #f0d680 30%, #fff4c7 50%, #e0b73f 70%, #b08d3c 100%); background-size: 220% 100%;
           -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
-          filter: drop-shadow(0 2px 14px rgba(0,0,0,.75));
-          animation: bv-sube .8s cubic-bezier(.2,.7,.2,1) .2s both, bv-brillo 6s linear infinite; }
-        .bv-nombre small { display: block; font-size: .42em; letter-spacing: .32em; text-transform: uppercase; margin-bottom: .35em; }
+          animation: bv-sube .9s cubic-bezier(.2,.7,.2,1) .2s both, bv-brillo 6s linear infinite; }
+        .bv-nombre .k { font-style: italic; font-weight: 400; font-size: .74em; line-height: 1; padding: 0 .1em .02em 0; }
+        .bv-nombre .s { font-size: 1em; padding: 0 .06em .06em 0; animation-delay: .32s, 0s; }
         @keyframes bv-brillo { to { background-position: -220% 0; } }
+        .bv-nombre .l { display: flex; align-items: center; justify-content: center; gap: clamp(10px, 2.4vw, 22px); margin-top: .16em;
+          font-family: var(--sans, system-ui), system-ui, sans-serif; font-style: normal; font-weight: 500; font-size: .21em; line-height: 1; letter-spacing: .62em; text-transform: uppercase; color: #f0d680;
+          animation: bv-sube .9s cubic-bezier(.2,.7,.2,1) .5s both; }
+        .bv-nombre .l::before, .bv-nombre .l::after { content: ""; flex: 1 1 0; max-width: 2.6em; height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
+        .bv-nombre .l::after { background: linear-gradient(270deg, transparent, #f0d680); }
+        .bv-nombre .l b { font-weight: inherit; padding-left: .62em; }
 
-        .bv-txt { flex: none; width: 100%; display: grid; gap: 10px; padding: 16px 18px; border-radius: 18px;
+        .bv-txt { flex: none; width: 100%; display: grid; gap: 10px; padding: 14px 18px; border-radius: 18px;
           background: rgba(3,12,8,.34); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(224,183,63,.22); }
-        .bv-txt p { margin: 0; font-size: clamp(13px, 3.4vw, 15px); line-height: 1.6; color: #e9eee9; text-shadow: 0 1px 10px rgba(0,0,0,.8);
-          animation: bv-sube .7s cubic-bezier(.2,.7,.2,1) both; }
-        .bv-txt p.fuerte { font-family: var(--serif, Georgia), Georgia, serif; font-size: clamp(16px, 4.2vw, 19px); line-height: 1.45; color: #fffaf0; }
-        .bv-txt p:last-child { color: #f0d680; }
+        .bv-txt p { margin: 0; font-family: var(--serif, Georgia), Georgia, serif; font-size: clamp(15px, 4vw, 18px); line-height: 1.5; color: #fffaf0; text-shadow: 0 1px 10px rgba(0,0,0,.8);
+          animation: bv-sube .7s cubic-bezier(.2,.7,.2,1) .7s both; }
         @keyframes bv-sube { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
-        .bv-pie { flex: none; width: 100%; margin-top: 18px; display: flex; flex-direction: column; align-items: center; }
+        .bv-pie { flex: none; width: 100%; margin-top: 16px; display: flex; flex-direction: column; align-items: center; }
         .bv-barra { position: relative; width: 100%; height: 3px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,.16); }
         .bv-barra i { display: block; width: 100%; height: 100%; border-radius: inherit; transform-origin: left; transform: scaleX(0);
           background: linear-gradient(90deg, #b08d3c, #e0b73f 60%, #fff4c7); box-shadow: 0 0 10px rgba(240,214,128,.8); animation: bv-llena linear forwards; }
         @keyframes bv-llena { to { transform: scaleX(1); } }
-        .bv-etq { margin: 9px 0 14px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #cdd8d1; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+        .bv-etq { margin: 9px 0 12px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #cdd8d1; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
         .bv-pie button { min-width: 176px; min-height: 48px; border: 0; border-radius: 999px; padding: 0 34px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; cursor: pointer;
           background: linear-gradient(135deg, #f0d680, #e0b73f 55%, #b08d3c); color: #1a1405; box-shadow: 0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4);
           transition: filter .2s, transform .15s; -webkit-tap-highlight-color: transparent; }
@@ -142,21 +152,24 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
         .bv-pie button:active { transform: translateY(1px); }
         .bv-pie button:focus-visible { outline: 2px solid #fff4c7; outline-offset: 3px; }
 
-        /* ───────── Computador: texto a la izquierda, video a la derecha ───────── */
+        /* ───────── Computador: nombre gigante y mensaje a la izquierda, joya a la derecha ───────── */
         @media (min-width: 900px) {
           .bv-in { width: 100%; max-width: none; margin: 0; align-items: flex-start; justify-content: flex-start; text-align: left;
-            padding: 56px clamp(48px, 7vw, 120px); }
-          .bv-col { width: min(520px, 46vw); display: flex; flex-direction: column; margin: auto 0; }
-          .bv-joya { position: absolute; z-index: 1; top: 0; bottom: 0; right: max(0px, calc(25vw - min(26vw, 44vh))); width: min(52vw, 88vh); margin: 0; min-height: 0; }
+            padding: 48px clamp(48px, 7vw, 120px); }
+          .bv-col { width: min(900px, 62vw); display: flex; flex-direction: column; margin: auto 0; }
+          .bv-joya { position: absolute; z-index: 1; top: 0; bottom: 0; right: max(0px, calc(22vw - min(26vw, 44vh))); width: min(52vw, 88vh); margin: 0; min-height: 0; }
           .bv-joya img { object-position: 50% 58%; }
           .bv-cab { align-items: flex-start; }
-          .bv-logos { width: 128px; margin-bottom: 26px; }
+          .bv-logos { width: clamp(76px, 11vh, 112px); margin-bottom: 22px; }
           .bv-tag::before { display: none; }
-          .bv .bv-nombre { font-size: clamp(44px, 4.4vw, 64px); }
-          .bv-txt { margin-top: 26px; padding: 0 0 0 20px; border: 0; border-left: 1px solid rgba(224,183,63,.55); border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; gap: 12px; }
-          .bv-txt p { font-size: 15px; }
-          .bv-txt p.fuerte { font-size: 20px; }
-          .bv-pie { margin-top: 34px; align-items: flex-start; }
+          .bv .bv-nombre { --fs: clamp(84px, min(9.6vw, 17vh), 168px); margin-top: 12px; }
+          .bv-nombre .l { justify-content: flex-start; }
+          .bv-nombre .l::before { display: none; }
+          .bv-nombre .l::after { flex: 0 1 auto; width: 3.6em; }
+          .bv-nombre .l b { padding-left: 0; }
+          .bv-txt { max-width: 470px; margin-top: 28px; padding: 0 0 0 20px; border: 0; border-left: 1px solid rgba(224,183,63,.55); border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; gap: 12px; }
+          .bv-txt p { font-size: clamp(16px, 1.45vw, 20px); }
+          .bv-pie { margin-top: 30px; align-items: flex-start; }
           .bv-barra { width: 100%; max-width: 360px; }
           .bv-etq { margin: 10px 0 18px; }
           .bv-marca-agua { position: absolute; right: clamp(32px, 5vw, 80px); bottom: 40px; z-index: 2; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: rgba(240,214,128,.7); text-shadow: 0 1px 8px rgba(0,0,0,.8); }
@@ -165,20 +178,21 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
           .bv-col { display: contents; }
           .bv-marca-agua { display: none; }
         }
-        @media (max-height: 760px) and (max-width: 899px) {
-          .bv-txt p:not(.fuerte) { display: none; }
+        /* Celulares bajitos: se achica un poco todo para que quepa sin scroll */
+        @media (max-height: 720px) and (max-width: 899px) {
+          .bv .bv-nombre { --fs: clamp(40px, 13vw, 64px); }
+          .bv-logos { width: 54px; }
+          .bv-joya { min-height: 90px; }
+          .bv-etq { margin: 6px 0 8px; }
         }
         @media (max-height: 760px) and (min-width: 900px) {
-          .bv-in { padding-top: 24px; padding-bottom: 24px; }
-          .bv-logos { width: 88px; margin-bottom: 14px; }
-          .bv .bv-nombre { font-size: clamp(36px, 3.6vw, 48px); }
-          .bv-txt { margin-top: 16px; gap: 8px; }
-          .bv-txt p { font-size: 14px; }
-          .bv-txt p.fuerte { font-size: 17px; }
-          .bv-pie { margin-top: 20px; }
+          .bv-in { padding-top: 20px; padding-bottom: 20px; }
+          .bv-logos { margin-bottom: 12px; }
+          .bv-txt { margin-top: 18px; }
+          .bv-pie { margin-top: 18px; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .bv-tag, .bv .bv-nombre, .bv-txt p, .bv-logos, .bv-joya, .bv-joya img { animation: none; }
+          .bv-tag, .bv-nombre .k, .bv-nombre .s, .bv-nombre .l, .bv-txt p, .bv-logos, .bv-joya, .bv-joya img { animation: none; }
           .bv-logos img { transition: none; }
         }
       `}</style>
@@ -193,7 +207,11 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
               ))}
             </div>
             <span className="bv-tag">Bienvenido(a) a</span>
-            <h2 className="bv-nombre"><small>Joyería</small>Karen Sprockel’s</h2>
+            <h2 className="bv-nombre" aria-label={`${NOMBRE_1} ${NOMBRE_2} ${NOMBRE_LUX}`.trim()}>
+              <span className="k" aria-hidden="true">{NOMBRE_1}</span>
+              <span className="s" aria-hidden="true">{NOMBRE_2}</span>
+              {NOMBRE_LUX && <span className="l" aria-hidden="true"><b>{NOMBRE_LUX}</b></span>}
+            </h2>
           </div>
 
           {/* En computador sale a la derecha; en celular queda entre el nombre y el mensaje */}
@@ -203,9 +221,7 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
           </div>
 
           <div className="bv-txt">
-            {PARRAFOS.map((t, i) => (
-              <p key={i} className={i === 0 ? 'fuerte' : undefined} style={{ animationDelay: `${0.45 + i * 0.35}s` }}>{t}</p>
-            ))}
+            <p>{MENSAJE}</p>
           </div>
 
           <div className="bv-pie">
