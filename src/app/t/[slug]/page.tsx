@@ -1,11 +1,12 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
 // DISEÑO: terciopelo REAL con filtro SVG (pliegues diagonales con brillo y sombra, sin imágenes ni librerías)
-// en cada sección con un color distinto (hero esmeralda, colecciones verde bosque, taller vino, vitrina zafiro)
-// + FOTO /terciopelo1.jpeg (carpeta public) como fondo del hero y del pie de página.
+// en cada sección con un color distinto (colecciones verde bosque, taller vino, vitrina zafiro)
+// + FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las promociones y del pie de página.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
-// CAMBIOS: (1) Promociones → "Colección privada" (ColeccionPrivadaPromos).
-//          (2) Hero móvil: sin el título "Hechas para brillar siempre" y con los dos videos en bucle.
+// CAMBIOS: (1) Promociones → "Colección privada": ahora usa PromocionesPublicas directamente (trae su propia sección y su foto de fondo).
+//          (2) Hero móvil: los dos videos en bucle con cruce rápido (HeroVideo) + palabra gigante de fondo como en la web.
+//          (3) Hero web: palabra gigante con menos opacidad para dar más vida al video.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -16,8 +17,7 @@ import { normalizarPrendas } from '@/lib/prendas-publicas';
 import { parseZonas, valorDomicilio } from '@/lib/zonas';
 import HeroVideo from './HeroVideo';
 import BienvenidaUnaVez from './BienvenidaUnaVez';
-import { type PromoP } from './PromocionesPublicas';
-import ColeccionPrivadaPromos from './ColeccionPrivadaPromos';
+import PromocionesPublicas, { type PromoP } from './PromocionesPublicas';
 import CotizacionModal from './CotizacionModal';
 import TallerSeccion from './TallerSeccion';
 import TallerReparacionBloque from './TallerReparacionBloque';
@@ -56,8 +56,7 @@ type Params = { params: Promise<{ slug: string }> };
    CONSTANTES DE LA MARCA
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
-/** Foto de terciopelo que está en /public (hero y pie). OJO: el nombre debe coincidir EXACTO con el archivo.
- *  Tu archivo se llama "terciopelo1.jpeg" (carpeta public). */
+/** Foto de terciopelo que está en /public (hero y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
 const FOTO_TERCIOPELO = '/terciopelo2.webp';
 /** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
@@ -800,11 +799,12 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx-vel { background: linear-gradient(180deg, rgba(2,8,5,.6) 0%, rgba(2,8,5,.25) 35%, rgba(2,8,5,.4) 65%, rgba(2,8,5,.92) 100%); }
 }
 
+/* Palabra gigante de fondo: más suave (menos opacidad) para que el video del hero tenga protagonismo */
 .hx-giant { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
 .hx-giant span { display: block; white-space: nowrap;
-  background: linear-gradient(180deg, rgba(185,240,208,.62) 0%, rgba(80,165,118,.26) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px rgba(240,214,128,.70); }
+  background: linear-gradient(180deg, rgba(185,240,208,.30) 0%, rgba(80,165,118,.11) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px rgba(240,214,128,.32); }
 .hx-giant span:first-child { font-style: italic; font-weight: 400; }
 .hx-giant span + span { transform: translateX(6%); }
 /* "Luxury": capa propia encima de la joya (así la Y no se pierde detrás del aro). Se coloca justo debajo de la palabra gigante */
@@ -820,12 +820,12 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   background: conic-gradient(from 0deg at 50% 0%, transparent 0deg 154deg, rgba(255,244,199,.05) 168deg, rgba(255,244,199,.15) 180deg, rgba(255,244,199,.05) 192deg, transparent 206deg 360deg);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%); mask-image: linear-gradient(180deg, #000 0%, transparent 88%); filter: blur(10px); }
 
-.hx-video { opacity: 0; transition: opacity 1.6s ease; position: absolute; z-index: 1; left: 50%; top: -22%; height: 150%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
+/* El HeroVideo controla la opacidad en línea (cruce rápido entre los dos videos en móvil) */
+.hx-video { opacity: 0; position: absolute; z-index: 1; left: 50%; top: -22%; height: 150%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
   mix-blend-mode: screen; filter: contrast(1.3) saturate(1.12) brightness(1.25);
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
-.hx-video.on { opacity: 1; }
 /* viñeta: oscurece bordes como en la referencia */
 .hx::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: linear-gradient(180deg, rgba(2,8,5,.35) 0%, transparent 18%, transparent 72%, rgba(2,8,5,.5) 100%), linear-gradient(90deg, rgba(2,8,5,.25) 0%, transparent 28%, transparent 72%, rgba(2,8,5,.25) 100%); }
@@ -872,7 +872,13 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
     -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%); }
   .hx::before { background: linear-gradient(180deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.1) 30%, rgba(3,12,8,.15) 60%, rgba(3,12,8,.75) 100%); }
-  .hx-giant, .hx-luz, .hx-lux { display: none; }
+  .hx-luz { display: none; }
+  /* Palabra gigante también en móvil (como en la web), detrás del video */
+  .hx-giant { top: 40%; font-size: clamp(60px, 17.5vw, 150px); }
+  .hx-giant span + span { transform: none; }
+  .hx-lux { top: calc(40% + 0.86 * clamp(60px, 17.5vw, 150px) + 10px); transform: none; padding-left: .6em; gap: 12px;
+    font-size: clamp(12px, 3.6vw, 20px); letter-spacing: .6em; }
+  .hx-lux::before, .hx-lux::after { width: clamp(24px, 9vw, 60px); }
   .hx-lema { display: block; left: 20px; right: 20px; width: auto; top: auto; bottom: 168px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
   .hx-lema p { font-size: 14.5px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
   /* En el celular el título "Oro certificado / Hechas para brillar siempre" se oculta: se veía feo sobre el video */
@@ -948,11 +954,6 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .cl-hint { display: block; text-align: center; margin: 0; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: #7f9a8a; }
   .cl-cta { margin-top: 24px; }
 }
-
-/* ───────── 11e. COLECCIÓN PRIVADA: terciopelo ESMERALDA ───────── */
-.cp { position: relative; isolation: isolate; overflow: hidden; scroll-margin-top: 68px; background: #020805; border-top: 1px solid rgba(224,183,63,.3); }
-.cp::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(2,8,5,.5), transparent 22%, transparent 78%, rgba(2,8,5,.6)); }
 
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
@@ -1112,7 +1113,7 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
 
         {HERO_VIDEO ? (
-          /* Escritorio: un video. Celular: los dos videos uno tras otro en bucle (el móvil primero) */
+          /* Escritorio: un video. Celular: los dos videos en bucle con cruce rápido (el móvil primero) */
           <HeroVideo className="hx-video" src={HERO_VIDEO} srcsMovil={[HERO_VIDEO_MOVIL, HERO_VIDEO]} />
         ) : (
           <div className={`hx-foto${HERO_SIN_FONDO ? '' : ' hx-mask'}`}>
@@ -1152,13 +1153,8 @@ export default async function TiendaPublica({ params }: Params) {
         </div>
       </div>
 
-      {/* ───── Colección privada (promociones activas) ───── */}
-      {PROMOS.length > 0 && (
-        <section className="cp" id="promociones">
-          <Terciopelo id="cp" tono="esmeralda" semilla={17} ang={-20} />
-          <ColeccionPrivadaPromos promos={PROMOS} logo={LOGO_JKS} />
-        </section>
-      )}
+      {/* ───── Colección privada (promociones activas): trae su propia sección y la foto de terciopelo de fondo ───── */}
+      {PROMOS.length > 0 && <PromocionesPublicas promos={PROMOS} logo={LOGO_JKS} />}
 
       {/* ───── Colecciones (terciopelo verde bosque) ───── */}
       {cats.length > 0 && <ColeccionesBento cats={cats} />}

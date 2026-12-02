@@ -2,7 +2,8 @@
 // Versión "alta joyería": un solo dorado mate en líneas finas, tarjetas rectangulares con filete,
 // descuento en serif cursiva, botones de línea fina, pasos con números romanos y mucho aire.
 // Conserva la FOTO de terciopelo (/terciopelo2.webp en la carpeta public) como fondo continuo, web y móvil.
-// El componente trae su propia <section id="promociones">: en page.tsx ya no va envuelto en mw-sec / mw-wrap.
+// El componente trae su propia <section id="promociones">: en page.tsx va SIN envolver.
+// Fondo: velo más ligero y foto un poco más viva para que el terciopelo se vea.
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ImgHTMLAttributes, type SyntheticEvent } from 'react';
@@ -358,16 +359,17 @@ const CSS = `
     position: relative; isolation: isolate; overflow: hidden; color: #efe9d8; scroll-margin-top: 68px; padding: 120px 0 112px; background: #020805;
     content-visibility: auto; contain-intrinsic-size: auto 950px; }
 
-  /* Foto de terciopelo: cubre todo el alto (web y móvil) y se funde con el negro de arriba y de abajo → continua, sin bordes */
+  /* Foto de terciopelo: cubre todo el alto (web y móvil), más viva, y se funde con el negro de arriba y de abajo → continua, sin bordes */
   .pr-fondo { position: absolute; inset: 0; z-index: -2; pointer-events: none;
     background: url('${FONDO_PROMOS}') 50% 50% / cover no-repeat, #020805;
-    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
-    mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 84%, transparent 100%); }
-  /* Velo oscuro: legibilidad de textos y tarjetas */
+    filter: saturate(1.12) brightness(1.12);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%); }
+  /* Velo oscuro más ligero: deja ver los pliegues del terciopelo y mantiene legibles textos y tarjetas */
   .pr::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
     background:
-      radial-gradient(ellipse 55% 30% at 50% 0%, rgba(29,106,67,.22), transparent 70%),
-      linear-gradient(180deg, rgba(2,8,5,.6) 0%, rgba(2,8,5,.32) 30%, rgba(2,8,5,.36) 70%, rgba(2,8,5,.66) 100%); }
+      radial-gradient(ellipse 55% 30% at 50% 0%, rgba(29,106,67,.18), transparent 70%),
+      linear-gradient(180deg, rgba(2,8,5,.46) 0%, rgba(2,8,5,.12) 28%, rgba(2,8,5,.16) 72%, rgba(2,8,5,.56) 100%); }
   /* filete dorado finísimo arriba (sustituye la cadena gruesa) */
   .pr::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 2;
     background: linear-gradient(90deg, transparent, var(--au) 50%, transparent); opacity: .7; }
@@ -385,11 +387,11 @@ const CSS = `
 
   /* ───────── Encabezado ───────── */
   .pr-head { text-align: center; margin-bottom: 72px; }
-  .pr-kick { display: inline-block; font-size: 10.5px; font-weight: 500; letter-spacing: .38em; text-transform: uppercase; color: var(--au-t); }
-  .pr-head h3 { margin: 22px 0 0; font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: clamp(36px, 5vw, 60px); line-height: 1.06; letter-spacing: .005em; color: #f7f1e1; text-shadow: 0 2px 24px rgba(0,0,0,.5); }
+  .pr-kick { display: inline-block; font-size: 10.5px; font-weight: 500; letter-spacing: .38em; text-transform: uppercase; color: var(--au-t); text-shadow: 0 1px 12px rgba(0,0,0,.6); }
+  .pr-head h3 { margin: 22px 0 0; font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: clamp(36px, 5vw, 60px); line-height: 1.06; letter-spacing: .005em; color: #f7f1e1; text-shadow: 0 2px 24px rgba(0,0,0,.55); }
   .pr-head h3 em { font-style: italic; font-weight: 400; color: var(--au-t); }
   .pr-filete { display: block; width: 72px; height: 1px; margin: 26px auto 22px; background: linear-gradient(90deg, transparent, var(--au), transparent); }
-  .pr-head p { margin: 0 auto; max-width: 430px; font-size: 14.5px; font-weight: 300; line-height: 1.8; color: #c9d4cc; text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+  .pr-head p { margin: 0 auto; max-width: 430px; font-size: 14.5px; font-weight: 300; line-height: 1.8; color: #d6dfd8; text-shadow: 0 2px 12px rgba(0,0,0,.65); }
 
   /* Toques inmediatos (sin espera de doble toque) */
   .pm-card button, .pm-flecha, .pm-puntos button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -405,7 +407,7 @@ const CSS = `
 
   /* Tarjeta: rectángulo de esquinas casi rectas con filete dorado fino (sin muescas ni punteados) */
   .pm-card { position: relative; flex: 0 0 340px; scroll-snap-align: start; display: flex; flex-direction: column; overflow: hidden; border-radius: 4px; color: #efe9d8;
-    border: 1px solid var(--au-l); background: rgba(4,14,10,.82); contain: layout style;
+    border: 1px solid var(--au-l); background: rgba(4,14,10,.84); contain: layout style;
     box-shadow: 0 30px 60px rgba(0,0,0,.5); }
   .pm-card::after { content: ""; position: absolute; inset: 6px; border: 1px solid var(--au-h); border-radius: 2px; pointer-events: none; }
 
@@ -475,7 +477,7 @@ const CSS = `
 
   /* Pasos: sin caja, texto sobre el terciopelo con una línea fina vertical */
   .pm-pasos-caja { min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; }
-  .pm-pasos-h { margin: 0 0 34px; font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: 28px; line-height: 1.15; color: #f7f1e1; text-shadow: 0 2px 18px rgba(0,0,0,.5); }
+  .pm-pasos-h { margin: 0 0 34px; font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: 28px; line-height: 1.15; color: #f7f1e1; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
   .pm-pasos-h em { font-style: italic; color: var(--au-t); }
   .pm-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 32px; }
   .pm-paso { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -483,8 +485,8 @@ const CSS = `
   .pm-num { display: block; height: 28px; font-family: var(--serif, Georgia, serif); font-style: italic; font-weight: 400; font-size: 22px; line-height: 28px; color: var(--au-t); letter-spacing: .04em; }
   .pm-num svg { display: block; margin-top: 6px; }
   .pm-paso.hecho .pm-num { color: #9fcfb2; }
-  .pm-paso b { display: block; font-size: 15px; font-weight: 500; letter-spacing: .02em; color: #f7f1e1; margin-top: 3px; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
-  .pm-paso small { display: block; margin-top: 5px; font-size: 13.5px; font-weight: 300; line-height: 1.65; color: #bccac0; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
+  .pm-paso b { display: block; font-size: 15px; font-weight: 500; letter-spacing: .02em; color: #f7f1e1; margin-top: 3px; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+  .pm-paso small { display: block; margin-top: 5px; font-size: 13.5px; font-weight: 300; line-height: 1.65; color: #cbd7ce; text-shadow: 0 1px 10px rgba(0,0,0,.65); }
 
   /* Varias promos: pasos en fila debajo del carrusel */
   .pm-vit:not(.uno) .pm-pasos-caja { max-width: 960px; width: 100%; margin: 14px auto 0; padding-top: 44px; border-top: 1px solid var(--au-h); }
@@ -508,8 +510,8 @@ const CSS = `
     .pr { padding: 80px 0 76px; }
     /* En pantallas altas y angostas la foto se amplía para cubrir: se centra en los pliegues más bonitos */
     .pr-fondo { background-position: 50% 38%;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 90%, transparent 100%); }
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%); }
     .pr-head { margin-bottom: 44px; }
     .pr-head p { font-size: 14px; padding: 0 6px; }
     .pm-pista { gap: 16px; padding: 8px 0 22px; }
