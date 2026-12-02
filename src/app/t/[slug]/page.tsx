@@ -1,17 +1,20 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
 // DISEÑO: terciopelo REAL con filtro SVG (pliegues diagonales con brillo y sombra, sin imágenes ni librerías)
-// en cada sección con un color distinto (colecciones verde bosque, taller vino, vitrina zafiro)
-// + FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las promociones y del pie de página.
+// en cada sección con un color distinto (taller vino, vitrina zafiro)
+// + FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las colecciones (bento), de las promociones y del pie de página.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
 // CAMBIOS: (1) Cabecera SIN barra de pestañas ni logo: solo el nombre y el carrito. El logo ahora es flotante
 //              (MenuLogo.tsx): con protagonismo, al tocarlo despliega el menú en arco y se abre solo cada cierto tiempo.
 //          (2) Hero: se quitó el título "Hechas para brillar siempre" y la tarjeta del lema.
 //          (3) Promociones → "Colección privada" usa PromocionesPublicas directamente.
 //          (4) Hero móvil: los dos videos en bucle con cruce rápido (HeroVideo) + palabra gigante de fondo.
-//          (5) NUEVO: se quitó la línea dorada de la cabecera (el logo queda DENTRO de la barra).
-//          (6) NUEVO: en móvil se oculta el nombre de la cabecera (ya está la palabra gigante en el hero).
-//          (7) NUEVO: toque de alta joyería londinense: corona (lucide) + "Alta joyería" con filetes dorados sobre la palabra gigante.
+//          (5) Se quitó la línea dorada de la cabecera (el logo queda DENTRO de la barra).
+//          (6) En móvil se oculta el nombre de la cabecera (ya está la palabra gigante en el hero).
+//          (7) Toque de alta joyería londinense: corona (lucide) + "Alta joyería" con filetes dorados sobre la palabra gigante.
+//          (8) NUEVO: BENTO de colecciones con la FOTO /terciopelo2.webp de fondo + velo cinematográfico suave,
+//              haz de luz dorado que barre la tela, viñeta, y tarjetas MÁS CLARAS: la joya es la protagonista
+//              (sin degradado oscuro encima; solo un panel de cristal esmerilado abajo con el nombre).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -64,7 +67,7 @@ type Params = { params: Promise<{ slug: string }> };
    CONSTANTES DE LA MARCA
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
-/** Foto de terciopelo que está en /public (hero y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
+/** Foto de terciopelo que está en /public (hero, bento y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
 const FOTO_TERCIOPELO = '/terciopelo2.webp';
 /** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
@@ -359,7 +362,7 @@ function PoliticaDatos({ direccion }: { direccion?: string }) {
 
 /* ═══════════════════════════════════════════════
    ESTILOS
-   Hero nuevo = .hx-*   ·   Colecciones = .cl-*   ·   Terciopelo = .tp   ·   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
+   Hero nuevo = .hx-*   ·   Colecciones (bento) = .cl-*   ·   Terciopelo = .tp   ·   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
    El menú del logo (.ml-*) tiene sus propios estilos dentro de MenuLogo.tsx
    ═══════════════════════════════════════════════ */
 const css = (ff: string, sf: string) => `
@@ -889,40 +892,69 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   @keyframes hx-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 }
 
-/* ───────── 11d. COLECCIONES: terciopelo VERDE BOSQUE ───────── */
-.cl { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; scroll-margin-top: 68px; padding: 100px 0 90px; background: #020805; }
+/* ───────── 11d. COLECCIONES (BENTO): FOTO de terciopelo + haz de luz + tarjetas claras ───────── */
+.cl { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; scroll-margin-top: 68px; padding: 100px 0 90px; background: #04130c; }
+/* cadena dorada superior */
 .cl::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; z-index: 2;
   background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
-.cl::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(2,8,5,.45), transparent 20%, transparent 80%, rgba(2,8,5,.6)); }
+/* Foto de terciopelo: se ve la tela con su brillo natural (poco oscurecida) */
+.cl-fondo { object-fit: cover; object-position: 50% 40%; z-index: -3; filter: brightness(.92) saturate(1.12) contrast(1.06); }
+/* Velo cinematográfico: solo arriba y abajo para fundir con las secciones vecinas + viñeta suave en los bordes.
+   El centro queda limpio para que la tela y las joyas luzcan. */
+.cl::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(2,8,5,.62) 0%, rgba(2,8,5,.08) 20%, rgba(2,8,5,.04) 78%, rgba(2,8,5,.7) 100%),
+    radial-gradient(ellipse 78% 68% at 50% 50%, transparent 46%, rgba(2,8,5,.5) 100%); }
+/* Haz de luz dorado que barre la tela lentamente (efecto "foco de joyería") */
+.cl-luz { position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: soft-light;
+  background: linear-gradient(105deg, transparent 38%, rgba(255,244,199,.55) 49%, rgba(255,244,199,.85) 50%, rgba(255,244,199,.55) 51%, transparent 62%);
+  background-size: 260% 100%; background-position: 130% 0; animation: cl-barrido 9s ease-in-out infinite; }
+@keyframes cl-barrido { 0% { background-position: 130% 0; } 55%, 100% { background-position: -90% 0; } }
+/* Resplandor cálido central detrás de las tarjetas */
+.cl-halo { position: absolute; left: 50%; top: 58%; width: min(92vw, 1100px); height: 62%; transform: translate(-50%, -50%); z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse, rgba(240,214,128,.20), rgba(224,183,63,.06) 45%, transparent 70%); filter: blur(24px); }
 .cl-giant { position: absolute; z-index: -1; left: 50%; top: 34px; transform: translateX(-50%); white-space: nowrap; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-style: italic; font-size: clamp(80px, 17vw, 300px); line-height: 1; letter-spacing: -.02em;
-  color: transparent; -webkit-text-stroke: 1px rgba(240,214,128,.16);
-  background: linear-gradient(180deg, rgba(150,215,178,.14), transparent 80%); -webkit-background-clip: text; background-clip: text; }
+  color: transparent; -webkit-text-stroke: 1px rgba(240,214,128,.30);
+  background: linear-gradient(180deg, rgba(185,240,208,.22), transparent 80%); -webkit-background-clip: text; background-clip: text; }
 .cl-head { text-align: center; margin-bottom: 48px; }
-.cl-head h3 { margin: 16px 0 14px; font-size: clamp(38px, 5.4vw, 66px); line-height: 1.04; color: #fbf6e6; }
+.cl-head h3 { margin: 16px 0 14px; font-size: clamp(38px, 5.4vw, 66px); line-height: 1.04; color: #fbf6e6; text-shadow: 0 4px 28px rgba(0,0,0,.55); }
 .cl-head h3::after { content: ""; display: block; width: 96px; height: 1px; margin: 22px auto 0; background: linear-gradient(90deg, transparent, var(--o3), transparent); }
-.cl-head p { margin: 0 auto; max-width: 460px; font-size: 15px; font-weight: 300; line-height: 1.75; color: #c4d3c9; }
+.cl-head p { margin: 0 auto; max-width: 460px; font-size: 15px; font-weight: 400; line-height: 1.75; color: #e1ece5; text-shadow: 0 2px 14px rgba(0,0,0,.7); }
+.cl-head .hx-kick { text-shadow: 0 2px 12px rgba(0,0,0,.7); }
 .cl-head .hx-kick::after { content: ""; width: 38px; height: 1px; background: linear-gradient(270deg, transparent, var(--o3)); }
 
 .cl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 22px; margin: 0 auto; }
 .cl-grid[data-n="1"] { max-width: 420px; } .cl-grid[data-n="2"] { max-width: 780px; }
 
+/* Tarjeta: la JOYA manda. Foto brillante, sin degradado oscuro encima; marco dorado doble y panel de cristal abajo */
 .cl-card { position: relative; isolation: isolate; overflow: hidden; display: block; aspect-ratio: 4 / 5; border-radius: 28px;
-  border: 1px solid rgba(224,183,63,.38); background: #06241a; box-shadow: 0 24px 50px rgba(0,0,0,.5);
+  border: 1px solid rgba(240,214,128,.6); background: #0d3a28;
+  box-shadow: 0 22px 46px rgba(0,0,0,.42), 0 0 0 1px rgba(255,255,255,.05) inset;
   transition: transform .5s cubic-bezier(.2,.7,.2,1), box-shadow .5s, border-color .3s; }
-.cl-card:hover { transform: translateY(-8px); border-color: var(--o3); box-shadow: 0 34px 64px rgba(0,0,0,.6), 0 0 44px rgba(224,183,63,.2); }
-.cl-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; filter: contrast(1.05) saturate(1.05); transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
-.cl-card:hover img { transform: scale(1.07); }
-.cl-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(2,8,5,.92) 0%, rgba(2,8,5,.35) 42%, rgba(2,8,5,0) 70%); }
-.cl-card::after { content: ""; position: absolute; inset: 10px; border-radius: 20px; border: 1px solid rgba(240,214,128,.22); pointer-events: none; transition: border-color .4s; }
-.cl-card:hover::after { border-color: rgba(240,214,128,.6); }
-.cl-vacio { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; color: rgba(240,214,128,.3); }
-.cl-num { position: absolute; top: 22px; left: 26px; font: italic 500 24px/1 ${ff}, Georgia, serif; color: var(--o3); letter-spacing: .06em; }
-.cl-info { position: absolute; left: 26px; right: 26px; bottom: 26px; display: flex; flex-direction: column; gap: 6px; }
-.cl-info small { font-size: 10.5px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--o3); }
-.cl-info b { font: 500 clamp(28px, 2.8vw, 36px)/1.08 ${ff}, Georgia, serif; color: #fbf6e6; }
-.cl-ver { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--o3);
-  opacity: .75; transform: translateX(-4px); transition: .35s; }
+.cl-card:hover { transform: translateY(-8px); border-color: var(--o3); box-shadow: 0 32px 60px rgba(0,0,0,.5), 0 0 48px rgba(240,214,128,.32); }
+.cl-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; filter: brightness(1.1) contrast(1.06) saturate(1.12); transition: transform 1.2s cubic-bezier(.2,.7,.2,1), filter .6s; }
+.cl-card:hover img { transform: scale(1.07); filter: brightness(1.16) contrast(1.08) saturate(1.16); }
+/* Solo un toque de sombra en el borde inferior para sostener el texto; el resto de la foto queda limpio */
+.cl-card::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 38% at 50% 0%, rgba(255,244,199,.20), transparent 70%),
+    linear-gradient(0deg, rgba(2,8,5,.50) 0%, rgba(2,8,5,.10) 24%, rgba(2,8,5,0) 42%); }
+/* Marco interior + reflejo de luz que cruza la tarjeta al pasar el cursor */
+.cl-card::after { content: ""; position: absolute; inset: 10px; border-radius: 20px; pointer-events: none; z-index: 1;
+  border: 1px solid rgba(240,214,128,.34); transition: border-color .4s;
+  background: linear-gradient(115deg, transparent 36%, rgba(255,244,199,.30) 50%, transparent 64%); background-size: 260% 100%; background-position: 140% 0; }
+.cl-card:hover::after { border-color: rgba(240,214,128,.8); background-position: -60% 0; transition: border-color .4s, background-position 1s ease; }
+.cl-vacio { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; color: rgba(240,214,128,.5); background: radial-gradient(circle at 50% 40%, #15533a, #0a2c1f); }
+.cl-num { position: absolute; top: 22px; left: 26px; z-index: 2; font: italic 500 24px/1 ${ff}, Georgia, serif; color: #fff4c7; letter-spacing: .06em; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+/* Panel de cristal esmerilado con el nombre */
+.cl-info { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 13px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(6,32,22,.58), rgba(2,10,6,.7)); border: 1px solid rgba(240,214,128,.3);
+  backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); box-shadow: 0 10px 26px rgba(0,0,0,.3); }
+.cl-info small { font-size: 10px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--o3); }
+.cl-info b { font: 500 clamp(24px, 2.4vw, 30px)/1.08 ${ff}, Georgia, serif; color: #fff9e8; }
+.cl-ver { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11.5px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--o3);
+  opacity: .85; transform: translateX(-4px); transition: .35s; }
 .cl-card:hover .cl-ver { opacity: 1; transform: none; }
 .cl-card:focus-visible { outline: 2px solid var(--o2); outline-offset: 3px; }
 
@@ -938,10 +970,13 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .cl-grid, .cl-grid[data-n="1"], .cl-grid[data-n="2"] { display: flex; max-width: none; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
     margin: 0 -16px; padding: 6px 16px 22px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .cl-grid::-webkit-scrollbar { display: none; }
-  .cl-card { flex: 0 0 76%; max-width: 340px; scroll-snap-align: center; border-radius: 24px; box-shadow: 0 16px 34px rgba(0,0,0,.5); transition: none; }
-  .cl-card:hover { transform: none; } .cl-card:hover img { transform: none; }
+  .cl-card { flex: 0 0 76%; max-width: 340px; scroll-snap-align: center; border-radius: 24px; box-shadow: 0 14px 30px rgba(0,0,0,.42); transition: none; }
+  .cl-card:hover { transform: none; } .cl-card:hover img { transform: none; filter: brightness(1.1) contrast(1.06) saturate(1.12); }
+  .cl-card:hover::after { background-position: 140% 0; }
   .cl-ver { opacity: 1; transform: none; }
-  .cl-hint { display: block; text-align: center; margin: 0; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: #7f9a8a; }
+  .cl-info { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(160deg, rgba(6,32,22,.78), rgba(2,10,6,.86)); }
+  .cl-luz { animation: none; display: none; }
+  .cl-hint { display: block; text-align: center; margin: 0; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: #cfe0d5; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
   .cl-cta { margin-top: 24px; }
 }
 
@@ -950,7 +985,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
   .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
   .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
-  .mw-pol, .hr-web::before, .hx-foto img { animation: none !important; }
+  .mw-pol, .hr-web::before, .hx-foto img, .cl-luz { animation: none !important; }
   .cl-card, .cl-card img, .cl-ver { transition: none; }
   .cl-grid { scroll-behavior: auto; }
 }
@@ -980,7 +1015,10 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 function ColeccionesBento({ cats }: { cats: { n: string; c: number; foto: string }[] }) {
   return (
     <section className="cl" id="categorias">
-      <Terciopelo id="cl" tono="bosque" semilla={23} ang={-14} />
+      {/* Fondo: FOTO de terciopelo (en vez del filtro SVG) + haz de luz + resplandor */}
+      <Image className="cl-fondo" src={FOTO_TERCIOPELO} alt="" fill sizes="100vw" quality={75} aria-hidden />
+      <div className="cl-luz" aria-hidden />
+      <div className="cl-halo" aria-hidden />
       <div className="cl-giant" aria-hidden>Colecciones</div>
       <div className="mw-wrap">
         <header className="cl-head">
@@ -1133,7 +1171,7 @@ export default async function TiendaPublica({ params }: Params) {
       {/* ───── Colección privada (promociones activas): trae su propia sección y la foto de terciopelo de fondo ───── */}
       {PROMOS.length > 0 && <PromocionesPublicas promos={PROMOS} logo={LOGO_JKS} />}
 
-      {/* ───── Colecciones (terciopelo verde bosque) ───── */}
+      {/* ───── Colecciones (bento con FOTO de terciopelo, tarjetas claras) ───── */}
       {cats.length > 0 && <ColeccionesBento cats={cats} />}
 
       {/* ───── Catálogo ───── */}
