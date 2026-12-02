@@ -1,11 +1,17 @@
 // 📁 RUTA: src/app/t/[slug]/PromocionesPublicas.tsx   (REEMPLAZA TODO EL ARCHIVO)
-// "Alta joyería": tarjetas compactas (solo foto + descuento + botón "Ver detalle") sobre la FOTO de terciopelo.
+// "Alta joyería": tarjetas compactas (foto + descuento + botón "Ver detalle") sobre la FOTO de terciopelo.
+// Con movimiento sutil: terciopelo que respira, haz de luz, chispas doradas, tarjeta flotante con destello,
+// luz que sigue el cursor, textos dorados con brillo y pasos con íconos Lucide.
 // El botón abre un popup (hoja inferior en móvil, ventana centrada en web) con TODO el detalle, código y reserva.
 // El componente trae su propia <section id="promociones">: en page.tsx va SIN envolver.
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ImgHTMLAttributes, type SyntheticEvent } from 'react';
+import {
+  useCallback, useEffect, useRef, useState,
+  type CSSProperties, type ImgHTMLAttributes, type PointerEvent as ReactPointerEvent, type SyntheticEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Gem, ShoppingBag, Sparkles, X } from 'lucide-react';
 
 export type PromoP = {
   id: string;
@@ -29,9 +35,29 @@ const LS_CUPON = 'mw-cupon';
 const EV_CARRITO = 'mw-carrito';
 const EV_ABRIR = 'mw-abrir-carrito';
 
-const ROMANOS = ['I', 'II', 'III'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const numero = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+
+/* Chispas doradas: valores fijos (así el servidor y el navegador dibujan lo mismo)
+   x = posición horizontal (%), s = tamaño (px), d = duración (s), t = retraso (s), dx = deriva lateral (px) */
+const CHISPAS = [
+  { x: 6, s: 3, d: 15, t: 0, dx: 24 },
+  { x: 13, s: 2, d: 19, t: 4, dx: -18 },
+  { x: 21, s: 4, d: 17, t: 9, dx: 30 },
+  { x: 29, s: 2, d: 21, t: 2, dx: -26 },
+  { x: 37, s: 3, d: 16, t: 7, dx: 18 },
+  { x: 45, s: 2, d: 20, t: 12, dx: -22 },
+  { x: 52, s: 4, d: 18, t: 5, dx: 28 },
+  { x: 60, s: 2, d: 22, t: 10, dx: -16 },
+  { x: 67, s: 3, d: 15, t: 1, dx: 20 },
+  { x: 74, s: 2, d: 19, t: 8, dx: -30 },
+  { x: 81, s: 4, d: 17, t: 3, dx: 26 },
+  { x: 88, s: 2, d: 21, t: 11, dx: -20 },
+  { x: 93, s: 3, d: 16, t: 6, dx: 16 },
+  { x: 17, s: 2, d: 23, t: 14, dx: -24 },
+  { x: 57, s: 3, d: 20, t: 13, dx: 22 },
+  { x: 97, s: 2, d: 18, t: 15, dx: -14 },
+];
 
 const fechaLarga = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -40,8 +66,6 @@ const fechaLarga = (iso: string) => {
 const valorDesc = (p: PromoP) => (p.tipo === 'porcentaje' ? `−${p.valor}%` : `−$${numero.format(p.valor)}`);
 const pista = (dias: number) => (dias <= 0 ? 'Termina hoy' : dias === 1 ? 'Termina mañana' : `Quedan ${dias} días`);
 const dispon = (rest?: number | null) => (rest == null ? 'En tu pedido' : rest === 0 ? 'Agotado' : `${rest} ${rest === 1 ? 'uso' : 'usos'}`);
-
-const ic = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
 
 function leerCupon(): string {
   try {
@@ -120,17 +144,16 @@ function Detalle({
     <div className="pm-ov" onClick={onCerrar}>
       <style>{CSS_MODAL}</style>
       <div className="pm-dlg" role="dialog" aria-modal="true" aria-label={`Detalle de ${p.nombre}`} onClick={(e) => e.stopPropagation()}>
-        <button ref={cerrarRef} type="button" className="pm-dlg-x" onClick={onCerrar} aria-label="Cerrar">×</button>
+        <button ref={cerrarRef} type="button" className="pm-dlg-x" onClick={onCerrar} aria-label="Cerrar">
+          <X size={18} strokeWidth={1.5} aria-hidden />
+        </button>
 
         <div className="pm-dlg-foto">
           {p.fotoUrl ? (
             <Img src={optimizar(p.fotoUrl, 900)} original={p.fotoUrl} alt={p.nombre} decoding="async" />
           ) : (
             <span className="pm-dlg-vacio" aria-hidden="true">
-              <svg {...ic} width={54} height={54} strokeWidth={1}>
-                <path d="M6 4h12l4 5-10 11L2 9z" />
-                <path d="M2 9h20M9 4l-2 5 5 11 5-11-2-5" />
-              </svg>
+              <Gem size={54} strokeWidth={1} />
             </span>
           )}
           <div className="pm-dlg-velo" />
@@ -157,14 +180,12 @@ function Detalle({
             <button type="button" className={`pm-dlg-cod ${copiado ? 'ok' : ''}`} onClick={onCopiar} aria-label={`Copiar código ${p.codigo}`}>
               <span className="t">{p.codigo}</span>
               <span className="a">
-                <svg {...ic} width={13} height={13}>
-                  {copiado ? <path d="M5 12l4 4 10-10" /> : <path d="M9 9h11v11H9zM5 15V5h10" />}
-                </svg>
+                {copiado ? <Check size={13} strokeWidth={1.6} aria-hidden /> : <Copy size={13} strokeWidth={1.5} aria-hidden />}
                 {copiado ? 'Copiado' : 'Copiar'}
               </span>
             </button>
             <button type="button" className={`pm-dlg-res ${activo ? 'ok' : ''}`} disabled={agotado && !activo} onClick={() => (activo ? onVerCarrito() : onReservar())}>
-              {activo && <svg {...ic} width={15} height={15} strokeWidth={1.8}><path d="M5 12l4 4 10-10" /></svg>}
+              {activo && <Check size={15} strokeWidth={1.8} aria-hidden />}
               {activo ? 'Beneficio reservado · Ver carrito' : agotado ? 'Agotado' : 'Reservar beneficio'}
             </button>
           </div>
@@ -232,6 +253,15 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
   const mover = (dir: 1 | -1) => pistaRef.current?.scrollBy({ left: dir * paso(), behavior: 'smooth' });
   const irA = (i: number) => pistaRef.current?.scrollTo({ left: i * paso(), behavior: 'smooth' });
 
+  /** Luz que sigue al cursor sobre la foto (solo mouse; no re-renderiza React, solo mueve variables CSS) */
+  const seguirLuz = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    el.style.setProperty('--my', `${e.clientY - r.top}px`);
+  };
+
   async function copiar(p: PromoP) {
     try {
       await navigator.clipboard.writeText(p.codigo);
@@ -254,17 +284,32 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
   }
 
   const hayAplicado = promos.some((p) => p.codigo === aplicado);
+  /* Paso "en curso": el II mientras no reservas, el III cuando ya reservaste */
+  const pasoActual = hayAplicado ? 2 : 1;
 
   return (
     <section className="pr" id="promociones">
       <style>{CSS}</style>
-      {/* Foto de terciopelo: cubre toda la sección y se funde arriba y abajo con el resto de la página */}
+      {/* Foto de terciopelo: cubre toda la sección, respira lento y se funde arriba y abajo */}
       <div className="pr-fondo" aria-hidden="true" />
+      <div className="pr-luz" aria-hidden="true" />
+      <div className="pr-chispas" aria-hidden="true">
+        {CHISPAS.map((c, i) => (
+          <i
+            key={i}
+            style={{ left: `${c.x}%`, '--s': `${c.s}px`, '--d': `${c.d}s`, '--t': `${c.t}s`, '--x': `${c.dx}px` } as CSSProperties}
+          />
+        ))}
+      </div>
       <div className="pr-giant" aria-hidden>Promociones</div>
 
       <div className="mw-wrap">
         <header className="pr-head pr-rev">
-          <span className="pr-kick">Selección de temporada</span>
+          <span className="pr-kick">
+            <Gem size={12} strokeWidth={1.5} aria-hidden />
+            Selección de temporada
+            <Gem size={12} strokeWidth={1.5} aria-hidden />
+          </span>
           <h3>Colección <em>privada</em></h3>
           <i className="pr-filete" aria-hidden="true" />
           <p>Beneficios reservados para nuestros clientes. Resérvalos en tu carrito antes de realizar tu pedido.</p>
@@ -275,7 +320,7 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
             <div className="pm-carrusel">
               {nav.hay && (
                 <button type="button" className="pm-flecha ant" onClick={() => mover(-1)} disabled={!nav.ant} aria-label="Beneficio anterior">
-                  <svg {...ic} width={18} height={18}><path d="M15 5l-7 7 7 7" /></svg>
+                  <ChevronLeft size={18} strokeWidth={1.5} aria-hidden />
                 </button>
               )}
 
@@ -285,19 +330,23 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
                   return (
                     <article key={p.id} className="pm-card pr-rev">
                       {/* Solo la foto, con el beneficio y el nombre encima */}
-                      <div className="pm-foto">
+                      <div className="pm-foto" onPointerMove={seguirLuz}>
                         {p.fotoUrl ? (
                           <Img src={optimizar(p.fotoUrl, 640)} original={p.fotoUrl} alt={p.nombre} width={400} height={440} loading="lazy" decoding="async" />
                         ) : (
                           <span className="pm-vacio" aria-hidden="true">
-                            <svg {...ic} width={48} height={48} strokeWidth={1}>
-                              <path d="M6 4h12l4 5-10 11L2 9z" />
-                              <path d="M2 9h20M9 4l-2 5 5 11 5-11-2-5" />
-                            </svg>
+                            <Gem size={48} strokeWidth={1} />
                           </span>
                         )}
                         <div className="pm-velo" />
-                        {activo && <span className="pm-badge">Reservada</span>}
+                        <div className="pm-spot" aria-hidden="true" />
+                        <div className="pm-brillo" aria-hidden="true" />
+                        {activo && (
+                          <span className="pm-badge">
+                            <Check size={11} strokeWidth={2} aria-hidden />
+                            Reservada
+                          </span>
+                        )}
                         <button type="button" className="pm-zoom" onClick={() => setDetalleId(p.id)} aria-label={`Ver detalle de ${p.nombre}`} />
                         <div className="pm-desc">
                           <b>{valorDesc(p)}</b>
@@ -308,8 +357,8 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
                       {/* Solo el botón */}
                       <div className="pm-pie">
                         <button type="button" className="pm-ver" onClick={() => setDetalleId(p.id)}>
-                          Ver detalle
-                          <svg {...ic} width={14} height={14}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                          <span>Ver detalle</span>
+                          <ArrowRight size={14} strokeWidth={1.6} aria-hidden />
                         </button>
                       </div>
                     </article>
@@ -319,7 +368,7 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
 
               {nav.hay && (
                 <button type="button" className="pm-flecha sig" onClick={() => mover(1)} disabled={!nav.sig} aria-label="Beneficio siguiente">
-                  <svg {...ic} width={18} height={18}><path d="M9 5l7 7-7 7" /></svg>
+                  <ChevronRight size={18} strokeWidth={1.5} aria-hidden />
                 </button>
               )}
             </div>
@@ -333,22 +382,22 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
             )}
           </div>
 
-          {/* Pasos: texto sobre el terciopelo, sin caja, con numeración romana */}
+          {/* Pasos: texto sobre el terciopelo, sin caja, con íconos Lucide */}
           <aside className="pm-pasos-caja pr-rev" aria-label="Cómo reservar tu beneficio">
             <h4 className="pm-pasos-h">Cómo reservar <em>tu beneficio</em></h4>
             <ol className="pm-pasos">
               <li className="pm-paso">
-                <span className="pm-num">{ROMANOS[0]}</span>
+                <span className="pm-ico"><Gem size={15} strokeWidth={1.5} aria-hidden /></span>
                 <div><b>Elige tu joya</b><small>Explora el catálogo y agrégala a tu carrito.</small></div>
               </li>
-              <li className={`pm-paso ${hayAplicado ? 'hecho' : ''}`}>
-                <span className="pm-num">
-                  {hayAplicado ? <svg {...ic} width={16} height={16} strokeWidth={1.8}><path d="M5 12l4 4 10-10" /></svg> : ROMANOS[1]}
+              <li className={`pm-paso ${hayAplicado ? 'hecho' : ''} ${pasoActual === 1 ? 'act' : ''}`}>
+                <span className="pm-ico">
+                  {hayAplicado ? <Check size={15} strokeWidth={1.8} aria-hidden /> : <Sparkles size={15} strokeWidth={1.5} aria-hidden />}
                 </span>
                 <div><b>Reserva el beneficio</b><small>Abre «Ver detalle» y pulsa «Reservar beneficio» o copia el código.</small></div>
               </li>
-              <li className="pm-paso">
-                <span className="pm-num">{ROMANOS[2]}</span>
+              <li className={`pm-paso ${pasoActual === 2 ? 'act' : ''}`}>
+                <span className="pm-ico"><ShoppingBag size={15} strokeWidth={1.5} aria-hidden /></span>
                 <div><b>Finaliza tu pedido</b><small>Verás tu ahorro reflejado en el total.</small></div>
               </li>
             </ol>
@@ -386,9 +435,9 @@ const CSS_MODAL = `
     box-shadow: 0 40px 90px rgba(0,0,0,.7); animation: pm-pop .35s cubic-bezier(.2,.7,.2,1) both; }
   .pm-dlg::after { content: ""; position: absolute; inset: 6px; border: 1px solid var(--au-h); border-radius: 3px; pointer-events: none; z-index: 2; }
 
-  .pm-dlg-x { position: absolute; top: 14px; right: 14px; z-index: 4; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
-    font-size: 24px; font-weight: 200; line-height: 1; color: var(--au-t); background: rgba(3,12,8,.78); border: 1px solid var(--au-l); transition: background .25s, border-color .25s; }
-  .pm-dlg-x:hover { background: rgba(194,171,114,.2); border-color: var(--au); }
+  .pm-dlg-x { position: absolute; top: 14px; right: 14px; z-index: 4; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; padding: 0;
+    color: var(--au-t); background: rgba(3,12,8,.78); border: 1px solid var(--au-l); transition: background .25s, border-color .25s, transform .25s; }
+  .pm-dlg-x:hover { background: rgba(194,171,114,.2); border-color: var(--au); transform: rotate(90deg); }
   .pm-dlg-x:focus-visible, .pm-dlg-cod:focus-visible, .pm-dlg-res:focus-visible { outline: 1px solid var(--au-t); outline-offset: 3px; }
 
   .pm-dlg-foto { position: relative; min-height: 0; background: #07211a; overflow: hidden; }
@@ -442,7 +491,7 @@ const CSS_MODAL = `
     .pm-dlg-acc { padding: 18px 0 calc(22px + env(safe-area-inset-bottom)); }
   }
   @media (max-height: 520px) and (min-width: 701px) { .pm-dlg { max-height: 94dvh; } .pm-dlg-body { padding-top: 22px; } }
-  @media (prefers-reduced-motion: reduce) { .pm-ov, .pm-dlg { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .pm-ov, .pm-dlg { animation: none; } .pm-dlg-x:hover { transform: none; } }
 `;
 
 const CSS = `
@@ -450,13 +499,18 @@ const CSS = `
   .pr { --au: #c2ab72; --au-t: #d9c58f; --au-l: rgba(194,171,114,.42); --au-h: rgba(194,171,114,.22);
     position: relative; isolation: isolate; overflow: hidden; color: #efe9d8; scroll-margin-top: 68px; padding: 100px 0 96px; background: #020805;
     content-visibility: auto; contain-intrinsic-size: auto 800px; }
+  /* El contenido va por encima de las chispas y del haz de luz */
+  .pr .mw-wrap { position: relative; z-index: 1; }
 
-  /* Foto de terciopelo: cubre todo el alto (web y móvil) y se funde con el negro de arriba y de abajo */
-  .pr-fondo { position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  /* Foto de terciopelo: cubre todo el alto (web y móvil), "respira" muy despacio y se funde con el negro de arriba y de abajo */
+  .pr-fondo { position: absolute; inset: 0; z-index: -2; pointer-events: none; transform-origin: 50% 40%;
     background: url('${FONDO_PROMOS}') 50% 50% / cover no-repeat, #020805;
     filter: saturate(1.12) brightness(1.12);
     -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
-    mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%); }
+    mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    animation: pr-resp 32s ease-in-out infinite alternate; will-change: transform; }
+  @keyframes pr-resp { from { transform: scale(1.03) translate3d(0, 0, 0); } to { transform: scale(1.13) translate3d(-1.6%, -1.2%, 0); } }
+
   .pr::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
     background:
       radial-gradient(ellipse 55% 30% at 50% 0%, rgba(29,106,67,.18), transparent 70%),
@@ -468,6 +522,26 @@ const CSS = `
     color: transparent; -webkit-text-stroke: 1px rgba(194,171,114,.07);
     background: linear-gradient(180deg, rgba(150,215,178,.05), transparent 80%); -webkit-background-clip: text; background-clip: text; }
 
+  /* Haz de luz dorada que cruza la sección en diagonal */
+  .pr-luz { position: absolute; z-index: 0; top: -20%; bottom: -20%; left: -45%; width: 34%; pointer-events: none; mix-blend-mode: screen; filter: blur(10px);
+    background: linear-gradient(100deg, transparent 0%, rgba(217,197,143,.10) 45%, rgba(255,240,200,.16) 50%, rgba(217,197,143,.10) 55%, transparent 100%);
+    transform: skewX(-18deg); animation: pr-haz 13s ease-in-out infinite; will-change: transform; }
+  @keyframes pr-haz { 0%, 18% { transform: translate3d(0, 0, 0) skewX(-18deg); opacity: 0; } 30% { opacity: 1; } 70% { opacity: 1; } 88%, 100% { transform: translate3d(480%, 0, 0) skewX(-18deg); opacity: 0; } }
+
+  /* Chispas doradas que suben y titilan */
+  .pr-chispas { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .pr-chispas i { position: absolute; bottom: -12px; width: var(--s); height: var(--s); border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, #fff3cf 0%, #d9c58f 45%, rgba(217,197,143,0) 72%); box-shadow: 0 0 8px 1px rgba(217,197,143,.55);
+    animation: pr-sube var(--d) linear var(--t) infinite; will-change: transform, opacity; }
+  @keyframes pr-sube {
+    0% { transform: translate3d(0, 0, 0) scale(.6); opacity: 0; }
+    12% { opacity: .95; }
+    30% { transform: translate3d(calc(var(--x) * .4), -260px, 0) scale(1); opacity: .35; }
+    45% { opacity: .9; }
+    75% { opacity: .5; }
+    100% { transform: translate3d(var(--x), -860px, 0) scale(.5); opacity: 0; }
+  }
+
   /* Entrada suave al hacer scroll (solo donde el navegador lo soporta) */
   @keyframes pr-rev { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @supports (animation-timeline: view()) {
@@ -476,16 +550,32 @@ const CSS = `
 
   /* ───────── Encabezado ───────── */
   .pr-head { text-align: center; margin-bottom: 52px; }
-  .pr-kick { display: inline-block; font-size: 10.5px; font-weight: 500; letter-spacing: .38em; text-transform: uppercase; color: var(--au-t); text-shadow: 0 1px 12px rgba(0,0,0,.6); }
+  .pr-kick { display: inline-flex; align-items: center; gap: 12px; font-size: 10.5px; font-weight: 500; letter-spacing: .38em; text-transform: uppercase; color: var(--au-t); text-shadow: 0 1px 12px rgba(0,0,0,.6); }
+  .pr-kick svg { flex: 0 0 auto; animation: pr-titila 3.2s ease-in-out infinite; }
+  .pr-kick svg:last-child { animation-delay: 1.6s; }
+  @keyframes pr-titila { 0%, 100% { opacity: .45; transform: scale(.85) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(12deg); } }
   .pr-head h3 { margin: 20px 0 0; font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: clamp(34px, 5vw, 58px); line-height: 1.06; letter-spacing: .005em; color: #f7f1e1; text-shadow: 0 2px 24px rgba(0,0,0,.55); }
-  .pr-head h3 em { font-style: italic; font-weight: 400; color: var(--au-t); }
-  .pr-filete { display: block; width: 72px; height: 1px; margin: 22px auto 18px; background: linear-gradient(90deg, transparent, var(--au), transparent); }
+  /* "privada" con brillo dorado que la recorre */
+  .pr-head h3 em { display: inline-block; font-style: italic; font-weight: 400; padding: 0 .1em .06em 0; color: var(--au-t);
+    background: linear-gradient(100deg, #b79b5a 0%, #d9c58f 32%, #fff6d8 50%, #d9c58f 68%, #b79b5a 100%); background-size: 240% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: pr-brillo 7s linear infinite; filter: drop-shadow(0 2px 14px rgba(0,0,0,.5)); }
+  @keyframes pr-brillo { to { background-position: -240% 0; } }
+  .pr-filete { display: block; width: 72px; height: 1px; margin: 22px auto 18px; background: linear-gradient(90deg, transparent, var(--au), transparent); animation: pr-filete 5s ease-in-out infinite; }
+  @keyframes pr-filete { 0%, 100% { width: 48px; opacity: .6; } 50% { width: 110px; opacity: 1; } }
   .pr-head p { margin: 0 auto; max-width: 430px; font-size: 14.5px; font-weight: 300; line-height: 1.8; color: #d6dfd8; text-shadow: 0 2px 12px rgba(0,0,0,.65); }
 
   .pm-card button, .pm-flecha, .pm-puntos button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   /* ───────── Carrusel ───────── */
-  .pm-carrusel { position: relative; }
+  .pm-col { position: relative; z-index: 0; }
+  /* Halo dorado que respira detrás de la tarjeta */
+  .pm-col::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 46%; width: 118%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; border-radius: 50%;
+    background: radial-gradient(circle, rgba(217,197,143,.22), rgba(194,171,114,.07) 42%, transparent 68%); filter: blur(22px); animation: pr-halo 6s ease-in-out infinite; }
+  @keyframes pr-halo { 0%, 100% { opacity: .5; transform: translate(-50%, -50%) scale(.92); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } }
+
+  .pm-carrusel { position: relative; animation: pr-flota 7s ease-in-out infinite; }
+  @keyframes pr-flota { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -7px, 0); } }
+
   .pm-pista { display: flex; gap: 24px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding: 10px 6px 22px;
     scrollbar-width: none; -ms-overflow-style: none; outline: none; overscroll-behavior-x: contain; }
   .pm-pista::-webkit-scrollbar { display: none; }
@@ -494,41 +584,60 @@ const CSS = `
 
   /* Tarjeta compacta: foto + botón */
   .pm-card { position: relative; flex: 0 0 300px; scroll-snap-align: start; display: flex; flex-direction: column; overflow: hidden; border-radius: 4px; color: #efe9d8;
-    border: 1px solid var(--au-l); background: rgba(4,14,10,.86); contain: layout style; box-shadow: 0 26px 54px rgba(0,0,0,.5); }
-  .pm-card::after { content: ""; position: absolute; inset: 6px; border: 1px solid var(--au-h); border-radius: 2px; pointer-events: none; }
+    border: 1px solid var(--au-l); background: rgba(4,14,10,.86); contain: layout style; box-shadow: 0 26px 54px rgba(0,0,0,.5); transition: border-color .4s; }
+  .pm-card:hover { border-color: var(--au); }
+  .pm-card::after { content: ""; position: absolute; inset: 6px; border: 1px solid var(--au-h); border-radius: 2px; pointer-events: none; transition: border-color .4s; }
+  .pm-card:hover::after { border-color: rgba(217,197,143,.5); }
 
-  .pm-foto { position: relative; aspect-ratio: 1 / 1.08; background: #07211a; overflow: hidden; }
+  .pm-foto { position: relative; aspect-ratio: 1 / 1.08; background: #07211a; overflow: hidden; --mx: 50%; --my: 30%; }
   .pm-foto > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
-  .pm-card:hover .pm-foto > img:first-child { transform: scale(1.04); }
-  .pm-zoom { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .pm-card:hover .pm-foto > img:first-child { transform: scale(1.05); }
+  .pm-zoom { position: absolute; inset: 0; z-index: 3; padding: 0; border: 0; background: transparent; cursor: pointer; }
   .pm-zoom:focus-visible { outline: 1px solid var(--au-t); outline-offset: -4px; }
   .pm-vacio { position: absolute; inset: 0; display: grid; place-items: center; color: var(--au); opacity: .45; }
   .pm-velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,8,6,.12) 0%, transparent 40%, rgba(3,8,6,.9) 100%); }
-  .pm-badge { position: absolute; top: 14px; left: 14px; z-index: 2; padding: 6px 10px; border-radius: 2px; font-size: 9.5px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase;
+  /* Luz que sigue al cursor (solo escritorio) */
+  .pm-spot { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .4s ease;
+    background: radial-gradient(240px circle at var(--mx) var(--my), rgba(255,236,170,.24), transparent 62%); mix-blend-mode: screen; }
+  .pm-foto:hover .pm-spot { opacity: 1; }
+  /* Destello diagonal que cruza la foto cada tanto */
+  .pm-brillo { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+  .pm-brillo::before { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 38%;
+    background: linear-gradient(100deg, transparent, rgba(255,244,205,.30), transparent); transform: skewX(-20deg); animation: pr-destello 7s ease-in-out 1.5s infinite; }
+  @keyframes pr-destello { 0%, 55% { left: -60%; } 100% { left: 150%; } }
+
+  .pm-badge { position: absolute; top: 14px; left: 14px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 2px; font-size: 9.5px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase;
     color: #cfe8d9; background: rgba(3,12,8,.78); border: 1px solid rgba(159,207,178,.6); pointer-events: none; }
   .pm-desc { position: absolute; z-index: 2; left: 22px; right: 22px; bottom: 16px; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
-  .pm-desc b { font-family: var(--serif, Georgia, serif); font-style: italic; font-weight: 400; font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1;
-    font-size: 38px; line-height: 1; letter-spacing: .01em; color: #f4ead0; text-shadow: 0 2px 16px rgba(0,0,0,.6); }
+  /* Descuento con brillo dorado que lo recorre */
+  .pm-desc b { align-self: flex-start; font-family: var(--serif, Georgia, serif); font-style: italic; font-weight: 400; font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1;
+    font-size: 38px; line-height: 1.08; letter-spacing: .01em; padding-right: .1em; color: #f4ead0;
+    background: linear-gradient(100deg, #e9d9a8 0%, #f4ead0 35%, #ffffff 50%, #f4ead0 65%, #e9d9a8 100%); background-size: 240% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: pr-brillo 6s linear infinite; filter: drop-shadow(0 2px 12px rgba(0,0,0,.65)); }
   .pm-desc small { font-size: 10px; font-weight: 500; letter-spacing: .26em; text-transform: uppercase; color: var(--au-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .pm-pie { padding: 16px 18px 18px; }
-  .pm-ver { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 16px; border-radius: 2px; cursor: pointer;
+  .pm-ver { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 16px; border-radius: 2px; cursor: pointer;
     font-family: inherit; font-size: 11px; font-weight: 500; line-height: 1; letter-spacing: .26em; text-transform: uppercase; color: #f4ecd4; background: transparent; border: 1px solid var(--au);
-    transition: background .35s ease, color .35s ease; }
-  .pm-ver:hover { background: var(--au); color: #14100a; }
+    transition: background .35s ease, color .35s ease, box-shadow .35s ease; }
+  .pm-ver > * { position: relative; z-index: 1; }
+  .pm-ver::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,244,205,.30), transparent); transform: skewX(-20deg); animation: pr-destello 5.5s ease-in-out 2.5s infinite; }
+  .pm-ver svg { animation: pr-nudge 1.9s ease-in-out infinite; }
+  @keyframes pr-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+  .pm-ver:hover { background: var(--au); color: #14100a; box-shadow: 0 0 22px rgba(217,197,143,.35); }
   .pm-ver:focus-visible, .pm-flecha:focus-visible, .pm-puntos button:focus-visible, .pm-pista:focus-visible { outline: 1px solid var(--au-t); outline-offset: 3px; }
 
   /* Flechas finas */
-  .pm-flecha { position: absolute; top: calc(50% - 20px); z-index: 3; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--au-t);
-    background: rgba(3,12,8,.72); border: 1px solid var(--au-l); transition: opacity .25s, background .25s, border-color .25s; }
-  .pm-flecha:hover:not(:disabled) { background: rgba(194,171,114,.16); border-color: var(--au); }
+  .pm-flecha { position: absolute; top: calc(50% - 20px); z-index: 3; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--au-t); padding: 0;
+    background: rgba(3,12,8,.72); border: 1px solid var(--au-l); transition: opacity .25s, background .25s, border-color .25s, transform .25s; }
+  .pm-flecha:hover:not(:disabled) { background: rgba(194,171,114,.16); border-color: var(--au); transform: scale(1.08); }
   .pm-flecha:disabled { opacity: 0; pointer-events: none; }
   .pm-flecha.ant { left: -16px; }
   .pm-flecha.sig { right: -16px; }
 
   /* Puntos como líneas */
   .pm-puntos { display: flex; justify-content: center; align-items: center; gap: 10px; }
-  .pm-puntos button { width: 18px; height: 11px; padding: 0; border: 0; background: transparent; cursor: pointer; position: relative; }
+  .pm-puntos button { width: 18px; height: 11px; padding: 0; border: 0; background: transparent; cursor: pointer; position: relative; transition: width .3s; }
   .pm-puntos button::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 1px; background: rgba(194,171,114,.38); transition: background .3s; }
   .pm-puntos button.on { width: 34px; }
   .pm-puntos button.on::before { background: var(--au-t); height: 2px; top: 4px; }
@@ -543,12 +652,19 @@ const CSS = `
   .pm-pasos-h { margin: 0 0 30px; font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: 28px; line-height: 1.15; color: #f7f1e1; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
   .pm-pasos-h em { font-style: italic; color: var(--au-t); }
   .pm-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 30px; }
-  .pm-paso { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 18px; align-items: start; }
-  .pm-paso:not(:last-child)::after { content: ""; position: absolute; left: 14px; top: 34px; bottom: -24px; width: 1px; background: linear-gradient(var(--au-l), transparent); }
-  .pm-num { display: block; height: 28px; font-family: var(--serif, Georgia, serif); font-style: italic; font-weight: 400; font-size: 22px; line-height: 28px; color: var(--au-t); letter-spacing: .04em; }
-  .pm-num svg { display: block; margin-top: 6px; }
-  .pm-paso.hecho .pm-num { color: #9fcfb2; }
-  .pm-paso b { display: block; font-size: 15px; font-weight: 500; letter-spacing: .02em; color: #f7f1e1; margin-top: 3px; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+  .pm-paso { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .pm-paso:not(:last-child)::after { content: ""; position: absolute; left: 17px; top: 40px; bottom: -26px; width: 1px; background: linear-gradient(var(--au-l), transparent); }
+
+  /* Ícono Lucide dentro de un círculo fino */
+  .pm-ico { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--au-t);
+    border: 1px solid var(--au-l); background: rgba(3,12,8,.55); transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .35s, background .35s; }
+  .pm-paso:hover .pm-ico { transform: scale(1.1) rotate(-6deg); border-color: var(--au); background: rgba(194,171,114,.14); }
+  /* Paso en curso: anillo que pulsa */
+  .pm-paso.act .pm-ico { border-color: var(--au); background: rgba(194,171,114,.14); }
+  .pm-paso.act .pm-ico::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--au-t); animation: pr-pulso 2.4s ease-out infinite; }
+  @keyframes pr-pulso { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
+  .pm-paso.hecho .pm-ico { color: #9fcfb2; border-color: rgba(159,207,178,.6); background: rgba(159,207,178,.08); }
+  .pm-paso b { display: block; font-size: 15px; font-weight: 500; letter-spacing: .02em; color: #f7f1e1; margin-top: 6px; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
   .pm-paso small { display: block; margin-top: 5px; font-size: 13.5px; font-weight: 300; line-height: 1.65; color: #cbd7ce; text-shadow: 0 1px 10px rgba(0,0,0,.65); }
 
   /* Varias promos: pasos en fila debajo del carrusel */
@@ -574,11 +690,16 @@ const CSS = `
     .pr-fondo { background-position: 50% 38%;
       -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
       mask-image: linear-gradient(180deg, transparent 0%, #000 8%, #000 92%, transparent 100%); }
+    /* Menos chispas y halo más liviano en el celular */
+    .pr-chispas i:nth-child(n+9) { display: none; }
+    .pm-col::before { filter: blur(14px); }
     .pr-head { margin-bottom: 24px; }
     .pr-head h3 { margin-top: 14px; font-size: 32px; }
     .pr-filete { margin: 16px auto 14px; }
     .pr-head p { font-size: 13px; line-height: 1.6; padding: 0 6px; }
     .pm-vit { gap: 26px; }
+    .pm-carrusel { animation-duration: 8s; }
+    @keyframes pr-flota { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -4px, 0); } }
     .pm-pista { gap: 14px; padding: 6px 0 16px; }
     .pm-card { flex-basis: min(240px, 66vw); scroll-snap-align: center; box-shadow: 0 16px 36px rgba(0,0,0,.5); }
     .pm-vit.uno .pm-col { max-width: min(240px, 66vw); }
@@ -591,16 +712,21 @@ const CSS = `
     .pm-flecha { display: none; }
     .pm-pasos-h { font-size: 22px; margin-bottom: 18px; }
     .pm-pasos { gap: 18px; }
-    .pm-paso { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; }
-    .pm-paso:not(:last-child)::after { left: 10px; top: 30px; bottom: -16px; }
-    .pm-num { font-size: 19px; }
-    .pm-paso b { font-size: 14px; margin-top: 2px; }
+    .pm-paso { grid-template-columns: 30px minmax(0, 1fr); gap: 12px; }
+    .pm-paso:not(:last-child)::after { left: 15px; top: 35px; bottom: -16px; }
+    .pm-ico { width: 30px; height: 30px; }
+    .pm-paso b { font-size: 14px; margin-top: 5px; }
     .pm-paso small { font-size: 12.5px; line-height: 1.5; margin-top: 3px; }
     .pm-vit:not(.uno) .pm-pasos-caja { padding-top: 26px; margin-top: 4px; }
   }
+
+  /* Quien prefiere menos movimiento: todo queda quieto */
   @media (prefers-reduced-motion: reduce) {
+    .pr-fondo, .pr-luz, .pr-chispas i, .pr-kick svg, .pr-head h3 em, .pr-filete, .pm-col::before, .pm-carrusel,
+    .pm-brillo::before, .pm-desc b, .pm-ver::after, .pm-ver svg, .pm-paso.act .pm-ico::after { animation: none !important; }
+    .pr-luz, .pr-chispas { display: none; }
     .pm-pista { scroll-behavior: auto; }
     .pr-rev { animation: none !important; }
-    .pm-ver, .pm-flecha, .pm-puntos button::before, .pm-foto > img:first-child { transition: none; }
+    .pm-ver, .pm-flecha, .pm-puntos button::before, .pm-foto > img:first-child, .pm-ico, .pm-spot { transition: none; }
   }
 `;

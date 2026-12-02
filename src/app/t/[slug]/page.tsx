@@ -4,9 +4,11 @@
 // en cada sección con un color distinto (colecciones verde bosque, taller vino, vitrina zafiro)
 // + FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las promociones y del pie de página.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
-// CAMBIOS: (1) Promociones → "Colección privada": ahora usa PromocionesPublicas directamente (trae su propia sección y su foto de fondo).
-//          (2) Hero móvil: los dos videos en bucle con cruce rápido (HeroVideo) + palabra gigante de fondo como en la web.
-//          (3) Hero web: palabra gigante con menos opacidad para dar más vida al video.
+// CAMBIOS: (1) Cabecera SIN barra de pestañas ni logo: solo el nombre y el carrito. El logo ahora es flotante
+//              (MenuLogo.tsx): con protagonismo, al tocarlo despliega el menú en arco y se abre solo cada cierto tiempo.
+//          (2) Hero: se quitó el título "Hechas para brillar siempre" y la tarjeta del lema.
+//          (3) Promociones → "Colección privada" usa PromocionesPublicas directamente.
+//          (4) Hero móvil: los dos videos en bucle con cruce rápido (HeroVideo) + palabra gigante de fondo.
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -24,6 +26,7 @@ import TallerReparacionBloque from './TallerReparacionBloque';
 import GuiaTallas from './GuiaTallas';
 import PersonalizacionTrabajos from './PersonalizacionTrabajos';
 import MenuInferior from './MenuInferior';
+import MenuLogo from './MenuLogo';
 import WhatsAppFlotante from './WhatsAppFlotante';
 import HansSeccion from './HansSeccion';
 import { estadoPromo, type Promocion } from '@/types/promocion';
@@ -350,6 +353,7 @@ function PoliticaDatos({ direccion }: { direccion?: string }) {
 /* ═══════════════════════════════════════════════
    ESTILOS
    Hero nuevo = .hx-*   ·   Colecciones = .cl-*   ·   Terciopelo = .tp   ·   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
+   El menú del logo (.ml-*) tiene sus propios estilos dentro de MenuLogo.tsx
    ═══════════════════════════════════════════════ */
 const css = (ff: string, sf: string) => `
 /* ───────── 0. BASE ───────── */
@@ -383,19 +387,16 @@ body { margin: 0; background: #030c08; }
   opacity: 0; will-change: transform, opacity; animation: mw-chispa 4.5s ease-in-out infinite; }
 @keyframes mw-chispa { 0%,100% { opacity: 0; transform: scale(.3) rotate(0); } 45%,55% { opacity: .95; transform: scale(1) rotate(45deg); } }
 
-/* ───────── 1. CABECERA ───────── */
+/* ───────── 1. CABECERA (solo nombre + carrito; el logo flotante y su menú viven en MenuLogo) ───────── */
 .mw-head { background: rgba(3,12,8,.92); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(224,183,63,.16); position: sticky; top: 0; z-index: 20; }
 .mw-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--o2), transparent); opacity: .55; }
-.mw-head .mw-wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; height: 68px; }
+.mw-head .mw-wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; height: 68px; }
 .mw-marca { display: flex; align-items: center; gap: 12px; font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: #f4efdc; min-width: 0; }
 .mw-marca span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mw-nav { display: flex; gap: 24px; font-size: 11.5px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: #c5d0c8; }
-.mw-nav a { position: relative; padding: 6px 0; white-space: nowrap; transition: color .25s; }
-.mw-nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--o2); transform: scaleX(0); transform-origin: left; transition: transform .35s cubic-bezier(.2,.7,.2,1); }
-.mw-nav a:hover { color: var(--o3); }
-.mw-nav a:hover::after { transform: scaleX(1); }
-.mw-iconos { display: flex; justify-content: flex-end; align-items: center; }
-.mw-nombre { display: none; }
+.mw-iconos { grid-column: 3; display: flex; justify-content: flex-end; align-items: center; }
+.mw-head .mw-nombre { grid-column: 2; justify-self: center; text-align: center; max-width: 58vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ${ff}, Georgia, serif; font-weight: 500; font-style: italic; font-size: 22px; letter-spacing: .06em;
+  color: #f0d680 !important; text-shadow: 0 0 18px rgba(224,183,63,.35), 0 1px 2px rgba(0,0,0,.6); }
 .mw .mc-hbtn { color: var(--o2); }
 .mw-head .mc-hbtn, .mw-head svg { color: var(--o3); }
 
@@ -623,18 +624,6 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .gt-h { display: none; }
 
 /* ───────── 10. RESPONSIVE ───────── */
-@media (max-width: 1400px) and (min-width: 1061px) { .mw-head .mw-marca span { display: none; } }
-@media (max-width: 1060px) {
-  .mw-nav { display: none; }
-  .mw-head .mw-wrap { grid-template-columns: 1fr auto 1fr; gap: 10px; }
-  .mw-head .mw-marca { grid-column: 1; justify-self: start; }
-  .mw-head .mw-marca span { display: none; }
-  .mw-head .mw-logo { width: 40px; height: 40px; }
-  .mw-head .mw-nombre { display: block; grid-column: 2; justify-self: center; text-align: center; max-width: 58vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-family: ${ff}, Georgia, serif; font-weight: 500; font-style: italic; font-size: 20px; letter-spacing: .06em;
-    color: #f0d680 !important; text-shadow: 0 0 18px rgba(224,183,63,.35), 0 1px 2px rgba(0,0,0,.6); }
-  .mw-head .mw-iconos { grid-column: 3; }
-}
 @media (max-width: 960px) {
   .mw-ben .mw-wrap { grid-template-columns: repeat(2, 1fr); gap: 18px 0; }
   .mw-b:nth-child(3) { border-left: 0; }
@@ -662,8 +651,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 }
 @media (max-width: 600px) {
   .mw-wrap { padding: 0 16px; } .mw-head .mw-wrap { height: 58px; }
-  .mw-head .mw-nombre { font-size: 18px; letter-spacing: .04em; max-width: 52vw; }
-  .mw-head .mw-logo { width: 36px; height: 36px; }
+  .mw-head .mw-nombre { font-size: 19px; letter-spacing: .04em; max-width: 50vw; }
   .mw-hero { min-height: max(72svh, 640px); justify-content: space-between; }
   .mw .mw-hero-in { flex: 0 0 auto; justify-content: center; padding: 14px 16px 8px; }
   .mw-hero-logo { display: none; }
@@ -837,18 +825,12 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   box-shadow: 0 0 0 1px rgba(240,214,128,.55), 0 0 0 10px rgba(240,214,128,.07), 0 40px 90px rgba(0,0,0,.55), 0 0 120px rgba(240,214,128,.18);
   -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 62%, transparent 74%); mask-image: radial-gradient(circle at 50% 50%, #000 62%, transparent 74%); }
 
-/* Título premium (misma posición) */
-.hx-tit { position: absolute; z-index: 3; left: clamp(24px, 6vw, 96px); top: 20%; max-width: 460px; }
+/* Etiqueta dorada pequeña (también la usan las colecciones) */
 .hx-kick { display: inline-flex; align-items: center; gap: 14px; font-size: 11px; font-weight: 600; letter-spacing: .36em; text-transform: uppercase; color: var(--o3); }
 .hx-kick::before { content: ""; width: 38px; height: 1px; background: linear-gradient(90deg, transparent, var(--o3)); }
-.hx-tit h2 { margin: 18px 0 0; font-family: ${ff}, Georgia, serif; font-weight: 400; font-size: clamp(30px, 3.3vw, 52px);
-  line-height: 1.06; letter-spacing: .005em; color: #fbf6e6; text-shadow: 0 2px 26px rgba(0,0,0,.55); }
-.hx-tit::after { content: ""; display: block; width: 96px; height: 1px; margin-top: 24px; background: linear-gradient(90deg, var(--o3), rgba(240,214,128,0)); }
 
-/* Tarjetas de cristal */
+/* Tarjeta de cristal del precio del oro */
 .hx-card { position: absolute; z-index: 3; border-radius: 24px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0,0,0,.4); }
-.hx-lema { left: clamp(24px, 6vw, 96px); bottom: auto; top: calc(20% + 205px); width: 236px; padding: 16px 20px; }
-.hx-lema p { margin: 0; font-family: ${ff}, Georgia, serif; font-style: italic; font-size: 15px; line-height: 1.55; color: #e6efe9; }
 /* Precio del oro: ABAJO en la esquina, ya no tapa la palabra gigante */
 .hx-oro { right: clamp(80px, 7vw, 110px); bottom: 28px; width: 290px; padding: 14px 20px; scroll-margin-top: 68px; background: rgba(3,14,9,.55); }
 .hx-oro small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--o3); margin-bottom: 10px; }
@@ -863,7 +845,6 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-pill:hover { transform: translateY(-3px); filter: brightness(1.06); }
 
 @media (max-width: 1060px) {
-  .hx-lema { display: none; }
   .hx-foto { width: min(54vw, 480px); }
 }
 @media (max-width: 860px) {
@@ -874,16 +855,11 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx::before { background: linear-gradient(180deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.1) 30%, rgba(3,12,8,.15) 60%, rgba(3,12,8,.75) 100%); }
   .hx-luz { display: none; }
   /* Palabra gigante también en móvil (como en la web), detrás del video */
-     /* Palabra gigante también en móvil (como en la web), detrás del video */
   .hx-giant { top: 20%; font-size: clamp(60px, 17.5vw, 150px); }
   .hx-giant span + span { transform: none; }
   .hx-lux { top: calc(20% + 0.86 * clamp(60px, 17.5vw, 150px) + 10px); transform: none; padding-left: .6em; gap: 12px;
     font-size: clamp(12px, 3.6vw, 20px); letter-spacing: .6em; }
   .hx-lux::before, .hx-lux::after { width: clamp(24px, 9vw, 60px); }
-  .hx-lema { display: block; left: 20px; right: 20px; width: auto; top: auto; bottom: 168px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
-  .hx-lema p { font-size: 14.5px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
-  /* En el celular el título "Oro certificado / Hechas para brillar siempre" se oculta: se veía feo sobre el video */
-  .hx-tit { display: none; }
   .hx-foto { width: min(92vw, 440px); height: 58%; bottom: 160px; }
   .hx-mask { width: min(78vw, 380px); height: auto; top: 50%; bottom: auto; }
   .hx-pill { left: 50%; transform: translateX(-50%); bottom: 96px; }
@@ -1078,40 +1054,24 @@ export default async function TiendaPublica({ params }: Params) {
     <div className="mw">
       <style>{css(serif.style.fontFamily, sans.style.fontFamily)}</style>
 
-      {/* ───── Cabecera ───── */}
+      {/* ───── Cabecera: solo el nombre y el carrito (el logo y el menú son flotantes, ver MenuLogo) ───── */}
       <header className="mw-head">
         <div className="mw-wrap">
-          <a className="mw-marca" href="#inicio">{logo}<span>{nombre}</span></a>
           <a className="mw-nombre" href="#inicio">{nombre}</a>
-          <nav className="mw-nav">
-            <a href="#inicio">Inicio</a>
-            {PROMOS.length > 0 && <a href="#promociones">Promociones</a>}
-            {cats.length > 0 && <a href="#categorias">Colecciones</a>}
-            <a href="#catalogo">Catálogo</a>
-            <a href="#hans">Hans</a>
-            <a href="#atelier">Fabricación</a>
-            <a href="#taller">Reparación</a>
-            <a href="#tallas-bloque">Tallas</a>
-            <a href="#oro">Precio del oro</a>
-            <a href="#contacto">Contacto</a>
-          </nav>
           <div className="mw-iconos"><CarritoHeader /></div>
         </div>
       </header>
 
-      {/* ───── Hero: foto de terciopelo + palabra gigante + joya + tarjetas de cristal ───── */}
+      {/* ───── Logo con protagonismo + menú en arco (se abre solo cada cierto tiempo) ───── */}
+      <MenuLogo logo={LOGO_JKS} nombre={nombre} promos={PROMOS.length > 0} colecciones={cats.length > 0} />
+
+      {/* ───── Hero: foto de terciopelo + palabra gigante + joya + precio del oro ───── */}
       <section className="hx" id="inicio">
         <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={85} aria-hidden />
         <div className="hx-vel" aria-hidden />
         <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
         {PALABRA_LUX && <div className="hx-lux mw-oroTxt" aria-hidden>{PALABRA_LUX}</div>}
         <div className="hx-luz" aria-hidden />
-
-        {/* Título: solo escritorio (en el celular se oculta por CSS) */}
-        <div className="hx-tit">
-          <span className="hx-kick">Oro certificado</span>
-          <h2>Hechas para<br /><span className="mw-oroTxt">brillar siempre</span></h2>
-        </div>
 
         {HERO_VIDEO ? (
           /* Escritorio: un video. Celular: los dos videos en bucle con cruce rápido (el móvil primero) */
@@ -1121,8 +1081,6 @@ export default async function TiendaPublica({ params }: Params) {
             <Image src={HERO_FOTO} alt={`Joya de ${nombre}`} fill priority sizes="(max-width: 860px) 92vw, 560px" quality={80} />
           </div>
         )}
-
-        <div className="hx-card hx-lema"><p>{lema}</p></div>
 
         <div className="hx-card hx-oro" id="oro">
           <small>Precio del oro hoy</small>

@@ -1,9 +1,12 @@
 // 📁 RUTA: src/app/t/[slug]/CatalogoPublico.tsx   (REEMPLAZA TODO EL ARCHIVO)
-// Optimizado: fotos en WebP/AVIF al tamaño justo (optimizador de Next) y el diseñador "Arma tu manilla"
+// Catálogo en ANILLO 3D: tarjetas de vidrio que giran sin parar (web y móvil), fondo terciopelo.webp
+// e iconos lucide-react. Fotos en WebP/AVIF (optimizador de Next) y el diseñador "Arma tu manilla"
 // se descarga solo cuando el cliente abre esa pestaña.
+// 🖼️ IMAGEN: coloca terciopelo2.webp en  /public/terciopelo2.webp  (si está en otra ruta, cambia FONDO_CATALOGO).
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ShoppingCart, Heart as HeartIcon, Check as CheckIcon, X, ChevronLeft, ChevronRight, Bookmark as BookmarkIcon } from 'lucide-react';
 import { rutaFoto } from '@/lib/foto-url';
 import dynamic from 'next/dynamic';
 import type { DatosMalla } from './SeccionesTaller';
@@ -37,11 +40,14 @@ const LS_CUPON = 'mw-cupon';
 const LS_ENVIO = 'mw-envio';
 const ID_MALLA = 'malla-personalizada';
 
+/** Imagen de fondo del catálogo (archivo en /public) */
+const FONDO_CATALOGO = '/terciopelo2.webp';
+
 /** Apartado ("Separar"): la pieza queda reservada entre 20 y 30 días */
 const DIAS_MIN = 20;
 const DIAS_MAX = 30;
 
-/** Carrusel automático: cada cuánto avanza y cuánto espera tras una interacción manual */
+/** Anillo: cuánto tarda en pasar de una tarjeta a la siguiente y cuánto espera tras una interacción manual */
 const AUTO_MS = 4500;
 const PAUSA_MANUAL_MS = 8000;
 
@@ -140,34 +146,17 @@ const fechaApartado = (dias: number) => {
   return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 };
 
-/* ---------- Iconos ---------- */
-const Cart = ({ s = 18 }: { s?: number }) => (
-  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M3 4h2.2l2.1 10.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.2" />
-    <circle cx="9.5" cy="19.2" r="1.4" /><circle cx="17" cy="19.2" r="1.4" />
-  </svg>
-);
+/* ---------- Iconos (lucide-react, con la misma API de antes) ---------- */
+const Cart = ({ s = 18 }: { s?: number }) => <ShoppingCart size={s} strokeWidth={1.7} aria-hidden />;
 const Heart = ({ on, s = 16 }: { on: boolean; s?: number }) => (
-  <svg width={s} height={s} viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
-    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-  </svg>
+  <HeartIcon size={s} strokeWidth={1.8} fill={on ? 'currentColor' : 'none'} aria-hidden />
 );
-const Check = ({ s = 18 }: { s?: number }) => (
-  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l4 4 10-10" /></svg>
-);
-const Close = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
-);
-const Chev = ({ dir }: { dir: 'l' | 'r' }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d={dir === 'l' ? 'm15 6-6 6 6 6' : 'm9 6 6 6-6 6'} />
-  </svg>
-);
-const Bookmark = ({ s = 16 }: { s?: number }) => (
-  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z" />
-  </svg>
-);
+const Check = ({ s = 18 }: { s?: number }) => <CheckIcon size={s} strokeWidth={2.2} aria-hidden />;
+const Close = () => <X size={18} strokeWidth={1.8} aria-hidden />;
+const Chev = ({ dir }: { dir: 'l' | 'r' }) => (dir === 'l'
+  ? <ChevronLeft size={16} strokeWidth={2} aria-hidden />
+  : <ChevronRight size={16} strokeWidth={2} aria-hidden />);
+const Bookmark = ({ s = 16 }: { s?: number }) => <BookmarkIcon size={s} strokeWidth={1.8} aria-hidden />;
 
 /* ---------- Icono del carrito para la cabecera (lo usa page.tsx). Es el ÚNICO botón del carrito. ---------- */
 export function CarritoHeader() {
@@ -228,21 +217,46 @@ function useEsMovil() {
   return movil;
 }
 
-/* ═════════════ RUEDA: disco con título y categorías + fotos en anillo que giran ═════════════ */
-type Geo = { w: number; h: number; cx: number; r1: number; r2: number; paso: number; hueco: number };
-/** Medidas del anillo (r1 = radio del disco, r2 = radio exterior, paso = grados por foto) */
-const GEO_WEB: Geo = { w: 1180, h: 700, cx: 40, r1: 330, r2: 690, paso: 38, hueco: 12 };
-const GEO_MOVIL: Geo = { w: 400, h: 580, cx: -35, r1: 210, r2: 445, paso: 40, hueco: 8 };
+/* ═════════════ ANILLO 3D: tarjetas de vidrio que giran continuo ═════════════
+   El anillo tiene M tarjetas fijas. Cada tarjeta muestra la pieza que le toca según cuál va al frente;
+   las piezas se reciclan por detrás del anillo (ahí no se ven), así funciona con 3 o con 300 piezas.
+   El giro se pinta directo en el DOM (sin re-renderizar React en cada cuadro). */
+const M = 10;                 // tarjetas del anillo
+const PASO = 360 / M;         // grados entre tarjetas
+const ESPACIO = 1.12;         // separación entre tarjetas (1 = pegadas)
+type Dim = { w: number; h: number; alto: number; persp: number; px: number };
+const DIM_WEB: Dim = { w: 230, h: 320, alto: 420, persp: 1300, px: 0.3 };
+const DIM_MOVIL: Dim = { w: 150, h: 215, alto: 300, persp: 850, px: 0.45 };   // px = grados por píxel arrastrado
+const radioAnillo = (w: number) => (w / 2) / Math.tan(Math.PI / M) * ESPACIO;
 
-/** Forma de un segmento del anillo centrado en el ángulo "a" */
-function segmento(g: Geo, a: number) {
-  const rad = Math.PI / 180;
-  const P = (r: number, d: number) => [g.cx + r * Math.cos(d * rad), g.h / 2 + r * Math.sin(d * rad)];
-  const medio = (r: number) => g.paso / 2 - Math.asin(g.hueco / 2 / r) / rad;
-  const A = P(g.r1, a - medio(g.r1)), B = P(g.r2, a - medio(g.r2)), C = P(g.r2, a + medio(g.r2)), D = P(g.r1, a + medio(g.r1));
-  const m = P((g.r1 + g.r2) / 2, a);
-  const lado = 2.08 * Math.max(...[A, B, C, D, P(g.r1, a), P(g.r2, a)].map((q) => Math.max(Math.abs(q[0] - m[0]), Math.abs(q[1] - m[1]))));
-  return { d: `M${A}L${B}A${g.r2} ${g.r2} 0 0 1 ${C}L${D}A${g.r1} ${g.r1} 0 0 0 ${A}Z`, m, lado };
+/** Transformación y opacidad de la tarjeta j cuando el anillo está girado "rot" grados */
+function estiloTarjeta(j: number, rot: number, r: number) {
+  const rel = mod(j * PASO + rot + 180, 360) - 180;       // ángulo respecto al frente (−180…180)
+  const a = Math.abs(rel);
+  const op = a >= 100 ? 0 : 1 - Math.pow(a / 100, 1.6);
+  const sc = 1 + 0.07 * Math.max(0, 1 - a / PASO);
+  return { op, front: a < PASO / 2, transform: `rotateY(${j * PASO}deg) translateZ(${r}px) scale(${sc})` };
+}
+
+type Fotos = ReturnType<typeof useFotos>;
+function Carta({ p, fotos }: { p: PrendaP; fotos: Fotos }) {
+  const f = portada(p);
+  const v = varianteInicial(p);
+  return (
+    <>
+      {f
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={fotos.url(f, 640)} alt="" draggable={false} decoding="async" onError={() => fotos.falla(f)} />
+        : <svg className="rd-gema" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.6" aria-hidden>
+            <path d="M6 4h12l4 5-10 11L2 9zM2 9h20M9 4l-2 5 5 11 5-11-2-5" />
+          </svg>}
+      <div className="rd-carta-txt">
+        <small>{etiquetaCat(p.categoria)}</small>
+        <b>{p.nombre}</b>
+        <span>{v.stock <= 0 ? 'Agotado' : cop(v.precio)}</span>
+      </div>
+    </>
+  );
 }
 
 type PropsRueda = {
@@ -253,53 +267,86 @@ type PropsRueda = {
 
 function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLike, onAdd }: PropsRueda) {
   const movil = useEsMovil();
-  const g = movil ? GEO_MOVIL : GEO_WEB;
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const d = movil ? DIM_MOVIL : DIM_WEB;
+  const r = radioAnillo(d.w);
   const fotos = useFotos();
   const n = lista.length;
-  const circular = n >= 5;                       // con 5 o más piezas la rueda gira sin fin
-  const inicio = circular ? 0 : Math.floor((n - 1) / 2);
+  const anillo = n >= 3;                         // con 1 o 2 piezas no hay anillo: se muestran en fila
 
-  const [pos, setPos] = useState(inicio);
-  const auto = true; 
-  const posRef = useRef(inicio);
-  const destino = useRef(inicio);
-  const raf = useRef(0);
+  const [frontK, setFrontK] = useState(0);       // posición entera que está al frente
+  const [fijo, setFijo] = useState(0);           // pieza elegida cuando no hay anillo
+
+  const rot = useRef(0);                         // giro actual del anillo (grados)
+  const meta = useRef<number | null>(null);      // giro al que se dirige (clic, flechas, soltar arrastre)
+  const frontRef = useRef(0);
+  const rRef = useRef(r);
+  const quietoRef = useRef(quieto);
+  const visibleRef = useRef(true);
   const caja = useRef<HTMLDivElement>(null);
+  const aro = useRef<HTMLDivElement>(null);
+  const cartas = useRef<(HTMLDivElement | null)[]>([]);
   const encima = useRef(false);
   const pausaHasta = useRef(0);
-  const arrastre = useRef<{ x: number; y: number; pos: number; movio: boolean } | null>(null);
+  const arrastre = useRef<{ x: number; rot: number; movio: boolean; t: number; v: number } | null>(null);
   const ignorarClic = useRef(false);
 
-  const limitar = useCallback((v: number) => (circular ? v : Math.max(0, Math.min(n - 1, v))), [circular, n]);
-  const poner = (v: number) => { posRef.current = v; setPos(v); };
+  useEffect(() => { quietoRef.current = quieto; }, [quieto]);
 
-  const girarA = useCallback((meta: number) => {
-    cancelAnimationFrame(raf.current);
-    const fin = limitar(meta);
-    destino.current = fin;
-    const de = posRef.current;
-    if (sinMovimiento()) return poner(fin);
-    const t0 = performance.now();
+  /** Pinta el anillo y cada tarjeta directo en el DOM */
+  const pintar = useCallback(() => {
+    const rr = rRef.current;
+    if (aro.current) aro.current.style.transform = `translateZ(${-rr}px) rotateY(${rot.current}deg)`;
+    cartas.current.forEach((el, j) => {
+      if (!el) return;
+      const e = estiloTarjeta(j, rot.current, rr);
+      el.style.transform = e.transform;
+      el.style.opacity = String(e.op);
+      el.style.pointerEvents = e.op < 0.08 ? 'none' : 'auto';
+      el.dataset.f = e.front ? '1' : '';
+    });
+    const k = Math.round(-rot.current / PASO);
+    if (k !== frontRef.current) { frontRef.current = k; setFrontK(k); }
+  }, []);
+
+  useEffect(() => { rRef.current = r; if (anillo) pintar(); }, [r, anillo, pintar]);
+
+  /* Solo gira cuando la rueda está en pantalla */
+  useEffect(() => {
+    const el = caja.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([en]) => { visibleRef.current = en.isIntersecting; });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  /* Bucle de animación: giro continuo + ir hacia la meta con suavidad */
+  useEffect(() => {
+    if (!anillo) return;
+    const reducido = sinMovimiento();
+    let raf = 0;
+    let ultimo = performance.now();
+    let previo = NaN;
     const f = (t: number) => {
-      const k = Math.max(0, Math.min(1, (t - t0) / 700));
-      poner(de + (fin - de) * (1 - Math.pow(1 - k, 3)));
-      if (k < 1) raf.current = requestAnimationFrame(f);
+      const dt = Math.min(64, t - ultimo);
+      ultimo = t;
+      if (!arrastre.current) {
+        if (meta.current !== null) {
+          const dif = meta.current - rot.current;
+          if (reducido || Math.abs(dif) < 0.04) { rot.current = meta.current; meta.current = null; }
+          else rot.current += dif * (1 - Math.exp(-dt / 110));
+        } else if (!reducido && !quietoRef.current && !encima.current && visibleRef.current && !document.hidden && Date.now() >= pausaHasta.current) {
+          rot.current -= (dt * PASO) / AUTO_MS;            // giro continuo, una tarjeta cada AUTO_MS
+        }
+      }
+      if (rot.current !== previo) { previo = rot.current; pintar(); }
+      raf = requestAnimationFrame(f);
     };
-    raf.current = requestAnimationFrame(f);
-  }, [limitar]);
+    pintar();
+    raf = requestAnimationFrame(f);
+    return () => cancelAnimationFrame(raf);
+  }, [anillo, pintar]);
 
-  const mover = (d: number) => {
-    pausaHasta.current = Date.now() + PAUSA_MANUAL_MS;
-    const sig = destino.current + d;
-    girarA(!circular && (sig > n - 1 || sig < 0) ? mod(sig, n) : sig);
-  };
-
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
-
-  /* Precarga y decodifica las fotos del anillo apenas aparece la rueda.
-     Antes cada segmento pedía su foto recién al entrar girando (y el optimizador tarda en el primer pedido),
-     por eso se veían huecos en blanco. Misma URL y ancho que usa el <image> del anillo. */
+  /* Precarga y decodifica las fotos del anillo apenas aparece, para que no se vean huecos al girar */
   const idsLista = lista.map((x) => x.id).join('|');
   useEffect(() => {
     const vistos = new Set<string>();
@@ -312,53 +359,52 @@ function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLik
       const im = new Image();
       im.decoding = 'async';
       im.src = u;
-      im.decode?.().catch(() => { /* si falla, el <image> lo reintenta */ });
+      im.decode?.().catch(() => { /* si falla, el <img> lo reintenta */ });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsLista]);
 
-  /* Giro automático (se detiene al pasar el mouse, al tocar, con una ventana abierta o fuera de pantalla) */
-  useEffect(() => {
-    if (!auto || quieto || n < 2 || sinMovimiento()) return;
-    const t = window.setInterval(() => {
-      const r = caja.current?.getBoundingClientRect();
-      if (!r || r.bottom < 80 || r.top > window.innerHeight - 80) return;
-      if (document.hidden || encima.current || arrastre.current || Date.now() < pausaHasta.current) return;
-      const sig = destino.current + 1;
-      girarA(!circular && sig > n - 1 ? 0 : sig);
-    }, AUTO_MS);
-    return () => window.clearInterval(t);
-  }, [auto, quieto, n, circular, girarA]);
+  const pausar = () => { pausaHasta.current = Date.now() + PAUSA_MANUAL_MS; };
 
-  /* Arrastrar: con el dedo de lado a lado (arriba/abajo sigue desplazando la página); con mouse en cualquier sentido */
+  /** Gira d tarjetas (1 = siguiente, −1 = anterior) */
+  const mover = (dir: number) => {
+    if (!anillo) { setFijo((i) => mod(i + dir, n)); return; }
+    pausar();
+    const base = meta.current !== null ? meta.current : rot.current;
+    meta.current = -(Math.round(-base / PASO) + dir) * PASO;
+  };
+  /** Lleva la tarjeta en la posición k al frente */
+  const irA = (k: number) => { pausar(); meta.current = -k * PASO; };
+
+  /* Arrastrar: con el dedo de lado a lado (arriba/abajo sigue desplazando la página) */
   const soltar = () => {
     const a = arrastre.current;
     arrastre.current = null;
-    if (!a) return;
-    if (!a.movio) return girarA(Math.round(posRef.current));   // un toque sin arrastrar: queda centrado
+    if (!a || !a.movio) return;
     ignorarClic.current = true;
     window.setTimeout(() => { ignorarClic.current = false; }, 80);
-    const delta = posRef.current - a.pos;
-    girarA(Math.abs(delta) > 0.15 && Math.abs(delta) < 0.5 ? Math.round(a.pos) + Math.sign(delta) : Math.round(posRef.current));
+    meta.current = Math.round((rot.current + a.v * 180) / PASO) * PASO;   // inercia corta y encaja en una tarjeta
   };
 
-  const actual = mod(Math.round(pos), n);
+  const actual = anillo ? mod(frontK, n) : Math.min(fijo, n - 1);
   const pieza = lista[actual];
   const v = varianteInicial(pieza);
-  const centro = Math.round(pos);
-  const slots = Array.from({ length: 9 }, (_, i) => centro - 4 + i).filter((k) => Math.abs((k - pos) * g.paso) < 135);
 
   const info = (
     <div className="rd-info" aria-live="off">
-      <small>{categoria} · {actual + 1} de {n}</small>
-      <div className="rd-info-txt" key={pieza.id}>
-        <h4>{pieza.nombre}</h4>
-        <b>{cop(v.precio)}</b>
-        <span>
-          {[pieza.quilate && `Oro ${pieza.quilate}K`, v.peso && `${v.peso} g`,
-            pieza.variantes.length > 1 && `${pieza.variantes.length} tamaños`].filter(Boolean).join(' · ')}
-        </span>
-        {v.stock <= 0 && <em>Agotado</em>}
+      <div className="rd-info-fila">
+        <button type="button" className="rd-flecha" aria-label="Pieza anterior" onClick={() => mover(-1)} disabled={n < 2}><Chev dir="l" /></button>
+        <div className="rd-info-txt" key={pieza.id}>
+          <small>{categoria} · {actual + 1} de {n}</small>
+          <h4>{pieza.nombre}</h4>
+          <b>{cop(v.precio)}</b>
+          <span>
+            {[pieza.quilate && `Oro ${pieza.quilate}K`, v.peso && `${v.peso} g`,
+              pieza.variantes.length > 1 && `${pieza.variantes.length} tamaños`].filter(Boolean).join(' · ')}
+          </span>
+          {v.stock <= 0 && <em>Agotado</em>}
+        </div>
+        <button type="button" className="rd-flecha" aria-label="Pieza siguiente" onClick={() => mover(1)} disabled={n < 2}><Chev dir="r" /></button>
       </div>
       <div className="rd-botones">
         <button type="button" className="rd-ver" onClick={() => onAbrir(pieza)}>Ver detalle</button>
@@ -369,7 +415,6 @@ function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLik
           <Heart on={likes.includes(pieza.id)} s={18} />{(conteos[pieza.id] ?? 0) > 0 && <i>{conteos[pieza.id]}</i>}
         </button>
       </div>
-     
     </div>
   );
 
@@ -377,74 +422,76 @@ function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLik
     <div className="rd" ref={caja}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') encima.current = true; }}
       onPointerLeave={() => { encima.current = false; }}>
-      <div className={`rd-escena${movil ? ' movil' : ''}`} style={{ aspectRatio: `${g.w} / ${g.h}` }}>
-        <svg className="rd-svg" viewBox={`0 0 ${g.w} ${g.h}`} role="group" tabIndex={0}
-          aria-label={`Piezas de ${categoria}. Usa las flechas del teclado para girar.`}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); mover(1); }
-            if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); mover(-1); }
-            if (e.key === 'Enter') onAbrir(pieza);
-          }}
-          onPointerDown={(e) => {
-            if (e.button !== 0) return;
-            cancelAnimationFrame(raf.current);
-            pausaHasta.current = Date.now() + PAUSA_MANUAL_MS;
-            arrastre.current = { x: e.clientX, y: e.clientY, pos: posRef.current, movio: false };
-          }}
-          onPointerMove={(e) => {
-            const a = arrastre.current;
-            if (!a || n < 2) return;
-            const dx = e.clientX - a.x, dy = e.clientY - a.y;
-            const d = e.pointerType === 'touch' || Math.abs(dx) > Math.abs(dy) ? dx : dy;
-            if (!a.movio) {
-              if (Math.abs(d) < 8) return;
-              a.movio = true;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }
-            const v2 = limitar(a.pos - d / (movil ? 130 : 190));
-            destino.current = v2;
-            poner(v2);
-          }}
-          onPointerUp={soltar} onPointerCancel={soltar}
-          onPointerLeave={() => { if (arrastre.current && !arrastre.current.movio) { arrastre.current = null; girarA(Math.round(posRef.current)); } }}>
-
-          <circle className="rd-aro" cx={g.cx} cy={g.h / 2} r={g.r1 - (movil ? 6 : 12)} />
-          <circle className="rd-aro puntos" cx={g.cx} cy={g.h / 2} r={g.r1 - (movil ? 12 : 24)} style={{ strokeDashoffset: pos * 60 }} />
-
-          {slots.map((k) => {
-            const s = segmento(g, (k - pos) * g.paso);
-            const p = circular || (k >= 0 && k < n) ? lista[mod(k, n)] : null;
-            const f = p ? portada(p) : '';
-            const lejos = Math.min(1, Math.abs(k - pos));
-            const clip = `${uid}s${k + 1000}`;
-            return (
-              <g key={k} className={p ? 'rd-seg' : 'rd-seg vacio'}
-                {...(p ? {
-                  role: 'button', 'aria-label': `Ver ${p.nombre}`,
-                  onClick: () => { if (ignorarClic.current) return; girarA(k); onAbrir(p); },
-                } : {})}>
-                <clipPath id={clip}><path d={s.d} /></clipPath>
-                <path d={s.d} className="rd-fondo" />
-                <g clipPath={`url(#${clip})`}>
-                  {f ? (
-                    <image className="rd-img" href={fotos.url(f)} x={s.m[0] - s.lado / 2} y={s.m[1] - s.lado / 2}
-                      width={s.lado} height={s.lado} preserveAspectRatio="xMidYMid slice" onError={() => fotos.falla(f)} />
-                  ) : (
-                    <path className="rd-gema" transform={`translate(${s.m[0] - 24} ${s.m[1] - 24}) scale(2)`}
-                      d="M6 4h12l4 5-10 11L2 9zM2 9h20M9 4l-2 5 5 11 5-11-2-5" />
-                  )}
-                </g>
-                <path d={s.d} className="rd-sombra" style={{ opacity: lejos * 0.42 }} />
-                <path d={s.d} className="rd-borde" style={{ opacity: p ? 1 - lejos * 0.8 : 0.2 }} />
-              </g>
-            );
-          })}
-        </svg>
+      <div className="rd-escena">
         <div className="rd-disco">{disco}</div>
-        {!movil && info}
+
+        {anillo ? (
+          <div className="rd-stage" style={{ height: d.alto, perspective: d.persp }} role="group" tabIndex={0}
+            aria-label={`Piezas de ${categoria}. Usa las flechas del teclado para girar.`}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); mover(1); }
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); mover(-1); }
+              if (e.key === 'Enter') onAbrir(pieza);
+            }}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              meta.current = null;
+              pausar();
+              arrastre.current = { x: e.clientX, rot: rot.current, movio: false, t: performance.now(), v: 0 };
+            }}
+            onPointerMove={(e) => {
+              const a = arrastre.current;
+              if (!a) return;
+              const dx = e.clientX - a.x;
+              if (!a.movio) {
+                if (Math.abs(dx) < 8) return;
+                a.movio = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }
+              const antes = rot.current;
+              rot.current = a.rot + dx * d.px;
+              const ahora = performance.now();
+              const dt = Math.max(1, ahora - a.t);
+              a.v = a.v * 0.6 + ((rot.current - antes) / dt) * 0.4;   // velocidad suavizada (grados por ms)
+              a.t = ahora;
+            }}
+            onPointerUp={soltar} onPointerCancel={soltar}
+            onPointerLeave={() => { if (arrastre.current && !arrastre.current.movio) arrastre.current = null; }}>
+            <span className="rd-base" aria-hidden />
+            <div className="rd-aro3d" ref={aro}>
+              {Array.from({ length: M }, (_, j) => {
+                const k = j + M * Math.round((frontK - j) / M);   // posición entera que ocupa esta tarjeta
+                const p = lista[mod(k, n)];
+                const e0 = estiloTarjeta(j, 0, r);
+                return (
+                  <div key={j} ref={(el) => { cartas.current[j] = el; }} className="rd-carta" role="button" aria-label={`Ver ${p.nombre}`}
+                    style={{ width: d.w, height: d.h, marginLeft: -d.w / 2, marginTop: -d.h / 2, transform: e0.transform, opacity: e0.op }}
+                    onClick={() => {
+                      if (ignorarClic.current) return;
+                      if (k === frontRef.current) onAbrir(p); else irA(k);
+                    }}>
+                    <Carta p={p} fotos={fotos} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="rd-stage rd-fila" style={{ height: d.alto }}>
+            <span className="rd-base" aria-hidden />
+            {lista.map((p, i) => (
+              <div key={p.id} className="rd-carta est" role="button" aria-label={`Ver ${p.nombre}`} data-f={i === actual ? '1' : ''}
+                style={{ width: d.w, height: d.h }}
+                onClick={() => (i === actual ? onAbrir(p) : setFijo(i))}>
+                <Carta p={p} fotos={fotos} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {info}
+        {movil && n > 1 && <p className="rd-pista">Desliza hacia los lados para girar · toca una pieza para verla</p>}
       </div>
-      {movil && info}
-      {movil && n > 1 && <p className="rd-pista">Desliza hacia los lados para girar · toca una pieza para verla</p>}
     </div>
   );
 }
@@ -1196,63 +1243,80 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         .rd-ancla { display: block; height: 0; scroll-margin-top: 90px; }
         .rd-malla { padding: 18px 14px; border-radius: 20px; background: #eceeec; color: var(--tx); }
 
-        /* ══ RUEDA DEL CATÁLOGO ══ */
-        .rd { position: relative; width: 100%; max-width: max(860px, min(1180px, calc((100vh - 130px) * 1.685))); margin: 0 auto; color: #ece7d4; }
-        .rd-escena { position: relative; width: 100%; overflow: hidden; container-type: inline-size; border-radius: 24px; border: 1px solid rgba(224,183,63,.22);
-          background: radial-gradient(ellipse 45% 70% at 82% 50%, rgba(15,95,59,.38), transparent 75%), #08110d; box-shadow: 0 30px 70px rgba(0,0,0,.45); }
-        .rd-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; outline: none; }
-        .rd-svg:active { cursor: grabbing; }
-        .rd-svg:focus-visible { outline: 2px solid #e0b73f; outline-offset: -3px; border-radius: 24px; }
-        .rd-aro { fill: none; stroke: rgba(224,183,63,.28); stroke-width: 1; pointer-events: none; }
-        .rd-aro.puntos { stroke: rgba(224,183,63,.45); stroke-dasharray: 2 13; stroke-width: 2; stroke-linecap: round; }
+        /* ══ CATÁLOGO EN ANILLO 3D (fondo terciopelo) ══ */
+        .rd { position: relative; width: 100%; max-width: 1180px; margin: 0 auto; color: #ece7d4; }
+        .rd-escena { position: relative; width: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 30px 20px 26px; border-radius: 24px; border: 1px solid rgba(224,183,63,.28); box-shadow: 0 30px 70px rgba(0,0,0,.45);
+          background:
+            linear-gradient(180deg, rgba(3,10,6,.58) 0%, rgba(3,10,6,.18) 42%, rgba(3,10,6,.72) 100%),
+            url('${FONDO_CATALOGO}') center / cover no-repeat,
+            #08110d; }
         /* Toques inmediatos en celular (sin la espera de doble toque) */
         button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-        .rd-seg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        .rd-seg.vacio { cursor: default; }
-        .rd-fondo { fill: #12241b; stroke: none; }
-        .rd-img { transform-box: fill-box; transform-origin: center; transition: transform .6s cubic-bezier(.2,.7,.2,1); -webkit-user-drag: none; }
-        .rd-seg:hover .rd-img { transform: scale(1.07); }
-        .rd-gema { fill: none; stroke: rgba(240,214,128,.25); stroke-width: 1; }
-        .rd-sombra { fill: #030a07; stroke: none; pointer-events: none; }
-        .rd-borde { fill: none; stroke: #e0b73f; stroke-width: 1.4; pointer-events: none; }
 
-        /* Texto dentro del disco */
-        .rd-disco { position: absolute; left: 2.6%; top: 50%; transform: translateY(-50%); width: 20.5%; max-height: 90%; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
-        .rd-disco > * { pointer-events: auto; }
-        .rd-logo { width: clamp(48px, 6cqw, 70px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1.5px solid #e0b73f; flex: 0 0 auto; }
-        .rd-raya { width: 70%; height: 1px; flex: 0 0 auto; margin: clamp(8px, 1.4cqw, 18px) 0; background: linear-gradient(90deg, transparent, #e0b73f, transparent); }
-        .rd-disco h3 { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300; font-size: clamp(22px, 2.9cqw, 34px); letter-spacing: .14em; margin-right: -.14em; text-transform: uppercase; color: #fbf6e6; line-height: 1.1; }
-        .rd-disco > small { margin-top: 6px; font-family: var(--serif), Georgia, serif; font-variant: small-caps; font-size: clamp(13px, 1.5cqw, 18px); letter-spacing: .08em; color: #e9c552; }
-        .rd-cats { list-style: none; margin: 0; padding: 0 2px; width: 100%; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(224,183,63,.4) transparent; }
-        .rd-cats button { position: relative; width: 100%; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: clamp(5px, .7cqw, 8px) 4px; border: 0; background: none; cursor: pointer; font-family: var(--serif), Georgia, serif; font-size: clamp(14px, 1.45cqw, 17px); line-height: 1.2; color: #aebdb3; transition: color .2s; }
-        .rd-cats button sup { font: 600 9.5px/1 system-ui, sans-serif; color: #6f8277; }
-        .rd-cats button:hover { color: #fbf6e6; }
-        .rd-cats button[aria-pressed="true"] { color: #f0d680; }
-        .rd-cats button[aria-pressed="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 1px; height: 1px; background: #e0b73f; }
-        .rd-contacto { margin-top: clamp(10px, 1.4cqw, 18px); font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: #8fa397 !important; flex: 0 0 auto; }
+        /* Encabezado: logo, título y categorías */
+        .rd-disco { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; }
+        .rd-logo { width: 58px; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1.5px solid #e0b73f; flex: 0 0 auto; }
+        .rd-raya { width: 120px; max-width: 40%; height: 1px; flex: 0 0 auto; margin: 12px 0; background: linear-gradient(90deg, transparent, #e0b73f, transparent); }
+        .rd-disco h3 { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300; font-size: clamp(24px, 3.4vw, 38px); letter-spacing: .16em; margin-right: -.16em; text-transform: uppercase; color: #fbf6e6; line-height: 1.1; }
+        .rd-disco > small { margin-top: 6px; font-family: var(--serif), Georgia, serif; font-variant: small-caps; font-size: clamp(14px, 1.6vw, 18px); letter-spacing: .08em; color: #e9c552; }
+        .rd-cats { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+        .rd-cats button { display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 16px; border-radius: 999px; cursor: pointer; font-family: var(--serif), Georgia, serif; font-size: 15px; line-height: 1.2; color: #d8e0da;
+          background: rgba(255,255,255,.07); border: 1px solid rgba(224,183,63,.32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: color .2s, background .2s, border-color .2s; }
+        .rd-cats button sup { font: 600 9.5px/1 system-ui, sans-serif; color: #9fb1a5; }
+        .rd-cats button:hover { color: #fbf6e6; border-color: rgba(240,214,128,.7); }
+        .rd-cats button[aria-pressed="true"] { color: #1a1405; background: linear-gradient(135deg, #f0d680, #e0b73f 55%, #b08d3c); border-color: transparent; }
+        .rd-cats button[aria-pressed="true"] sup { color: #4b3b0b; }
+        .rd-contacto { margin-top: 12px; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: #aebdb3 !important; }
         .rd-contacto:hover { color: #f0d680 !important; }
 
-        /* Datos de la pieza que está al centro */
-        .rd-escena .rd-info { position: absolute; left: 63.5%; right: 3%; top: 50%; transform: translateY(-50%); }
-        .rd-info { display: flex; flex-direction: column; gap: 14px; }
-        .rd-info > small { font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; color: #e0b73f; }
-        .rd-info-txt { display: grid; gap: 8px; animation: rd-entra .45s ease both; }
-        @keyframes rd-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-        .rd-info h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(20px, 2.8cqw, 34px); line-height: 1.15; color: #fbf6e6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-        .rd-info-txt > b { font: 700 clamp(19px, 2.3cqw, 28px)/1.2 system-ui, sans-serif; color: #f0d680; font-variant-numeric: lining-nums tabular-nums; }
-        .rd-info-txt > span { font-size: 13px; color: #9fb1a5; }
+        /* Escenario 3D */
+        .rd-stage { position: relative; z-index: 1; width: 100%; overflow: visible; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; outline: none; }
+        .rd-stage:active { cursor: grabbing; }
+        .rd-stage:focus-visible { outline: 2px solid #e0b73f; outline-offset: 2px; border-radius: 18px; }
+        .rd-aro3d { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+        .rd-base { position: absolute; left: 50%; bottom: 4px; width: min(74%, 620px); height: 40px; transform: translateX(-50%); border-radius: 50%; pointer-events: none;
+          background: radial-gradient(ellipse at center, rgba(240,214,128,.38), rgba(240,214,128,.08) 55%, transparent 72%); border-bottom: 2px solid rgba(240,214,128,.45); box-shadow: 0 10px 40px rgba(224,183,63,.25); }
+
+        /* Tarjetas de vidrio */
+        .rd-carta { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22px; cursor: pointer; will-change: transform, opacity; -webkit-backface-visibility: hidden; backface-visibility: hidden;
+          background: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.05)); border: 1px solid rgba(255,255,255,.3);
+          box-shadow: 0 24px 50px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35); transition: border-color .35s, box-shadow .35s; }
+        .rd-carta[data-f="1"] { border-color: rgba(240,214,128,.85); box-shadow: 0 28px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(240,214,128,.45), 0 0 44px rgba(224,183,63,.28), inset 0 1px 0 rgba(255,255,255,.4); }
+        .rd-carta img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+        .rd-carta .rd-gema { width: 55%; height: 100%; margin: 0 auto; display: block; color: rgba(240,214,128,.35); }
+        .rd-carta::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+          background: linear-gradient(118deg, rgba(255,255,255,.22) 0%, transparent 38%); }
+        .rd-carta-txt { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 3px; padding: 44px 14px 14px; text-align: left;
+          background: linear-gradient(180deg, transparent, rgba(3,9,6,.55) 45%, rgba(3,9,6,.88)); }
+        .rd-carta-txt small { font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: #e9c552; }
+        .rd-carta-txt b { font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 16px; line-height: 1.2; color: #fbf6e6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .rd-carta-txt span { font: 700 13.5px/1.2 system-ui, sans-serif; color: #f0d680; font-variant-numeric: lining-nums tabular-nums; }
+        /* 1 o 2 piezas: sin anillo, en fila */
+        .rd-fila { display: flex; align-items: center; justify-content: center; gap: 18px; }
+        .rd-carta.est { position: relative; flex: 0 0 auto; opacity: .75; transform: scale(.94); }
+        .rd-carta.est[data-f="1"] { opacity: 1; transform: scale(1.04); }
+
+        /* Panel de vidrio con los datos de la pieza al frente */
+        .rd-info { position: relative; z-index: 3; width: min(600px, 100%); margin: 6px auto 0; display: grid; gap: 12px; padding: 16px 18px; border-radius: 24px; text-align: center;
+          background: rgba(10,22,16,.5); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 18px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); }
+        .rd-info-fila { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; gap: 10px; }
+        .rd-flecha { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: #f0d680; background: rgba(255,255,255,.06); border: 1px solid rgba(224,183,63,.4); }
+        .rd-flecha:hover:not(:disabled) { background: rgba(224,183,63,.2); }
+        .rd-flecha:disabled { opacity: .3; cursor: not-allowed; }
+        .rd-info-txt { display: grid; gap: 6px; justify-items: center; animation: rd-entra .45s ease both; }
+        @keyframes rd-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        .rd-info-txt > small { font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; color: #e0b73f; }
+        .rd-info h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(19px, 2.4vw, 27px); line-height: 1.15; color: #fbf6e6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .rd-info-txt > b { font: 700 clamp(18px, 2vw, 24px)/1.2 system-ui, sans-serif; color: #f0d680; font-variant-numeric: lining-nums tabular-nums; }
+        .rd-info-txt > span { font-size: 13px; color: #b4c4ba; }
         .rd-info-txt > em { font-style: normal; font-size: 12px; color: #ff8a80; }
-        .rd-botones { display: flex; gap: 8px; }
-        .rd-ver { flex: 1; min-height: 46px; border: 0; border-radius: 10px; cursor: pointer; font: 700 11.5px/1 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #1a1405; background: linear-gradient(135deg, #f0d680, #e0b73f 55%, #b08d3c); }
+        .rd-botones { display: flex; gap: 8px; max-width: 420px; width: 100%; margin: 0 auto; }
+        .rd-ver { flex: 1; min-height: 46px; border: 0; border-radius: 12px; cursor: pointer; font: 700 11.5px/1 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #1a1405; background: linear-gradient(135deg, #f0d680, #e0b73f 55%, #b08d3c); }
         .rd-ver:hover { filter: brightness(1.08); }
-        .rd-icono { position: relative; flex: 0 0 46px; height: 46px; display: grid; place-items: center; border-radius: 10px; cursor: pointer; color: #f0d680; background: rgba(255,255,255,.04); border: 1px solid rgba(224,183,63,.45); }
+        .rd-icono { position: relative; flex: 0 0 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; cursor: pointer; color: #f0d680; background: rgba(255,255,255,.06); border: 1px solid rgba(224,183,63,.45); }
         .rd-icono.on { color: #ff5d8f; } .rd-icono:disabled { opacity: .35; cursor: not-allowed; }
         .rd-icono i, .fx-redondos i { position: absolute; top: -6px; right: -5px; min-width: 17px; padding: 2px 4px; border-radius: 9px; font: 700 9.5px/1.3 system-ui, sans-serif; background: #e0b73f; color: #1a1405; }
-        .rd-giro { display: flex; align-items: center; gap: 10px; }
-        .rd-giro button { height: 40px; min-width: 40px; display: grid; place-items: center; border-radius: 999px; cursor: pointer; color: #f0d680; background: transparent; border: 1px solid rgba(224,183,63,.4); }
-        .rd-giro button:hover { background: rgba(224,183,63,.14); }
-        .rd-giro .rd-pausa { padding: 0 16px; font: 600 11px/1 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #aebdb3; }
-        .rd-pista { margin: 10px 0 0; text-align: center; font-size: 11.5px; color: #7f9086; }
+        .rd-pista { position: relative; z-index: 3; margin: 6px 0 0; text-align: center; font-size: 11.5px; color: #9fb1a5; }
 
         /* "Ver todas": cuadrícula */
         .rd-todas { display: flex; justify-content: center; margin-top: 20px; }
@@ -1265,20 +1329,21 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         .rd-grid span { padding: 0 10px; font-family: var(--serif), Georgia, serif; font-size: 14.5px; line-height: 1.25; }
         .rd-grid b { margin-top: auto; font: 700 15px/1.2 system-ui, sans-serif; color: #f0d680; }
 
-        /* Rueda en celular: misma composición, en vertical */
-        .rd-escena.movil { border-radius: 20px; }
-        .rd-escena.movil .rd-disco { left: 1.5%; width: 34%; }
-        .rd-escena.movil .rd-logo { width: 12cqw; }
-        .rd-escena.movil .rd-raya { margin: 2.6cqw 0; }
-        .rd-escena.movil .rd-disco h3 { font-size: 5.1cqw; letter-spacing: .1em; margin-right: -.1em; }
-        .rd-escena.movil .rd-disco > small { margin-top: 3px; font-size: max(11px, 3.4cqw); }
-        .rd-escena.movil .rd-cats { max-height: 62cqw; }
-        .rd-escena.movil .rd-cats button { padding: 1.7cqw 0; font-size: max(12.5px, 3.8cqw); gap: 3px; }
-        .rd-escena.movil .rd-contacto { display: none; }
-        .rd-escena.movil ~ .rd-info { align-items: center; text-align: center; padding: 18px 4px 0; gap: 12px; }
-        .rd-escena.movil ~ .rd-info .rd-info-txt { justify-items: center; }
-        .rd-escena.movil ~ .rd-info h4 { font-size: 21px; }
-        .rd-escena.movil ~ .rd-info .rd-botones { width: 100%; max-width: 360px; }
+        /* Anillo en celular: mismas partes, más compactas */
+        @media (max-width: 760px) {
+          .rd-escena { padding: 22px 8px 18px; border-radius: 20px; }
+          .rd-disco h3 { letter-spacing: .12em; margin-right: -.12em; }
+          .rd-cats button { padding: 7px 13px; font-size: 13.5px; }
+          .rd-contacto { display: none; }
+          .rd-carta { border-radius: 16px; }
+          .rd-carta-txt { padding: 34px 10px 10px; }
+          .rd-carta-txt b { font-size: 13.5px; }
+          .rd-carta-txt span { font-size: 12px; }
+          .rd-info { padding: 14px 10px; border-radius: 20px; }
+          .rd-info-fila { grid-template-columns: 38px minmax(0, 1fr) 38px; gap: 6px; }
+          .rd-flecha { width: 38px; height: 38px; }
+          .rd-fila { gap: 10px; }
+        }
 
         /* ══ FICHA DETALLADA ══ */
         .fx-back { position: fixed; inset: 0; z-index: 999; background: rgba(0,0,0,.82); }
@@ -1476,7 +1541,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         .sp-vence b { color: #6b5214; }
 
         @media (max-width: 600px) {
-          .rd-escena.movil { width: calc(100% + 16px); margin: 0 -8px; }
+          .rd-escena { width: calc(100% + 16px); margin: 0 -8px; }
           .rd-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
           .mc-tabs button { padding: 9px 16px; }
           .mc-dos { grid-template-columns: 1fr; }
@@ -1489,7 +1554,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         @keyframes mc-sp-sube { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
         @media (prefers-reduced-motion: reduce) {
           .mc-sp, .fx, .fx-foto img, .rd-info-txt { animation: none; }
-          .rd-img, .fx-foto img { transition: none; }
+          .fx-foto img { transition: none; }
         }
       `}</style>
 
