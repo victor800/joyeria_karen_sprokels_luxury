@@ -55,7 +55,7 @@ type Params = { params: Promise<{ slug: string }> };
 const MARCA = "Karen Sprockel's";
 /** Foto de terciopelo que está en /public (hero y pie). OJO: el nombre debe coincidir EXACTO con el archivo.
  *  Tu archivo se llama "terciopelo1.jpeg" (carpeta public). */
-const FOTO_TERCIOPELO = '/terciopelo1.jpeg';
+const FOTO_TERCIOPELO = '/terciopelo2.webp';
 /** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
 const HERO_VIDEO_MOVIL = '/sprokel-web.mp4';
@@ -797,26 +797,28 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx-vel { background: linear-gradient(180deg, rgba(2,8,5,.6) 0%, rgba(2,8,5,.25) 35%, rgba(2,8,5,.4) 65%, rgba(2,8,5,.92) 100%); }
 }
 
-.hx-giant { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
+.hx-giant { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
 .hx-giant span { display: block; white-space: nowrap;
-  background: linear-gradient(180deg, rgba(185,240,208,.78) 0%, rgba(80,165,118,.34) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px rgba(240,214,128,.80); }
+  background: linear-gradient(180deg, rgba(185,240,208,.62) 0%, rgba(80,165,118,.26) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px rgba(240,214,128,.70); }
 .hx-giant span:first-child { font-style: italic; font-weight: 400; }
 .hx-giant span + span { transform: translateX(6%); }
-/* "Luxury": mayúsculas muy espaciadas, dorado con brillo y filetes a los lados */
-.hx-giant .hx-lux { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 2vw, 34px); margin-top: clamp(14px, 2.2vw, 38px); padding-left: .85em; transform: translateX(6%);
+/* "Luxury": capa propia encima de la joya (así la Y no se pierde detrás del aro). Se coloca justo debajo de la palabra gigante */
+.hx-lux { position: absolute; z-index: 3; left: 0; right: 0; pointer-events: none; user-select: none;
+  top: calc(46% + 0.86 * clamp(84px, 15.5vw, 290px) + clamp(10px, 1.6vw, 28px));
+  display: flex; align-items: center; justify-content: center; gap: clamp(14px, 2vw, 34px); padding-left: .85em; transform: translateX(6%);
   font-family: ${sf}, system-ui, sans-serif; font-style: normal; font-weight: 500; font-size: clamp(14px, 2.3vw, 42px); line-height: 1; letter-spacing: .85em; text-transform: uppercase;
-  filter: drop-shadow(0 2px 14px rgba(0,0,0,.6)); }
-.hx-giant .hx-lux::before, .hx-giant .hx-lux::after { content: ""; flex: 0 0 auto; width: clamp(40px, 7vw, 130px); height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
-.hx-giant .hx-lux::after { background: linear-gradient(270deg, transparent, #f0d680); }
+  filter: drop-shadow(0 2px 14px rgba(0,0,0,.75)); }
+.hx-lux::before, .hx-lux::after { content: ""; flex: 0 0 auto; width: clamp(40px, 7vw, 130px); height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
+.hx-lux::after { background: linear-gradient(270deg, transparent, #f0d680); }
 
 .hx-luz { position: absolute; z-index: 0; left: 50%; top: 0; width: min(76vw, 980px); height: 100%; transform: translateX(-50%); pointer-events: none;
   background: conic-gradient(from 0deg at 50% 0%, transparent 0deg 154deg, rgba(255,244,199,.05) 168deg, rgba(255,244,199,.15) 180deg, rgba(255,244,199,.05) 192deg, transparent 206deg 360deg);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%); mask-image: linear-gradient(180deg, #000 0%, transparent 88%); filter: blur(10px); }
 
 .hx-video { opacity: 0; transition: opacity 1.6s ease; position: absolute; z-index: 1; left: 50%; top: -22%; height: 150%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
-  mix-blend-mode: screen; filter: contrast(1.3) saturate(1.15) brightness(1.4);
+  mix-blend-mode: screen; filter: contrast(1.3) saturate(1.12) brightness(1.25);
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
@@ -836,16 +838,16 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-tit { position: absolute; z-index: 3; left: clamp(24px, 6vw, 96px); top: 20%; max-width: 460px; }
 .hx-kick { display: inline-flex; align-items: center; gap: 14px; font-size: 11px; font-weight: 600; letter-spacing: .36em; text-transform: uppercase; color: var(--o3); }
 .hx-kick::before { content: ""; width: 38px; height: 1px; background: linear-gradient(90deg, transparent, var(--o3)); }
-.hx-tit h2 { margin: 18px 0 0; font-family: ${ff}, Georgia, serif; font-weight: 400; font-size: clamp(34px, 4vw, 60px);
+.hx-tit h2 { margin: 18px 0 0; font-family: ${ff}, Georgia, serif; font-weight: 400; font-size: clamp(30px, 3.3vw, 52px);
   line-height: 1.06; letter-spacing: .005em; color: #fbf6e6; text-shadow: 0 2px 26px rgba(0,0,0,.55); }
 .hx-tit::after { content: ""; display: block; width: 96px; height: 1px; margin-top: 24px; background: linear-gradient(90deg, var(--o3), rgba(240,214,128,0)); }
 
 /* Tarjetas de cristal */
 .hx-card { position: absolute; z-index: 3; border-radius: 24px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0,0,0,.4); }
-.hx-lema { left: clamp(24px, 6vw, 96px); bottom: auto; top: calc(20% + 230px); width: 300px; padding: 18px 22px; }
-.hx-lema p { margin: 0; font-family: ${ff}, Georgia, serif; font-style: italic; font-size: 16px; line-height: 1.55; color: #e6efe9; }
+.hx-lema { left: clamp(24px, 6vw, 96px); bottom: auto; top: calc(20% + 205px); width: 236px; padding: 16px 20px; }
+.hx-lema p { margin: 0; font-family: ${ff}, Georgia, serif; font-style: italic; font-size: 15px; line-height: 1.55; color: #e6efe9; }
 /* Precio del oro: ABAJO en la esquina, ya no tapa la palabra gigante */
-.hx-oro { right: clamp(110px, 11vw, 190px); bottom: 32px; width: 290px; padding: 14px 20px; scroll-margin-top: 68px; background: rgba(3,14,9,.55); }
+.hx-oro { right: clamp(80px, 7vw, 110px); bottom: 28px; width: 290px; padding: 14px 20px; scroll-margin-top: 68px; background: rgba(3,14,9,.55); }
 .hx-oro small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--o3); margin-bottom: 10px; }
 .hx-oro > div { display: flex; gap: 22px; }
 .hx-oro p { margin: 0; }
@@ -867,7 +869,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
     -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%); }
   .hx::before { background: linear-gradient(180deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.1) 30%, rgba(3,12,8,.15) 60%, rgba(3,12,8,.75) 100%); }
-  .hx-giant, .hx-luz { display: none; }
+  .hx-giant, .hx-luz, .hx-lux { display: none; }
   .hx-lema { display: block; left: 20px; right: 20px; width: auto; top: auto; bottom: 168px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
   .hx-lema p { font-size: 14.5px; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
   .hx-tit { left: 20px; right: 20px; top: 48px; max-width: none; text-align: center; }
@@ -1093,10 +1095,8 @@ export default async function TiendaPublica({ params }: Params) {
       <section className="hx" id="inicio">
         <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={85} aria-hidden />
         <div className="hx-vel" aria-hidden />
-        <div className="hx-giant" aria-hidden>
-          {PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}
-          {PALABRA_LUX && <b className="hx-lux mw-oroTxt">{PALABRA_LUX}</b>}
-        </div>
+        <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
+        {PALABRA_LUX && <div className="hx-lux mw-oroTxt" aria-hidden>{PALABRA_LUX}</div>}
         <div className="hx-luz" aria-hidden />
 
         <div className="hx-tit">
