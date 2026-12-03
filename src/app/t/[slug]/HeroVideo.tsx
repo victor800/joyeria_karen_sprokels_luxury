@@ -3,8 +3,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-/** `src` = un video · `srcs` = varios, uno tras otro · `srcsMovil` = videos para pantallas ≤ movilHasta px.
-    En celular (srcsMovil) se usa SOLO el primero. `className` = estilos del hero (por defecto 'hv'). */
+/** `src` = un video · `srcs` = varios, uno tras otro · `srcsMovil` = opcional, solo si otra sección quiere un video distinto en celular.
+    `velocidad`: 1 = normal, 0.75 = más lento. */
 type Props = {
   src?: string;
   srcs?: string[];
@@ -12,20 +12,22 @@ type Props = {
   movilHasta?: number;
   poster?: string;
   className?: string;
-  /** Duración del fundido de entrada (ms) */
   fundidoMs?: number;
+  velocidad?: number;
 };
 type Conexion = { saveData?: boolean; effectiveType?: string };
 
 /**
- * Video de fondo del hero, liviano:
- * - Un solo <video>: nunca hay dos decodificándose ni descargándose a la vez.
+ * Video de fondo liviano y continuo:
+ * - Un solo <video>, con loop nativo.
  * - Se descarga después de que carga la página.
- * - Si se queda en buffer NO se fuerza ni se salta: el navegador continúa solo (eso causaba los cortes).
+ * - Si el navegador lo pausa estando a la vista, se reanuda.
  * - Se pausa fuera de pantalla o con la pestaña oculta.
- * - Autoplay bloqueado (ahorro de batería en iOS): arranca con el primer toque o clic.
+ * - Si el autoplay está bloqueado (ahorro de batería), arranca con el primer toque.
  */
-export default function HeroVideo({ src, srcs, srcsMovil, movilHasta = 860, poster, className = 'hv', fundidoMs = 600 }: Props) {
+export default function HeroVideo({
+  src, srcs, srcsMovil, movilHasta = 860, poster, className = 'hv', fundidoMs = 600, velocidad = 1,
+}: Props) {
   const ref = useRef<HTMLVideoElement>(null);
   const [visible, setVisible] = useState(false);
 
@@ -42,54 +44,63 @@ export default function HeroVideo({ src, srcs, srcsMovil, movilHasta = 860, post
     const mq = window.matchMedia(`(max-width: ${movilHasta}px)`);
     let lista: string[] = [];
     let i = 0;
-    let listo = false;
     let enPantalla = true;
     let espera: number | undefined;
+    let reintento: number | undefined;
 
     v.muted = true;
     v.defaultMuted = true;
     v.setAttribute('muted', '');
-    v.setAttribute('playsinline', '');
     v.setAttribute('webkit-playsinline', '');
 
+    const puede = () => lista.length > 0 && enPantalla && !document.hidden;
+
     const reproducir = () => {
-      if (!listo || !enPantalla || document.hidden || !v.paused) return;
+      if (!puede() || !v.paused) return;
       v.play().catch(() => { /* bloqueado: se reintenta con el primer toque */ });
     };
 
     const poner = (n: number) => {
       i = n % lista.length;
       v.loop = lista.length === 1;
+      v.preload = 'auto';
       v.src = lista[i];
+      // Cambiar el src reinicia la velocidad: por eso se fija las dos
+      v.defaultPlaybackRate = velocidad;
+      v.playbackRate = velocidad;
       reproducir();
     };
 
     const cargar = () => {
       lista = ((mq.matches && claveMovil) || claveBase).split('|');
-      listo = true;
       setVisible(false);
       poner(0);
     };
 
-    const alReproducir = () => setVisible(true);
+    const quitarToque = () => document.removeEventListener('pointerup', reproducir);
+    const alReproducir = () => { setVisible(true); v.playbackRate = velocidad; quitarToque(); };
+    const alPausar = () => {
+      window.clearTimeout(reintento);
+      if (puede() && !v.ended) reintento = window.setTimeout(reproducir, 250);
+    };
     const alTerminar = () => { if (lista.length > 1) poner(i + 1); };
-    const alCambiarPantalla = () => { if (listo && claveMovil) cargar(); };
+    const alCambiarPantalla = () => { if (lista.length && claveMovil) cargar(); };
     const alCambiarPestana = () => { if (document.hidden) v.pause(); else reproducir(); };
-    const programar = () => { espera = window.setTimeout(cargar, 300); };
+    const programar = () => { espera = window.setTimeout(cargar, 200); };
 
     const io = new IntersectionObserver(([e]) => {
       enPantalla = e.isIntersecting;
       if (enPantalla) reproducir(); else v.pause();
-    }, { threshold: 0.05 });
+    });
     io.observe(v);
 
     v.addEventListener('playing', alReproducir);
+    v.addEventListener('pause', alPausar);
     v.addEventListener('ended', alTerminar);
     v.addEventListener('canplay', reproducir);
     mq.addEventListener('change', alCambiarPantalla);
     document.addEventListener('visibilitychange', alCambiarPestana);
-    document.addEventListener('touchend', reproducir, { passive: true });
-    document.addEventListener('click', reproducir);
+    document.addEventListener('pointerup', reproducir, { passive: true });
     window.addEventListener('pageshow', reproducir);
 
     if (document.readyState === 'complete') programar();
@@ -97,19 +108,20 @@ export default function HeroVideo({ src, srcs, srcsMovil, movilHasta = 860, post
 
     return () => {
       window.clearTimeout(espera);
+      window.clearTimeout(reintento);
       io.disconnect();
       v.removeEventListener('playing', alReproducir);
+      v.removeEventListener('pause', alPausar);
       v.removeEventListener('ended', alTerminar);
       v.removeEventListener('canplay', reproducir);
       mq.removeEventListener('change', alCambiarPantalla);
       document.removeEventListener('visibilitychange', alCambiarPestana);
-      document.removeEventListener('touchend', reproducir);
-      document.removeEventListener('click', reproducir);
+      quitarToque();
       window.removeEventListener('pageshow', reproducir);
       window.removeEventListener('load', programar);
       v.pause();
     };
-  }, [claveBase, claveMovil, movilHasta]);
+  }, [claveBase, claveMovil, movilHasta, velocidad]);
 
   if (!claveBase) return null;
 

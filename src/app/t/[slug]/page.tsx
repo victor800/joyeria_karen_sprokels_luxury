@@ -72,9 +72,9 @@ type Params = { params: Promise<{ slug: string }> };
 const MARCA = "Karen Sprockel's";
 /** Foto de terciopelo que está en /public (hero, bento, taller, vitrina y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
 const FOTO_TERCIOPELO = '/terciopelo2.webp';
-/** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
+/** HERO (web y celular): video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
-const HERO_VIDEO_MOVIL = '/sprokel-web.mp4';
+
 const HERO_FOTO = '/pieza13.webp';
 const HERO_SIN_FONDO = false;
 /** Palabra gigante de fondo del hero: una línea por elemento */
@@ -1082,6 +1082,20 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-b, .mw-paso, .mw-rep-s, .mw-btn { transition: none; }
   .mw-b:hover, .mw-paso:hover, .mw-rep-s:hover { transform: none; }
 }
+
+/* ───────── 14. HERO: misma vista en web y celular ───────── */
+@media (max-width: 860px) {
+  .hx .hx-video { left: 50%; top: 50%; width: min(115vw, 520px); height: auto; aspect-ratio: 478 / 850; transform: translate(-50%, -50%); object-position: center;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%); }
+  .hx .hx-fondo { object-position: 50% 42%; }
+  .hx .hx-vel { background:
+    linear-gradient(180deg, rgba(2,8,5,.40) 0%, rgba(2,8,5,.05) 38%, rgba(2,8,5,.15) 68%, rgba(2,8,5,.75) 100%),
+    radial-gradient(ellipse 60% 55% at 50% 45%, rgba(20,100,64,.20), transparent 75%); }
+  .hx::before { background: linear-gradient(180deg, rgba(2,8,5,.35) 0%, transparent 18%, transparent 72%, rgba(2,8,5,.5) 100%); }
+  .hx .hx-luz { display: block; }
+  .hx .hx-giant { top: 46%; }
+  .hx .hx-lux { top: calc(46% + 0.86 * clamp(60px, 17.5vw, 150px) + 10px); }
+}
 `;
 
 /* ═══════════════════════════════════════════════
@@ -1193,7 +1207,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero: foto de terciopelo + palabra gigante CENTRADA + joya + precio del oro ───── */}
       <section className="hx" id="inicio">
-        <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={70} aria-hidden />
+        <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="(max-width: 860px) 60vw, 100vw" quality={70} aria-hidden />
         <div className="hx-vel" aria-hidden />
         <Destellos seed={0} />
         {LEYENDA_CORONA && (
@@ -1207,8 +1221,8 @@ export default async function TiendaPublica({ params }: Params) {
         <div className="hx-luz" aria-hidden />
 
         {HERO_VIDEO ? (
-          /* Escritorio: un video. Celular: los dos videos en bucle con cruce rápido (el móvil primero) */
-          <HeroVideo className="hx-video" src={HERO_VIDEO} srcsMovil={[HERO_VIDEO_MOVIL, HERO_VIDEO]} />
+          /* El mismo video en web y celular, lento y en bucle continuo */
+          <HeroVideo className="hx-video" src={HERO_VIDEO} velocidad={0.75} />
         ) : (
           <div className={`hx-foto${HERO_SIN_FONDO ? '' : ' hx-mask'}`}>
             <Image src={HERO_FOTO} alt={`Joya de ${nombre}`} fill priority sizes="(max-width: 860px) 92vw, 560px" quality={80} />
