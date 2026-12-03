@@ -1184,24 +1184,7 @@ export default async function TiendaPublica({ params }: Params) {
         <a className="hx-pill" href="#catalogo">Ver catálogo</a>
       </section>
 
-      {/* ───── Beneficios + franja de lujo ───── */}
-      <section className="mw-ben">
-        <div className="mw-wrap">
-          <div className="mw-b"><span><Ic n="gem" s={22} /></span><div><b>Oro certificado</b><small>Piezas auténticas</small></div></div>
-          <div className="mw-b"><span><Ic n="shield" s={22} /></span><div><b>Garantía de por vida</b><small>Respaldo en cada joya</small></div></div>
-          <div className="mw-b"><span><Ic n="truck" s={22} /></span><div><b>Domicilio {dom ? `desde ${dom}` : 'a tu puerta'}</b><small>{f.cobertura || f.horario || 'Consulta tu zona'}</small></div></div>
-          <div className="mw-b"><span><Ic n="headset" s={22} /></span><div><b>Atención directa</b><small>Te respondemos por WhatsApp</small></div></div>
-        </div>
-      </section>
-      <div className="mw-marq" aria-hidden>
-        <div className="mw-marq-t">
-          {[0, 1].map((k) => (
-            <span key={k}>
-              {FRANJA.map((t) => (<span key={t} style={{ paddingRight: 0 }}>{t}<Ic n="spark" s={11} /></span>))}
-            </span>
-          ))}
-        </div>
-      </div>
+     
 
       {/* ───── Colección privada (promociones activas): trae su propia sección y la foto de terciopelo de fondo ───── */}
       {PROMOS.length > 0 && <PromocionesPublicas promos={PROMOS} logo={LOGO_JKS} />}
