@@ -1,20 +1,10 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
-// DISEÑO: terciopelo REAL con filtro SVG (pliegues diagonales con brillo y sombra, sin imágenes ni librerías)
-// en cada sección con un color distinto (taller vino, vitrina zafiro)
-// + FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las colecciones (bento), de las promociones y del pie de página.
+// DISEÑO: FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las colecciones (bento), de las promociones y del pie de página.
+// NUEVO en esta versión: el TALLER (vinotinto) y la VITRINA (azul zafiro) ya NO usan el filtro SVG:
+//   ahora usan la misma FOTO /terciopelo2.webp teñida de vino / zafiro (componente FondoTela) con resplandor, haz de luz y viñeta.
+//   Las tarjetas de pasos del Taller (.mw-paso) tienen efectos premium: brillo que barre, borde dorado vivo, icono con pulso.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
-// CAMBIOS: (1) Cabecera SIN barra de pestañas ni logo: solo el nombre y el carrito. El logo ahora es flotante
-//              (MenuLogo.tsx): con protagonismo, al tocarlo despliega el menú en arco y se abre solo cada cierto tiempo.
-//          (2) Hero: se quitó el título "Hechas para brillar siempre" y la tarjeta del lema.
-//          (3) Promociones → "Colección privada" usa PromocionesPublicas directamente.
-//          (4) Hero móvil: los dos videos en bucle con cruce rápido (HeroVideo) + palabra gigante de fondo.
-//          (5) Se quitó la línea dorada de la cabecera (el logo queda DENTRO de la barra).
-//          (6) En móvil se oculta el nombre de la cabecera (ya está la palabra gigante en el hero).
-//          (7) Toque de alta joyería londinense: corona (lucide) + "Alta joyería" con filetes dorados sobre la palabra gigante.
-//          (8) NUEVO: BENTO de colecciones con la FOTO /terciopelo2.webp de fondo + velo cinematográfico suave,
-//              haz de luz dorado que barre la tela, viñeta, y tarjetas MÁS CLARAS: la joya es la protagonista
-//              (sin degradado oscuro encima; solo un panel de cristal esmerilado abajo con el nombre).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -67,7 +57,7 @@ type Params = { params: Promise<{ slug: string }> };
    CONSTANTES DE LA MARCA
    ═══════════════════════════════════════════════ */
 const MARCA = "Karen Sprockel's";
-/** Foto de terciopelo que está en /public (hero, bento y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
+/** Foto de terciopelo que está en /public (hero, bento, taller, vitrina y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
 const FOTO_TERCIOPELO = '/terciopelo2.webp';
 /** HERO escritorio: video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
 const HERO_VIDEO = '/exhibicion40-web.mp4';
@@ -99,56 +89,19 @@ const WA_JKS_2 = '3215400151';
 const WA_HANS = '3046298269';
 
 /* ═══════════════════════════════════════════════
-   TERCIOPELO REAL (filtro SVG, 0 KB de imágenes, 0 JavaScript)
-   feTurbulence genera los pliegues → una tabla de color convierte cada
-   pliegue en sombra profunda + brillo en la cresta (como la tela real)
-   → grano fino encima para la textura aterciopelada.
+   FONDO DE TERCIOPELO CON LA FOTO (Taller = vino, Vitrina = zafiro)
+   Va como PRIMER hijo de una sección con `position: relative; isolation: isolate; overflow: hidden`.
+   La foto es verde: se le rota el matiz por CSS para obtener cada color.
    ═══════════════════════════════════════════════ */
-/** Perfil de luz de los pliegues: sombra → brillo suave → sombra → brillo fuerte → sombra */
-const PATRON_TELA = [0.02, 0.07, 0.24, 0.58, 0.25, 0.11, 0.47, 1, 0.45, 0.11, 0.02];
-/** Color del brillo máximo de cada tela (R, G, B de 0 a 1) */
-const TONOS = {
-  esmeralda: [0.14, 0.55, 0.36],
-  bosque: [0.1, 0.42, 0.28],
-  vino: [0.6, 0.13, 0.26],
-  zafiro: [0.14, 0.34, 0.62],
-  pie: [0.07, 0.3, 0.2],
-} as const;
-type Tono = keyof typeof TONOS;
-const tablaTela = (c: number) => PATRON_TELA.map((v) => +(v * c).toFixed(3)).join(' ');
-
-/**
- * Terciopelo de fondo. Va como PRIMER hijo de una sección con `position: relative; isolation: isolate`.
- * id: único por sección · tono: color · semilla: cambia la forma de los pliegues · ang: inclinación
- */
-function Terciopelo({ id, tono, semilla = 11, ang = -18 }: { id: string; tono: Tono; semilla?: number; ang?: number }) {
-  const [r, g, b] = TONOS[tono];
+function FondoTela({ tono }: { tono: 'vino' | 'zafiro' }) {
   return (
-    <svg className="tp" viewBox="0 0 1400 800" preserveAspectRatio="xMidYMid slice" aria-hidden focusable="false">
-      <defs>
-        <filter id={`tp-${id}`} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="0.0011 0.0042" numOctaves={2} seed={semilla} result="n" />
-          <feColorMatrix in="n" type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="m" />
-          <feComponentTransfer in="m" result="c">
-            <feFuncR type="table" tableValues={tablaTela(r)} />
-            <feFuncG type="table" tableValues={tablaTela(g)} />
-            <feFuncB type="table" tableValues={tablaTela(b)} />
-          </feComponentTransfer>
-          <feGaussianBlur in="c" stdDeviation="3" result="s" />
-          <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves={1} seed={3} result="gr" />
-          <feColorMatrix in="gr" type="matrix" values="0 0 0 0 .6  0 0 0 0 .8  0 0 0 0 .7  1 0 0 0 -.45" result="g2" />
-          <feComposite in="g2" in2="s" operator="arithmetic" k1={0} k2={0.08} k3={1} k4={0} />
-        </filter>
-        <radialGradient id={`tpv-${id}`} cx="50%" cy="42%" r="70%">
-          <stop offset="40%" stopColor="#000" stopOpacity="0" />
-          <stop offset="100%" stopColor="#010604" stopOpacity=".85" />
-        </radialGradient>
-      </defs>
-      <g transform={`rotate(${ang} 700 400)`}>
-        <rect x="-600" y="-600" width="2600" height="2000" filter={`url(#tp-${id})`} />
-      </g>
-      <rect width="1400" height="800" fill={`url(#tpv-${id})`} />
-    </svg>
+    <div className={`ft ft-${tono}`} aria-hidden>
+      <Image className="ft-img" src={FOTO_TERCIOPELO} alt="" fill sizes="100vw" quality={70} />
+      <div className="ft-tinte" />
+      <div className="ft-halo" />
+      <div className="ft-luz" />
+      <div className="ft-vig" />
+    </div>
   );
 }
 
@@ -362,7 +315,7 @@ function PoliticaDatos({ direccion }: { direccion?: string }) {
 
 /* ═══════════════════════════════════════════════
    ESTILOS
-   Hero nuevo = .hx-*   ·   Colecciones (bento) = .cl-*   ·   Terciopelo = .tp   ·   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
+   Hero nuevo = .hx-*   ·   Colecciones (bento) = .cl-*   ·   Fondo foto teñida (Taller/Vitrina) = .ft-*   ·   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
    El menú del logo (.ml-*) tiene sus propios estilos dentro de MenuLogo.tsx
    ═══════════════════════════════════════════════ */
 const css = (ff: string, sf: string) => `
@@ -382,7 +335,7 @@ body { margin: 0; background: #030c08; }
 .mw-pie .mw-logo { width: 64px; height: 64px; }
 .mw .mc-precio b, .mw .mw-oro-bar b, .mw .mc-badge, .mw .mc-tot b, .mw .mc-it b { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif !important; font-weight: 700 !important; font-variant-numeric: lining-nums tabular-nums; }
 
-/* Terciopelo SVG: capa de fondo de cada sección */
+/* Terciopelo SVG (ya no se usa en Taller/Vitrina; se deja por si lo necesitas en otra sección) */
 .mw .tp { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: -2; pointer-events: none; stroke-width: 0; }
 
 /* Dorado con brillo que recorre. En títulos va en cursiva (más editorial) */
@@ -502,10 +455,9 @@ body { margin: 0; background: #030c08; }
 #hans p { color: #d3ddd6; } #hans h2 { color: #fbf6e6; }
 #hans .mw-btn { color: #f4efdc !important; } #hans .mw-btn.solid { color: #1a1405 !important; }
 
-/* ───────── 7. TALLER: terciopelo VINO ───────── */
+/* ───────── 7. TALLER: terciopelo VINO (foto teñida, ver sección 11e) ───────── */
 .mw-atelier { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; scroll-margin-top: 68px; padding: 84px 0 44px; background: #12040a; }
 .mw-atelier::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
-.mw-atelier::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(8,2,5,.55) 0%, transparent 16%, transparent 84%, rgba(8,2,5,.6) 100%); }
 .mw-atelier .mw-tit h3 { color: #fbf6e6; } .mw-atelier .mw-tit small { color: var(--o3); }
 .mw-atelier .mw-tit p { margin: 18px auto 0; max-width: 560px; font-size: 15px; font-weight: 300; line-height: 1.75; color: #e3cfd5; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
 .mw-atelier > .mw-wrap, .mw-atelier > section, .mw-atelier > div { position: relative; z-index: 1; }
@@ -555,10 +507,9 @@ body { margin: 0; background: #030c08; }
 #taller input, #taller select, #taller textarea { transition: border-color .25s, box-shadow .25s; }
 #taller input:focus, #taller select:focus, #taller textarea:focus { outline: none; border-color: var(--o2); box-shadow: 0 0 0 3px rgba(224,183,63,.22); }
 
-/* ───────── 8. BANNER VITRINA: terciopelo ZAFIRO ───────── */
+/* ───────── 8. BANNER VITRINA: terciopelo ZAFIRO (foto teñida, ver sección 11e) ───────── */
 .mw-ban { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; background: #040c18; }
 .mw-ban::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
-.mw-ban::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(2,8,16,.55), transparent 35%); }
 .mw-ban-in { max-width: 1180px; margin: 0 auto; padding: 84px 28px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; }
 .mw-ban-txt { max-width: 480px; }
 .mw-ban h3 { font-size: clamp(32px, 4.4vw, 54px); line-height: 1.06; letter-spacing: .005em; margin: 18px 0 16px; color: #fbf6e6; text-shadow: 0 4px 30px rgba(0,0,0,.5); }
@@ -980,12 +931,89 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .cl-cta { margin-top: 24px; }
 }
 
+/* ───────── 11e. FONDO DE FOTO TEÑIDA (Taller vino + Vitrina zafiro) y EFECTOS de las tarjetas del Taller ───────── */
+.ft { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.ft > * { position: absolute; inset: 0; }
+/* OJO: la regla vieja ".mw-atelier > div" (posición relativa, z-index 1) también alcanzaría a este fondo; esta la anula */
+.mw-atelier > .ft { position: absolute; z-index: -2; }
+.ft-img { object-fit: cover; object-position: 50% 40%; transform: scale(1.08); }
+
+/* La foto es verde: se rota el matiz para obtener cada tela (si sale muy rosado/cian, ajusta los grados de 10 en 10) */
+.ft-vino .ft-img   { filter: hue-rotate(188deg) saturate(1.3) brightness(.85) contrast(1.12); }
+.ft-zafiro .ft-img { filter: hue-rotate(62deg) saturate(1.25) brightness(.82) contrast(1.12); }
+
+/* Tinte de color encima para unificar el tono */
+.ft-tinte { mix-blend-mode: soft-light; }
+.ft-vino .ft-tinte   { background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(214,52,98,.55), transparent 75%); }
+.ft-zafiro .ft-tinte { background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(52,110,214,.55), transparent 75%); }
+
+/* Resplandor dorado cálido detrás del contenido */
+.ft-halo { background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(240,214,128,.14), rgba(224,183,63,.04) 50%, transparent 72%); filter: blur(20px); }
+
+/* Haz de luz que barre la tela (foco de joyería) */
+.ft-luz { mix-blend-mode: soft-light;
+  background: linear-gradient(105deg, transparent 38%, rgba(255,244,199,.5) 49%, rgba(255,244,199,.8) 50%, rgba(255,244,199,.5) 51%, transparent 62%);
+  background-size: 260% 100%; background-position: 130% 0; animation: cl-barrido 11s ease-in-out infinite; }
+
+/* Viñeta + fundido arriba/abajo (profundidad y legibilidad del texto) */
+.ft-vino .ft-vig { background:
+  linear-gradient(180deg, rgba(10,2,6,.7) 0%, rgba(10,2,6,.1) 18%, rgba(10,2,6,.1) 80%, rgba(10,2,6,.8) 100%),
+  radial-gradient(ellipse 80% 70% at 50% 50%, rgba(10,2,6,.12) 30%, rgba(10,2,6,.62) 100%); }
+.ft-zafiro .ft-vig { background:
+  linear-gradient(180deg, rgba(2,8,18,.7) 0%, rgba(2,8,18,.1) 18%, rgba(2,8,18,.1) 80%, rgba(2,8,18,.8) 100%),
+  radial-gradient(ellipse 80% 70% at 50% 50%, rgba(2,8,18,.12) 30%, rgba(2,8,18,.62) 100%); }
+
+/* Cadena dorada arriba, como en Hero y Colecciones */
+.mw-atelier::before, .mw-ban::before { height: 8px; background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
+
+/* Sin fondos de texto detrás del título del Taller (el recuadro verde de la captura) */
+.mw-atelier .mw-tit small, .mw-atelier .mw-tit h3, .mw-atelier .mw-tit p,
+#taller .mw-tit small, #taller .mw-tit h3, #personalizado .mw-tit small, #personalizado .mw-tit h3 { background-color: transparent !important; }
+.mw-atelier .mw-tit h3 { text-shadow: 0 4px 28px rgba(0,0,0,.65); }
+
+/* ── Tarjetas del Taller (Diseño · Fabricación · Reparación · Entrega): efectos premium ── */
+.mw-paso {
+  background:
+    linear-gradient(115deg, transparent 36%, rgba(255,244,199,.20) 50%, transparent 64%) 140% 0 / 260% 100% no-repeat,
+    linear-gradient(170deg, rgba(255,255,255,.10), rgba(10,2,6,.62));
+  border-color: rgba(240,214,128,.42);
+  box-shadow: 0 16px 36px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(240,214,128,.06), 0 0 24px rgba(224,183,63,.06);
+  animation: paso-brillo 7s ease-in-out infinite;
+}
+.mw-paso:nth-child(2) { animation-delay: 1.2s; } .mw-paso:nth-child(3) { animation-delay: 2.4s; } .mw-paso:nth-child(4) { animation-delay: 3.6s; }
+@keyframes paso-brillo { 0%, 62% { background-position: 140% 0, 0 0; } 100% { background-position: -60% 0, 0 0; } }
+.mw-paso:hover {
+  transform: translateY(-8px) scale(1.015); border-color: var(--o3);
+  box-shadow: 0 26px 50px rgba(0,0,0,.5), 0 0 0 1px rgba(240,214,128,.4), 0 0 46px rgba(224,183,63,.28), inset 0 1px 0 rgba(255,255,255,.2);
+}
+/* Número grande con brillo al pasar el cursor */
+.mw-paso:hover::before { color: rgba(240,214,128,.62); text-shadow: 0 0 18px rgba(240,214,128,.5); }
+.mw-paso::before { transition: color .35s, text-shadow .35s; }
+/* Icono con halo que late */
+.mw-paso > span { animation: paso-pulso 3.6s ease-out infinite; }
+.mw-paso:nth-child(2) > span { animation-delay: .9s; } .mw-paso:nth-child(3) > span { animation-delay: 1.8s; } .mw-paso:nth-child(4) > span { animation-delay: 2.7s; }
+@keyframes paso-pulso { 0% { box-shadow: 0 0 0 5px rgba(224,183,63,.08), 0 0 0 0 rgba(240,214,128,.45); } 70%, 100% { box-shadow: 0 0 0 5px rgba(224,183,63,.08), 0 0 0 16px rgba(240,214,128,0); } }
+/* Línea dorada viva en el borde superior de cada tarjeta */
+.mw-paso b { position: relative; padding-bottom: 8px; }
+.mw-paso b::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 28px; height: 1px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--o3), transparent); transition: width .4s; }
+.mw-paso:hover b::after { width: 64px; }
+
+/* MÓVIL: más liviano (sin haz de luz, sin blur, sin animaciones pesadas) y con otro encuadre */
+@media (max-width: 860px) {
+  .ft-img { transform: none; object-position: 58% 50%; }
+  .ft-luz { display: none; }
+  .ft-halo { filter: none; }
+  .mw-paso { backdrop-filter: none; animation: none; background: linear-gradient(170deg, rgba(255,255,255,.10), rgba(10,2,6,.7)); }
+  .mw-paso > span { animation: none; }
+  .mw-paso:hover { transform: none; }
+}
+
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
   .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
   .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
-  .mw-pol, .hr-web::before, .hx-foto img, .cl-luz { animation: none !important; }
+  .mw-pol, .hr-web::before, .hx-foto img, .cl-luz, .ft-luz, .mw-paso, .mw-paso > span { animation: none !important; }
   .cl-card, .cl-card img, .cl-ver { transition: none; }
   .cl-grid { scroll-behavior: auto; }
 }
@@ -993,7 +1021,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 /* ───────── 13. RENDIMIENTO (INP) ───────── */
 .cl, .mw-ban, .mw-pie { content-visibility: auto; contain-intrinsic-size: auto 800px; }
 .mw-atelier { content-visibility: auto; contain-intrinsic-size: auto 1500px; }
-.mw .tp { contain: strict; transform: translateZ(0); }
+.mw .tp, .ft { contain: strict; transform: translateZ(0); }
 @media (max-width: 860px) {
   .mw-head { background: rgba(3,12,8,.97); backdrop-filter: none; }
   .mw-oro-in, .mw-paso, .hr-ctl button { backdrop-filter: none; }
@@ -1191,9 +1219,9 @@ export default async function TiendaPublica({ params }: Params) {
         <GuiaTallas wa={wa} nombre={nombre} />
       </Colapsa>
 
-      {/* ───── TALLER (terciopelo vino): fabricación + reparación ───── */}
+      {/* ───── TALLER (terciopelo VINO con la foto terciopelo2.webp): fabricación + reparación ───── */}
       <section className="mw-atelier" id="atelier">
-        <Terciopelo id="atelier" tono="vino" semilla={5} ang={-22} />
+        <FondoTela tono="vino" />
         <div className="mw-wrap">
           <div className="mw-tit c">
             <small>Taller de joyería</small>
@@ -1224,9 +1252,9 @@ export default async function TiendaPublica({ params }: Params) {
 
       <TallerReparacionBloque wa={wa} />
 
-      {/* ───── Banner vitrina (terciopelo zafiro) ───── */}
+      {/* ───── Banner vitrina (terciopelo ZAFIRO con la foto terciopelo2.webp) ───── */}
       <section className="mw-ban" aria-label="Joyas que cuentan tu historia">
-        <Terciopelo id="ban" tono="zafiro" semilla={5} ang={-16} />
+        <FondoTela tono="zafiro" />
         <div className="mw-ban-in">
           <div className="mw-ban-txt">
             <span className="mw-tag">Cada joya, una historia</span>
