@@ -1,9 +1,11 @@
 // 📁 RUTA: src/app/t/[slug]/page.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
 // DISEÑO: FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las colecciones (bento), de las promociones y del pie de página.
-// NUEVO en esta versión: el TALLER (vinotinto) y la VITRINA (azul zafiro) ya NO usan el filtro SVG:
-//   ahora usan la misma FOTO /terciopelo2.webp teñida de vino / zafiro (componente FondoTela) con resplandor, haz de luz y viñeta.
-//   Las tarjetas de pasos del Taller (.mw-paso) tienen efectos premium: brillo que barre, borde dorado vivo, icono con pulso.
+// El TALLER (vinotinto) y la VITRINA usan la misma FOTO /terciopelo2.webp (componente FondoTela) con resplandor, haz de luz y viñeta.
+// NUEVO en esta versión:
+//   · VITRINA ("Joyas que cuentan tu historia"): se quitó la caja (pieza13.webp). Ahora hay una MONEDA de doble cara que gira
+//     y alterna los dos logos (/logo-jks.webp y /hans.webp), sin marco, camuflados en el verde esmeralda.
+//   · El fondo de la vitrina es más BRILLANTE (menos oscuro). Para aclarar también el Taller, mira el bloque "11f" del CSS.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -72,7 +74,7 @@ const PALABRA_LUX = 'Luxury';
 /** Leyenda pequeña con la corona, sobre la palabra gigante (déjala '' para quitar corona y leyenda) */
 const LEYENDA_CORONA = 'Alta joyería';
 const INSTAGRAM = 'https://www.instagram.com/joyeria_jks_luxury';
-const FOTO_BANNER = '/pieza13.webp';
+/** Logos (carpeta public). Los dos se usan en la MONEDA de la vitrina y en la bienvenida. */
 const LOGO_JKS = '/logo-jks.webp';
 const LOGO_HANS = '/hans.webp';
 const VIDEO_BIENVENIDA = '/bienvenida.mp4';
@@ -316,7 +318,8 @@ function PoliticaDatos({ direccion }: { direccion?: string }) {
 
 /* ═══════════════════════════════════════════════
    ESTILOS
-   Hero nuevo = .hx-*   ·   Colecciones (bento) = .cl-*   ·   Fondo foto teñida (Taller/Vitrina) = .ft-*   ·   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
+   Hero nuevo = .hx-*   ·   Colecciones (bento) = .cl-*   ·   Fondo foto teñida (Taller/Vitrina) = .ft-*   ·   Moneda de logos = .mw-moneda*
+   Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
    El menú del logo (.ml-*) tiene sus propios estilos dentro de MenuLogo.tsx
    ═══════════════════════════════════════════════ */
 const css = (ff: string, sf: string) => `
@@ -508,8 +511,8 @@ body { margin: 0; background: #030c08; }
 #taller input, #taller select, #taller textarea { transition: border-color .25s, box-shadow .25s; }
 #taller input:focus, #taller select:focus, #taller textarea:focus { outline: none; border-color: var(--o2); box-shadow: 0 0 0 3px rgba(224,183,63,.22); }
 
-/* ───────── 8. BANNER VITRINA: terciopelo ZAFIRO (foto teñida, ver sección 11e) ───────── */
-.mw-ban { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; background: #040c18; }
+/* ───────── 8. BANNER VITRINA: terciopelo esmeralda (foto, ver 11e/11f) + MONEDA de logos ───────── */
+.mw-ban { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; background: #0b3a27; }
 .mw-ban::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
 .mw-ban-in { max-width: 1180px; margin: 0 auto; padding: 84px 28px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; }
 .mw-ban-txt { max-width: 480px; }
@@ -518,21 +521,26 @@ body { margin: 0; background: #030c08; }
 .mw-ban-cta { display: flex; gap: 12px; flex-wrap: wrap; }
 .mw-btn-ig { gap: 9px; }
 
-.mw-vitrina { position: relative; display: grid; place-items: center; perspective: 1300px; padding: 20px 0 34px; }
-.mw-vit-halo { position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%; z-index: 0;
-  background: radial-gradient(circle, rgba(240,214,128,.34), rgba(224,183,63,.08) 45%, transparent 70%); filter: blur(18px); animation: mw-halo 5s ease-in-out infinite; }
+/* MONEDA: dos caras (logo JKS / logo Hans) que giran sobre su eje. Sin marco, sin borde: solo el logo flotando en la tela */
+.mw-vitrina { position: relative; display: grid; place-items: center; perspective: 1400px; padding: 20px 0; min-height: 420px; }
+.mw-vit-halo { position: absolute; width: 82%; aspect-ratio: 1; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle, rgba(240,214,128,.30), rgba(70,200,135,.20) 42%, transparent 70%); filter: blur(22px); animation: mw-halo 5s ease-in-out infinite; }
 @keyframes mw-halo { 0%,100% { opacity: .7; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.05); } }
-.mw-vit-anillo { position: absolute; width: 86%; aspect-ratio: 1; border-radius: 50%; z-index: 0; border: 1px dashed rgba(224,183,63,.3); animation: mw-gira 40s linear infinite; }
-@keyframes mw-gira { to { transform: rotate(360deg); } }
-.mw-vit-stage { position: relative; z-index: 1; display: inline-block; max-width: min(100%, 560px); line-height: 0; transform-style: preserve-3d; animation: mw-giro 14s ease-in-out infinite; }
-@keyframes mw-giro { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-.mw-vit-stage img { display: block; width: auto; max-width: 100%; height: auto; max-height: 520px; border: 0; border-radius: 0; box-shadow: none; background: transparent;
-  -webkit-mask-image: radial-gradient(ellipse 50% 52% at 50% 52%, #000 58%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 52% at 50% 52%, #000 58%, transparent 100%); }
-.mw-vit-stage::after { display: none; }
-@keyframes mw-reflejo { 0% { background-position: 130% 0; } 60%, 100% { background-position: -80% 0; } }
-.mw-vit-piso { position: absolute; bottom: 4px; width: 66%; height: 26px; border-radius: 50%; z-index: 0; background: radial-gradient(ellipse, rgba(0,0,0,.65), transparent 70%); filter: blur(4px); animation: mw-sombra 14s ease-in-out infinite; }
-@keyframes mw-sombra { 0%,100% { transform: scaleX(.9); } 50% { transform: scaleX(1.05); } }
+/* Capa exterior: solo flota. Capa interior: gira (así el movimiento se siente suave) */
+.mw-moneda-w { position: relative; z-index: 1; width: min(76%, 400px); aspect-ratio: 1; animation: mw-moneda-flota 6s ease-in-out infinite; }
+@keyframes mw-moneda-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+.mw-moneda { position: absolute; inset: 0; transform-style: preserve-3d; animation: mw-moneda-gira 12s cubic-bezier(.6, 0, .3, 1) infinite; }
+/* 0–36% muestra JKS · 36–50% gira · 50–86% muestra Hans · 86–100% gira de vuelta */
+@keyframes mw-moneda-gira {
+  0%, 36%   { transform: rotateY(0deg); }
+  50%, 86%  { transform: rotateY(180deg); }
+  100%      { transform: rotateY(360deg); }
+}
+.mw-moneda-cara { position: absolute; inset: 0; display: block; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mw-moneda-cara.dorso { transform: rotateY(180deg); }
+/* Los logos se mezclan con la tela: borde suave (por si el archivo trae esquinas o fondo propio), leve brillo y resplandor dorado */
+.mw-moneda-cara img { object-fit: contain; filter: brightness(1.1) saturate(1.05) drop-shadow(0 0 18px rgba(240,214,128,.28)) drop-shadow(0 12px 26px rgba(2,24,14,.4));
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 90%, transparent 100%); mask-image: radial-gradient(circle closest-side, #000 90%, transparent 100%); }
 
 /* ───────── 9. PIE: FOTO terciopelo de fondo ───────── */
 .mw-pie { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; border-top: 1px solid rgba(224,183,63,.25); scroll-margin-top: 68px; background: #020805; }
@@ -649,7 +657,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 
   .mw-ban-in { padding: 48px 16px 40px; }
   .mw-ban-cta .mw-btn { flex: 1 1 100%; }
-  .mw-vit-stage img { max-height: 340px; }
+  .mw-vitrina { min-height: 300px; padding: 8px 0; }
+  .mw-moneda-w { width: min(68%, 290px); }
 
   .mw-rep { padding: 0 16px; gap: 14px; }
   .mw-rep-info, .mw-rep-srv { padding: 24px 20px; border-radius: 20px; }
@@ -932,7 +941,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .cl-cta { margin-top: 24px; }
 }
 
-/* ───────── 11e. FONDO DE FOTO TEÑIDA (Taller vino + Vitrina zafiro) y EFECTOS de las tarjetas del Taller ───────── */
+/* ───────── 11e. FONDO DE FOTO TEÑIDA (Taller vino + Vitrina esmeralda) y EFECTOS de las tarjetas del Taller ───────── */
 .ft { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
 .ft > * { position: absolute; inset: 0; }
 /* OJO: la regla vieja ".mw-atelier > div" (posición relativa, z-index 1) también alcanzaría a este fondo; esta la anula */
@@ -1015,11 +1024,23 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .mw-atelier, .mw-ban { background: #04130c; }
 .mw-atelier .mw-tit p, .mw-paso small, .mw-ban p { color: #dbe7e0; }
 
+/* ───────── 11f. VITRINA MÁS BRILLANTE (esmeralda luminoso, menos oscuro) ─────────
+   Solo afecta a la vitrina (.mw-ban). Para aclarar TAMBIÉN el Taller, cambia ".mw-ban" por ".mw-ban, .mw-atelier" en las 4 reglas de abajo.
+   Si la quieres aún más clara: sube brightness (1.3 → 1.45) o baja la opacidad de la viñeta. */
+.mw-ban { background: #0e4a32; }
+.mw-ban .ft-img { filter: brightness(1.32) saturate(1.25) contrast(1.04); }
+.mw-ban .ft-vig { background:
+  linear-gradient(180deg, rgba(2,12,8,.45) 0%, rgba(2,12,8,0) 24%, rgba(2,12,8,0) 76%, rgba(2,12,8,.5) 100%),
+  radial-gradient(ellipse 85% 75% at 50% 50%, transparent 55%, rgba(2,12,8,.34) 100%); }
+.mw-ban .ft-halo { background: radial-gradient(ellipse 55% 60% at 72% 50%, rgba(90,210,150,.34), rgba(224,183,63,.08) 45%, transparent 72%); filter: blur(22px); }
+.mw-ban .ft-luz { mix-blend-mode: soft-light; opacity: 1; }
+.mw-ban p { color: #e6f0ea; }
+
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
   .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
-  .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .mw-oro-in > span::before,
+  .mw-vit-halo, .mw-moneda-w, .mw-moneda, .mw-oro-in > span::before,
   .mw-pol, .hr-web::before, .hx-foto img, .cl-luz, .ft-luz, .mw-paso, .mw-paso > span { animation: none !important; }
   .cl-card, .cl-card img, .cl-ver { transition: none; }
   .cl-grid { scroll-behavior: auto; }
@@ -1037,8 +1058,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-marq-t { animation: none; }
   .mw-oro-in > span::before { animation: none; }
   .mw-oroTxt { animation: none; background-position: 30% 0; }
-  .mw-btn.solid::after, .mw-hero-logo img, .mw-vit-stage, .mw-vit-stage::after, .mw-vit-halo, .mw-vit-anillo, .mw-vit-piso, .hr-web::before { animation: none; }
-  .mw-vit-stage { transform: none; }
+  .mw-btn.solid::after, .mw-hero-logo img, .mw-vit-halo, .hr-web::before { animation: none; }
+  .mw-vit-halo { filter: none; }
   .mw-b, .mw-paso, .mw-rep-s, .mw-btn { transition: none; }
   .mw-b:hover, .mw-paso:hover, .mw-rep-s:hover { transform: none; }
 }
@@ -1261,7 +1282,7 @@ export default async function TiendaPublica({ params }: Params) {
       <CompromisoSeccion direccion={f.direccion} />
 
 
-      {/* ───── Banner vitrina (terciopelo ZAFIRO con la foto terciopelo2.webp) ───── */}
+      {/* ───── Banner vitrina (terciopelo esmeralda brillante) con la MONEDA de doble cara: logo JKS / logo Hans ───── */}
       <section className="mw-ban" aria-label="Joyas que cuentan tu historia">
         <FondoTela tono="zafiro" />
         <div className="mw-ban-in">
@@ -1275,13 +1296,17 @@ export default async function TiendaPublica({ params }: Params) {
             </div>
           </div>
           <div className="mw-vitrina">
-            <div className="mw-vit-halo" />
-           
-            <div className="mw-vit-stage">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={FOTO_BANNER} alt={`Joya de ${nombre}`} loading="lazy" decoding="async" />
+            <div className="mw-vit-halo" aria-hidden />
+            <div className="mw-moneda-w">
+              <div className="mw-moneda">
+                <span className="mw-moneda-cara">
+                  <Image src={LOGO_JKS} alt={`Logo de ${nombre}`} fill sizes="(max-width: 860px) 70vw, 400px" quality={85} />
+                </span>
+                <span className="mw-moneda-cara dorso">
+                  <Image src={LOGO_HANS} alt="Logo de Joyería Hans" fill sizes="(max-width: 860px) 70vw, 400px" quality={85} />
+                </span>
+              </div>
             </div>
-            <div className="mw-vit-piso" />
           </div>
         </div>
       </section>
