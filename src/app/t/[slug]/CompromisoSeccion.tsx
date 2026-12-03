@@ -1,7 +1,6 @@
-// 📁 RUTA: src/app/t/[slug]/CompromisoSeccion.tsx   (ARCHIVO NUEVO)
-// "Nuestro compromiso": 4 tarjetas sobre /terciopelo2.webp con su color original.
+// 📁 RUTA: src/app/t/[slug]/CompromisoSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// "Nuestro compromiso": fondo CREMA (sin foto de terciopelo, que ahora es solo del hero) + 4 tarjetas esmeralda con detalles dorados.
 // Web: 4 columnas · Tablet y móvil: 2 columnas. Trae sus propios estilos.
-import Image from 'next/image';
 import { BadgeCheck, MapPin, SearchCheck, ShieldCheck } from 'lucide-react';
 
 export default function CompromisoSeccion({ direccion }: { direccion?: string }) {
@@ -15,9 +14,6 @@ export default function CompromisoSeccion({ direccion }: { direccion?: string })
   return (
     <section className="cmp" aria-labelledby="cmp-titulo">
       <style>{CSS}</style>
-      <Image className="cmp-fondo" src="/terciopelo2.webp" alt="" fill sizes="100vw" quality={75} aria-hidden />
-      <div className="cmp-velo" aria-hidden />
-
       <div className="cmp-in">
         <header className="cmp-head">
           <small>Respaldo en cada pieza</small>
@@ -40,24 +36,22 @@ export default function CompromisoSeccion({ direccion }: { direccion?: string })
 }
 
 const CSS = `
-.cmp { position: relative; isolation: isolate; overflow: hidden; padding: 84px 0; background: #04130c; color: #f4efdc; }
-.cmp-fondo { object-fit: cover; object-position: 50% 40%; z-index: -2; }
-.cmp-velo { position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(2,8,5,.6) 0%, rgba(2,8,5,.12) 25%, rgba(2,8,5,.12) 75%, rgba(2,8,5,.65) 100%); }
+.cmp { position: relative; padding: 84px 0; color: #14201a; border-top: 1px solid rgba(176,141,60,.35);
+  background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(255,255,255,.7), transparent 70%), linear-gradient(180deg, #f6f4ee, #ece3cf); }
 .cmp-in { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
 
 .cmp-head { text-align: center; margin-bottom: 38px; }
-.cmp-head small { display: block; margin-bottom: 12px; font-size: 11px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: #f0d680; }
-.cmp-head h2 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 400; font-size: clamp(30px, 4vw, 48px); line-height: 1.1; color: #fbf6e6; text-shadow: 0 4px 24px rgba(0,0,0,.6); }
-.cmp-head h2 em { font-weight: 500; color: #f0d680; }
-.cmp-head i { display: block; width: 72px; height: 1px; margin: 18px auto 0; background: linear-gradient(90deg, transparent, #e0b73f, transparent); }
+.cmp-head small { display: block; margin-bottom: 12px; font-size: 11px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: #9a7a2c; }
+.cmp-head h2 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 400; font-size: clamp(30px, 4vw, 48px); line-height: 1.1; color: #0b4a2e; }
+.cmp-head h2 em { font-weight: 500; color: #9a7a2c; }
+.cmp-head i { display: block; width: 72px; height: 1px; margin: 18px auto 0; background: linear-gradient(90deg, transparent, #b08d3c, transparent); }
 
 .cmp-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .cmp-card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 30px 18px 26px; border-radius: 20px;
-  border: 1px solid rgba(240,214,128,.45); background: linear-gradient(170deg, rgba(12,60,41,.76), rgba(2,12,8,.86));
-  box-shadow: 0 18px 38px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.12); transition: transform .3s, border-color .3s, box-shadow .3s; }
-.cmp-card::after { content: ""; position: absolute; inset: 7px; border-radius: 14px; border: 1px solid rgba(240,214,128,.18); pointer-events: none; }
-.cmp-card:hover { transform: translateY(-6px); border-color: #f0d680; box-shadow: 0 26px 48px rgba(0,0,0,.5), 0 0 36px rgba(224,183,63,.22); }
+  border: 1px solid rgba(240,214,128,.5); background: linear-gradient(170deg, #0f5236, #06241a 70%, #04170f);
+  box-shadow: 0 16px 34px rgba(11,74,46,.28), inset 0 1px 0 rgba(255,255,255,.12); transition: transform .3s, box-shadow .3s; }
+.cmp-card::after { content: ""; position: absolute; inset: 7px; border-radius: 14px; border: 1px solid rgba(240,214,128,.2); pointer-events: none; }
+.cmp-card:hover { transform: translateY(-4px); box-shadow: 0 24px 44px rgba(11,74,46,.36); }
 .cmp-card > span { width: 60px; height: 60px; display: grid; place-items: center; margin-bottom: 16px; border-radius: 50%; color: #f0d680;
   border: 1px solid #e0b73f; background: rgba(2,10,6,.55); box-shadow: 0 0 0 6px rgba(224,183,63,.1); }
 .cmp-card b { margin-bottom: 8px; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 19px; line-height: 1.25; color: #fbf6e6; }
