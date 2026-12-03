@@ -29,6 +29,7 @@ import HansSeccion from './HansSeccion';
 import { estadoPromo, type Promocion } from '@/types/promocion';
 import { rutaFoto } from '@/lib/foto-url';
 import ColeccionesRueda, { type CatRueda } from './ColeccionesRueda';
+import CompromisoSeccion from './CompromisoSeccion';
 
 const serif = Playfair_Display({
   subsets: ['latin'],
@@ -1008,6 +1009,12 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-paso:hover { transform: none; }
 }
 
+.ft-vino .ft-img, .ft-zafiro .ft-img { filter: brightness(.88) saturate(1.1) contrast(1.06); }
+.ft-vino .ft-tinte, .ft-zafiro .ft-tinte { display: none; }
+.ft-vino .ft-vig, .ft-zafiro .ft-vig { background: linear-gradient(180deg, rgba(2,8,5,.65), rgba(2,8,5,.15) 22%, rgba(2,8,5,.15) 78%, rgba(2,8,5,.7)); }
+.mw-atelier, .mw-ban { background: #04130c; }
+.mw-atelier .mw-tit p, .mw-paso small, .mw-ban p { color: #dbe7e0; }
+
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
@@ -1251,6 +1258,8 @@ export default async function TiendaPublica({ params }: Params) {
       <TallerSeccion wa={wa} marca={nombre} direccion={f.direccion} horario={f.horario} />
 
       <TallerReparacionBloque wa={wa} />
+      <CompromisoSeccion direccion={f.direccion} />
+
 
       {/* ───── Banner vitrina (terciopelo ZAFIRO con la foto terciopelo2.webp) ───── */}
       <section className="mw-ban" aria-label="Joyas que cuentan tu historia">

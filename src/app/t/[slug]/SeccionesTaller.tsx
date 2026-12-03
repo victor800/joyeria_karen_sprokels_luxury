@@ -71,7 +71,8 @@ const soloCelular = (t: string) => {
 };
 
 /** Nombre de la tienda para los mensajes de WhatsApp */
-export const TIENDA = "Karen Sploker's";
+
+export const TIENDA = "Karen Sprockel's";
 
 /** Abre WhatsApp con el mensaje ya escrito. `wa` viene del teléfono de Configuración (wa.me/57…). */
 const abrirWA = (wa: string, msg: string) => {
