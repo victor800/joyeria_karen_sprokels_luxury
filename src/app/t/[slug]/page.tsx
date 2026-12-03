@@ -12,6 +12,10 @@
 //   · MONEDA de logos más pequeña (se ve más nítida) y sin el halo blanco (máscara más ajustada + halo con opacity suave).
 //   · La VITRINA ("Joyas que cuentan tu historia") es COLAPSABLE en móvil (componente Colapsa). En escritorio se ve igual.
 //   · Cabeceras colapsables del móvil (Guía de tallas, Vitrina): fondo esmeralda sutil, sin el grano blanco. Iconos con lucide.
+// OPTIMIZACIÓN MÓVIL + VITRINA:
+//   · Vitrina: logos más pequeños, sin aro blanco, y fondo sin sobre-brillo (se veía pixelado).
+//   · Video del hero sin filtros ni doble máscara; carga después del contenido (ver HeroVideo.tsx).
+//   · Fotos de terciopelo más livianas y sin destellos animados en celular.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -102,9 +106,10 @@ const WA_HANS = '3046298269';
    Va como PRIMER hijo de una sección con `position: relative; isolation: isolate; overflow: hidden`.
    ═══════════════════════════════════════════════ */
 function FondoTela({ tono }: { tono: 'vino' | 'zafiro' }) {
+  // La vitrina pide más calidad (es donde se notaba el pixelado); el taller va más liviano
   return (
     <div className={`ft ft-${tono}`} aria-hidden>
-      <Image className="ft-img" src={FOTO_TERCIOPELO} alt="" fill sizes="100vw" quality={70} />
+      <Image className="ft-img" src={FOTO_TERCIOPELO} alt="" fill sizes="100vw" quality={tono === 'zafiro' ? 90 : 70} />
       <div className="ft-tinte" />
       <div className="ft-halo" />
       <div className="ft-luz" />
@@ -392,9 +397,7 @@ body { margin: 0; background: #030c08; }
   22% { opacity: 0; transform: scale(calc(var(--z, 1) * .5)) rotate(40deg); }
 }
 @media (max-width: 860px) {
-  .dz i:nth-child(n+5) { display: none; }
-  .dz i { width: 12px; height: 12px; will-change: auto; }
-  .dz i.dz-e { width: 10px; height: 10px; }
+  .dz { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .dz { display: none; } }
 
@@ -566,13 +569,13 @@ body { margin: 0; background: #030c08; }
 .mw-btn-ig { gap: 9px; }
 
 /* MONEDA: dos caras (logo JKS / logo Hans) que giran sobre su eje. Más pequeña = más nítida. Sin marco ni halo blanco */
-.mw-vitrina { position: relative; display: grid; place-items: center; perspective: 1400px; padding: 12px 0; min-height: 320px; }
+.mw-vitrina { position: relative; display: grid; place-items: center; perspective: 1400px; padding: 12px 0; min-height: 250px; }
 /* Halo suave: ahora con opacity baja (antes se veía como un borde blanco alrededor del logo) */
-.mw-vit-halo { position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%; z-index: 0;
+.mw-vit-halo { position: absolute; width: 46%; aspect-ratio: 1; border-radius: 50%; z-index: 0;
   background: radial-gradient(circle, rgba(240,214,128,.18), rgba(70,200,135,.12) 45%, transparent 70%); filter: blur(22px); opacity: .35; animation: mw-halo 6s ease-in-out infinite; }
 @keyframes mw-halo { 0%,100% { opacity: .3; transform: scale(.95); } 50% { opacity: .55; transform: scale(1.04); } }
 /* Capa exterior: solo flota. Capa interior: gira (así el movimiento se siente suave) */
-.mw-moneda-w { position: relative; z-index: 1; width: min(54%, 280px); aspect-ratio: 1; animation: mw-moneda-flota 6s ease-in-out infinite; }
+.mw-moneda-w { position: relative; z-index: 1; width: min(40%, 210px); aspect-ratio: 1; animation: mw-moneda-flota 6s ease-in-out infinite; }
 @keyframes mw-moneda-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .mw-moneda { position: absolute; inset: 0; transform-style: preserve-3d; animation: mw-moneda-gira 12s cubic-bezier(.6, 0, .3, 1) infinite; }
 /* 0–36% muestra JKS · 36–50% gira · 50–86% muestra Hans · 86–100% gira de vuelta */
@@ -585,7 +588,7 @@ body { margin: 0; background: #030c08; }
 .mw-moneda-cara.dorso { transform: rotateY(180deg); }
 /* Sin brillo extra (eso engordaba el borde blanco). Máscara más ajustada: recorta el halo blanco que trae el archivo del logo */
 .mw-moneda-cara img { object-fit: contain; filter: drop-shadow(0 10px 20px rgba(2,24,14,.4));
-  -webkit-mask-image: radial-gradient(circle closest-side, #000 93%, transparent 98.5%); mask-image: radial-gradient(circle closest-side, #000 93%, transparent 98.5%); }
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 90%, transparent 91.8%); mask-image: radial-gradient(circle closest-side, #000 90%, transparent 91.8%); }
 
 /* ───────── 9. PIE: FOTO terciopelo de fondo ───────── */
 .mw-pie { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; border-top: 1px solid rgba(224,183,63,.25); scroll-margin-top: 68px; background: #020805; }
@@ -706,8 +709,8 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 
   .mw-ban-in { padding: 36px 16px 30px; }
   .mw-ban-cta .mw-btn { flex: 1 1 100%; }
-  .mw-vitrina { min-height: 220px; padding: 4px 0; }
-  .mw-moneda-w { width: min(56%, 200px); }
+  .mw-vitrina { min-height: 180px; padding: 4px 0; }
+  .mw-moneda-w { width: min(44%, 150px); }
 
   .mw-rep { padding: 0 16px; gap: 14px; }
   .mw-rep-info, .mw-rep-srv { padding: 24px 20px; border-radius: 20px; }
@@ -829,14 +832,13 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 
 .hx-luz { position: absolute; z-index: 0; left: 50%; top: 0; width: min(76vw, 980px); height: 100%; transform: translateX(-50%); pointer-events: none;
   background: conic-gradient(from 0deg at 50% 0%, transparent 0deg 154deg, rgba(255,244,199,.05) 168deg, rgba(255,244,199,.15) 180deg, rgba(255,244,199,.05) 192deg, transparent 206deg 360deg);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%); mask-image: linear-gradient(180deg, #000 0%, transparent 88%); filter: blur(10px); }
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%); mask-image: linear-gradient(180deg, #000 0%, transparent 88%); }
 
 /* El HeroVideo controla la opacidad en línea (cruce rápido entre los dos videos en móvil) */
 .hx-video { opacity: 0; position: absolute; z-index: 1; left: 50%; top: -22%; height: 150%; width: auto; aspect-ratio: 478 / 850; transform: translateX(-50%); object-fit: cover; pointer-events: none;
-  mix-blend-mode: screen; filter: contrast(1.3) saturate(1.12) brightness(1.25);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-  -webkit-mask-composite: source-in; mask-composite: intersect; }
+  mix-blend-mode: screen; transition: opacity .6s ease;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%); }
 /* viñeta: oscurece bordes como en la referencia */
 .hx::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: linear-gradient(180deg, rgba(2,8,5,.35) 0%, transparent 18%, transparent 72%, rgba(2,8,5,.5) 100%), linear-gradient(90deg, rgba(2,8,5,.25) 0%, transparent 28%, transparent 72%, rgba(2,8,5,.25) 100%); }
@@ -872,7 +874,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 }
 @media (max-width: 860px) {
   .hx { min-height: max(720px, 90svh); }
-  .hx-video { left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; object-position: 62% 30%; mix-blend-mode: screen; filter: none;
+  .hx-video { left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; object-position: 62% 30%;
     -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%); }
   .hx::before { background: linear-gradient(180deg, rgba(3,12,8,.45) 0%, rgba(3,12,8,.1) 30%, rgba(3,12,8,.15) 60%, rgba(3,12,8,.75) 100%); }
@@ -1043,15 +1045,14 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .mw-atelier, .mw-ban { background: #04130c; }
 .mw-atelier .mw-tit p, .mw-paso small, .mw-ban p { color: #dbe7e0; }
 
-/* ───────── 11f. VITRINA MÁS BRILLANTE (esmeralda luminoso, menos oscuro) ─────────
-   Solo afecta a la vitrina (.mw-ban). Para aclarar TAMBIÉN el Taller, cambia ".mw-ban" por ".mw-ban, .mw-atelier" en las reglas de abajo.
-   Si la quieres aún más clara: sube brightness (1.3 → 1.45) o baja la opacidad de la viñeta. */
-.mw-ban { background: #0e4a32; }
-.mw-ban .ft-img { filter: brightness(1.32) saturate(1.25) contrast(1.04); }
+/* ───────── 11f. VITRINA: terciopelo profundo y nítido ─────────
+   Sin sobre-brillo (el brillo 1.32 resaltaba los bloques de compresión de la foto) y sin escalar la imagen. */
+.mw-ban .ft { transform: none; contain: paint; }
+.mw-ban .ft-img { transform: none; filter: brightness(.82) saturate(1.05); }
 .mw-ban .ft-vig { background:
-  linear-gradient(180deg, rgba(2,12,8,.45) 0%, rgba(2,12,8,0) 24%, rgba(2,12,8,0) 76%, rgba(2,12,8,.5) 100%),
-  radial-gradient(ellipse 85% 75% at 50% 50%, transparent 55%, rgba(2,12,8,.34) 100%); }
-.mw-ban .ft-halo { background: radial-gradient(ellipse 55% 60% at 72% 50%, rgba(90,210,150,.34), rgba(224,183,63,.08) 45%, transparent 72%); filter: blur(22px); }
+  linear-gradient(180deg, rgba(2,10,6,.7) 0%, rgba(2,10,6,.2) 26%, rgba(2,10,6,.2) 74%, rgba(2,10,6,.75) 100%),
+  radial-gradient(ellipse 80% 75% at 50% 50%, transparent 45%, rgba(2,10,6,.55) 100%); }
+.mw-ban .ft-halo, .mw-ban .ft-luz { display: none; }
 .mw-ban p { color: #e6f0ea; }
 
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
@@ -1074,7 +1075,10 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-spk { display: none; }
   .mw-marq-t { animation: none; }
   .mw-btn.solid::after, .mw-hero-logo img, .mw-vit-halo, .hr-web::before { animation: none; }
-  .mw-vit-halo { filter: none; }
+  .mw-vit-halo { display: none; }
+  .mw-moneda-w { animation: none; }
+  .cl-halo, .cl-giant { display: none; }
+  .hx-lux, .hx-corona { filter: none; }
   .mw-b, .mw-paso, .mw-rep-s, .mw-btn { transition: none; }
   .mw-b:hover, .mw-paso:hover, .mw-rep-s:hover { transform: none; }
 }
@@ -1189,7 +1193,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hero: foto de terciopelo + palabra gigante CENTRADA + joya + precio del oro ───── */}
       <section className="hx" id="inicio">
-        <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={85} aria-hidden />
+        <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={70} aria-hidden />
         <div className="hx-vel" aria-hidden />
         <Destellos seed={0} />
         {LEYENDA_CORONA && (
@@ -1322,10 +1326,10 @@ export default async function TiendaPublica({ params }: Params) {
               <div className="mw-moneda-w">
                 <div className="mw-moneda">
                   <span className="mw-moneda-cara">
-                    <Image src={LOGO_JKS} alt={`Logo de ${nombre}`} fill sizes="(max-width: 860px) 200px, 280px" quality={90} />
+                    <Image src={LOGO_JKS} alt={`Logo de ${nombre}`} fill sizes="(max-width: 860px) 150px, 210px" quality={90} />
                   </span>
                   <span className="mw-moneda-cara dorso">
-                    <Image src={LOGO_HANS} alt="Logo de Joyería Hans" fill sizes="(max-width: 860px) 200px, 280px" quality={90} />
+                    <Image src={LOGO_HANS} alt="Logo de Joyería Hans" fill sizes="(max-width: 860px) 150px, 210px" quality={90} />
                   </span>
                 </div>
               </div>
