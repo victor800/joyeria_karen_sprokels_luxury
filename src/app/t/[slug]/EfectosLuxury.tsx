@@ -1,42 +1,20 @@
-// 📁 RUTA: src/app/t/[slug]/EfectosLuxury.tsx   (ARCHIVO NUEVO)
+// 📁 RUTA: src/app/t/[slug]/EfectosLuxury.tsx   (REEMPLAZA TODO EL ARCHIVO)
 // 1) Terciopelo /terciopelo2.webp desde "Taller de joyería" hasta el pie (reemplaza vino y zafiro).
 // 2) Cards: entrada 3D al hacer scroll, brillo dorado, inclinación con el mouse (web) y apiladas (móvil).
-// 3) Barra dorada de progreso y bloque "Nuestro compromiso" con iconos lucide.
+// (El bloque "Nuestro compromiso" se quitó: ahora lo pinta CompromisoSeccion.tsx)
 'use client';
 
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { BadgeCheck, Crown, MapPin, SearchCheck, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { useEffect } from 'react';
 
-const FOTO = '/terciopelo2.webp';
 const CARDS = '.mw-paso, .mw-rep-info, .mw-rep-srv, .mw-rep-s, .mw-b, .lx-card';
 
-const COMPROMISOS: { Icono: LucideIcon; titulo: string; texto: string }[] = [
-  { Icono: BadgeCheck, titulo: 'Oro certificado', texto: 'Piezas auténticas, elaboradas con dedicación.' },
-  { Icono: ShieldCheck, titulo: 'Garantía de por vida', texto: 'Respaldo en cada joya.' },
-  { Icono: SearchCheck, titulo: 'Diagnóstico sin costo', texto: 'Precio confirmado antes de empezar la reparación.' },
-  { Icono: MapPin, titulo: 'Tienda física', texto: 'C.C. San Andresito Principal, local 310.' },
-];
-
 export default function EfectosLuxury() {
-  const [destino, setDestino] = useState<HTMLElement | null>(null);
-
   useEffect(() => {
     const limpiezas: (() => void)[] = [];
 
     const iniciar = window.setTimeout(() => {
       const raiz = document.querySelector<HTMLElement>('.mw');
       if (!raiz) return;
-
-      /* ── Bloque "Nuestro compromiso": va justo antes del banner ── */
-      const banner = raiz.querySelector<HTMLElement>(':scope > .mw-ban');
-      if (banner) {
-        const caja = document.createElement('div');
-        caja.className = 'lx-slot';
-        banner.before(caja);
-        setDestino(caja);
-        limpiezas.push(() => { setDestino(null); caja.remove(); });
-      }
 
       /* ── Terciopelo: todas las secciones desde #atelier hasta antes del pie ── */
       let el = raiz.querySelector<HTMLElement>(':scope > #atelier');
@@ -100,19 +78,5 @@ export default function EfectosLuxury() {
     return () => { limpiezas.forEach((f) => f()); };
   }, []);
 
-  return destino ? createPortal(
-    <div className="lx-compromiso">
-      <h2>Nuestro compromiso</h2>
-      <div className="lx-grid">
-        {COMPROMISOS.map(({ Icono, titulo, texto }) => (
-          <div key={titulo} className="lx-item">
-            <Icono className="lx-icono" />
-            <h3>{titulo}</h3>
-            <p>{texto}</p>
-          </div>
-        ))}
-      </div>
-    </div>,
-    destino
-  ) : null;
+  return null;
 }

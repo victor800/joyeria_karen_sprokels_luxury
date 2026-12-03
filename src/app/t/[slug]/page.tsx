@@ -525,11 +525,11 @@ body { margin: 0; background: #030c08; }
 .mw-vit-anillo { position: absolute; width: 86%; aspect-ratio: 1; border-radius: 50%; z-index: 0; border: 1px dashed rgba(224,183,63,.3); animation: mw-gira 40s linear infinite; }
 @keyframes mw-gira { to { transform: rotate(360deg); } }
 .mw-vit-stage { position: relative; z-index: 1; display: inline-block; max-width: min(100%, 560px); line-height: 0; transform-style: preserve-3d; animation: mw-giro 14s ease-in-out infinite; }
-@keyframes mw-giro { 0% { transform: rotateY(-16deg) rotateX(3deg); } 50% { transform: rotateY(16deg) rotateX(-1deg); } 100% { transform: rotateY(-16deg) rotateX(3deg); } }
-.mw-vit-stage img { display: block; width: auto; max-width: 100%; height: auto; max-height: 480px; border-radius: 16px; border: 1px solid rgba(224,183,63,.65);
-  box-shadow: 0 30px 60px rgba(0,0,0,.6), 0 0 0 6px rgba(224,183,63,.08), 0 0 50px rgba(224,183,63,.2); background: transparent; }
-.mw-vit-stage::after { content: ""; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
-  background: linear-gradient(115deg, transparent 35%, rgba(255,244,199,.22) 50%, transparent 65%); background-size: 250% 100%; animation: mw-reflejo 6s ease-in-out infinite; }
+@keyframes mw-giro { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.mw-vit-stage img { display: block; width: auto; max-width: 100%; height: auto; max-height: 520px; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  -webkit-mask-image: radial-gradient(ellipse 50% 52% at 50% 52%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 52% at 50% 52%, #000 58%, transparent 100%); }
+.mw-vit-stage::after { display: none; }
 @keyframes mw-reflejo { 0% { background-position: 130% 0; } 60%, 100% { background-position: -80% 0; } }
 .mw-vit-piso { position: absolute; bottom: 4px; width: 66%; height: 26px; border-radius: 50%; z-index: 0; background: radial-gradient(ellipse, rgba(0,0,0,.65), transparent 70%); filter: blur(4px); animation: mw-sombra 14s ease-in-out infinite; }
 @keyframes mw-sombra { 0%,100% { transform: scaleX(.9); } 50% { transform: scaleX(1.05); } }
@@ -1184,7 +1184,24 @@ export default async function TiendaPublica({ params }: Params) {
         <a className="hx-pill" href="#catalogo">Ver catálogo</a>
       </section>
 
-     
+      {/* ───── Beneficios + franja de lujo ───── */}
+      <section className="mw-ben">
+        <div className="mw-wrap">
+          <div className="mw-b"><span><Ic n="gem" s={22} /></span><div><b>Oro certificado</b><small>Piezas auténticas</small></div></div>
+          <div className="mw-b"><span><Ic n="shield" s={22} /></span><div><b>Garantía de por vida</b><small>Respaldo en cada joya</small></div></div>
+          <div className="mw-b"><span><Ic n="truck" s={22} /></span><div><b>Domicilio {dom ? `desde ${dom}` : 'a tu puerta'}</b><small>{f.cobertura || f.horario || 'Consulta tu zona'}</small></div></div>
+          <div className="mw-b"><span><Ic n="headset" s={22} /></span><div><b>Atención directa</b><small>Te respondemos por WhatsApp</small></div></div>
+        </div>
+      </section>
+      <div className="mw-marq" aria-hidden>
+        <div className="mw-marq-t">
+          {[0, 1].map((k) => (
+            <span key={k}>
+              {FRANJA.map((t) => (<span key={t} style={{ paddingRight: 0 }}>{t}<Ic n="spark" s={11} /></span>))}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* ───── Colección privada (promociones activas): trae su propia sección y la foto de terciopelo de fondo ───── */}
       {PROMOS.length > 0 && <PromocionesPublicas promos={PROMOS} logo={LOGO_JKS} />}
@@ -1259,7 +1276,7 @@ export default async function TiendaPublica({ params }: Params) {
           </div>
           <div className="mw-vitrina">
             <div className="mw-vit-halo" />
-            <div className="mw-vit-anillo" />
+           
             <div className="mw-vit-stage">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={FOTO_BANNER} alt={`Joya de ${nombre}`} loading="lazy" decoding="async" />
