@@ -3,15 +3,21 @@
 // DISEÑO: FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las colecciones (bento), de las promociones y del pie de página.
 // El TALLER (vinotinto) y la VITRINA usan la misma FOTO /terciopelo2.webp (componente FondoTela) con resplandor, haz de luz y viñeta.
 // NUEVO en esta versión:
-//   · VITRINA ("Joyas que cuentan tu historia"): se quitó la caja (pieza13.webp). Ahora hay una MONEDA de doble cara que gira
-//     y alterna los dos logos (/logo-jks.webp y /hans.webp), sin marco, camuflados en el verde esmeralda.
-//   · El fondo de la vitrina es más BRILLANTE (menos oscuro). Para aclarar también el Taller, mira el bloque "11f" del CSS.
+//   · Palabra gigante del hero y "Luxury" CENTRADAS (se quitó el desplazamiento a la derecha).
+//   · DESTELLOS de diamante (componente <Destellos/>, lucide Gem + estrellitas CSS) en todas las secciones oscuras.
+//     Solo animan opacity/transform (no repintan) y en móvil se muestran la mitad.
+//   · RENDIMIENTO (INP): se quitaron los blur de fondo (backdrop-filter), los brillos animados con mix-blend + background-position,
+//     el brillo animado del texto dorado, el pulso de sombras y las animaciones que mueven `left`. Todo lo que queda anima transform/opacity.
+//     Además touch-action: manipulation en botones y enlaces (el toque responde sin esperar).
+//   · MONEDA de logos más pequeña (se ve más nítida) y sin el halo blanco (máscara más ajustada + halo con opacity suave).
+//   · La VITRINA ("Joyas que cuentan tu historia") es COLAPSABLE en móvil (componente Colapsa). En escritorio se ve igual.
+//   · Cabeceras colapsables del móvil (Guía de tallas, Vitrina): fondo esmeralda sutil, sin el grano blanco. Iconos con lucide.
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { Playfair_Display, Jost } from 'next/font/google';
-import { Crown } from 'lucide-react';
+import { ChevronDown, Crown, Gem, Ruler } from 'lucide-react';
 import { configTienda, prendasTienda, hansTienda, promosTienda, slugTienda } from '@/lib/tienda-datos';
 import CatalogoPublico, { CarritoHeader } from './CatalogoPublico';
 import { normalizarPrendas } from '@/lib/prendas-publicas';
@@ -94,7 +100,6 @@ const WA_HANS = '3046298269';
 /* ═══════════════════════════════════════════════
    FONDO DE TERCIOPELO CON LA FOTO (Taller = vino, Vitrina = zafiro)
    Va como PRIMER hijo de una sección con `position: relative; isolation: isolate; overflow: hidden`.
-   La foto es verde: se le rota el matiz por CSS para obtener cada color.
    ═══════════════════════════════════════════════ */
 function FondoTela({ tono }: { tono: 'vino' | 'zafiro' }) {
   return (
@@ -108,12 +113,30 @@ function FondoTela({ tono }: { tono: 'vino' | 'zafiro' }) {
   );
 }
 
-/* Versión CSS liviana (solo para las cabeceras plegables del móvil) */
-const GRANO = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E") 0 0 / 160px 160px`;
-const T_ESMERALDA =
-  `${GRANO}, radial-gradient(ellipse 55% 48% at 50% 42%, rgba(72,170,120,.30), transparent 72%), ` +
-  `linear-gradient(160deg, #0f5236 0%, #0a3a26 42%, #04170f 100%)`;
-const VEL_BLEND = 'soft-light, normal, normal';
+/* ═══════════════════════════════════════════════
+   DESTELLOS DE DIAMANTE (chispas que brillan y desaparecen)
+   Solo CSS: animan opacity + transform (no repintan). En móvil se ven la mitad.
+   `n` = cuántas chispas (máx. 8) · `seed` = cambia las posiciones para que cada sección se vea distinta.
+   ═══════════════════════════════════════════════ */
+const DZ_POS: [number, number][] = [[7, 16], [21, 74], [34, 28], [47, 86], [60, 12], [73, 58], [86, 30], [93, 80]];
+function Destellos({ n = 8, seed = 0 }: { n?: number; seed?: number }) {
+  return (
+    <div className="dz" aria-hidden>
+      {DZ_POS.slice(0, n).map(([x, y], i) => {
+        const st = {
+          left: `${((x + seed * 9) % 94) + 3}%`,
+          top: `${((y + seed * 17) % 88) + 5}%`,
+          animationDelay: `${((i * 1.3 + seed * 0.7) % 7).toFixed(1)}s`,
+          animationDuration: `${5 + ((i + seed) % 4)}s`,
+          '--z': `${(0.75 + ((i * 7 + seed * 3) % 6) / 10).toFixed(2)}`,
+        } as React.CSSProperties;
+        return i % 2
+          ? <i key={i} className="dz-e" style={st} />
+          : <i key={i} style={st}><Gem size={14} strokeWidth={1.6} /></i>;
+      })}
+    </div>
+  );
+}
 
 /* ═══════════════════════════════════════════════
    UTILIDADES
@@ -213,23 +236,23 @@ function Pl({ id, titulo, children }: { id: string; titulo: string; children: Re
       <input type="checkbox" id={`pl-${id}`} className="pl-chk" aria-label={titulo} />
       <label htmlFor={`pl-${id}`} className="pl-h">
         <span>{titulo}</span>
-        <svg className="pl-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <ChevronDown className="pl-chev" size={16} aria-hidden />
       </label>
       <div className="pl-b"><div className="pl-in">{children}</div></div>
     </div>
   );
 }
-function Colapsa({ id, sub, titulo, children }: { id: string; sub: string; titulo: string; children: React.ReactNode }) {
+/** Bloque colapsable SOLO en móvil (en escritorio la cabecera se oculta y el contenido se ve normal). `icono` es opcional (lucide). */
+function Colapsa({ id, sub, titulo, icono, children }: { id: string; sub: string; titulo: string; icono?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="gt" id={`${id}-bloque`}>
       <input type="checkbox" id={`${id}-chk`} className="gt-chk" aria-label={titulo} />
       <label htmlFor={`${id}-chk`} className="gt-h">
-        <span><small>{sub}</small><b>{titulo}</b></span>
-        <svg className="gt-chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <span className="gt-t">
+          {icono && <span className="gt-ic" aria-hidden>{icono}</span>}
+          <span><small>{sub}</small><b>{titulo}</b></span>
+        </span>
+        <ChevronDown className="gt-chev" size={22} aria-hidden />
       </label>
       <div className="gt-b"><div className="gt-in">{children}</div></div>
     </div>
@@ -319,6 +342,7 @@ function PoliticaDatos({ direccion }: { direccion?: string }) {
 /* ═══════════════════════════════════════════════
    ESTILOS
    Hero nuevo = .hx-*   ·   Colecciones (bento) = .cl-*   ·   Fondo foto teñida (Taller/Vitrina) = .ft-*   ·   Moneda de logos = .mw-moneda*
+   Destellos = .dz-*
    Hero viejo (.mw-hero, .hv, .hr-*) lo siguen usando Taller y Hans
    El menú del logo (.ml-*) tiene sus propios estilos dentro de MenuLogo.tsx
    ═══════════════════════════════════════════════ */
@@ -331,6 +355,8 @@ body { margin: 0; background: #030c08; }
   min-height: 100vh; background: var(--crema); color: var(--tx); font-family: ${sf}, system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 400; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 .mw * { box-sizing: border-box; }
 .mw button, .mw input, .mw select, .mw textarea { font-family: inherit; }
+/* El toque responde al instante (sin esperar el doble toque / zoom) */
+.mw a, .mw button, .mw label, .mw summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .mw h1,.mw h2,.mw h3,.mw .mw-marca span { font-family: ${ff}, Georgia, serif; font-weight: 400; margin: 0; letter-spacing: .005em; }
 .mw a { color: inherit; text-decoration: none; }
 .mw svg { stroke-width: 2; }
@@ -342,11 +368,10 @@ body { margin: 0; background: #030c08; }
 /* Terciopelo SVG (ya no se usa en Taller/Vitrina; se deja por si lo necesitas en otra sección) */
 .mw .tp { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: -2; pointer-events: none; stroke-width: 0; }
 
-/* Dorado con brillo que recorre. En títulos va en cursiva (más editorial) */
-.mw-oroTxt { background: linear-gradient(100deg, #b08d3c 0%, #f0d680 30%, #fff4c7 50%, #e0b73f 70%, #b08d3c 100%); background-size: 220% 100%;
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: mw-brillo 6s linear infinite; }
+/* Dorado en degradado. En títulos va en cursiva (más editorial). Estático a propósito: el brillo animado del texto repintaba la página en cada cuadro */
+.mw-oroTxt { background: linear-gradient(100deg, #b08d3c 0%, #f0d680 30%, #fff4c7 50%, #e0b73f 70%, #b08d3c 100%); background-size: 220% 100%; background-position: 30% 0;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
 .mw h1 .mw-oroTxt, .mw h2 .mw-oroTxt, .mw h3 .mw-oroTxt { display: inline-block; font-style: italic; font-weight: 500; padding: 0 .12em .06em 0; }
-@keyframes mw-brillo { to { background-position: -220% 0; } }
 
 /* Chispas (hero viejo) */
 .mw-spk { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
@@ -354,9 +379,28 @@ body { margin: 0; background: #030c08; }
   opacity: 0; will-change: transform, opacity; animation: mw-chispa 4.5s ease-in-out infinite; }
 @keyframes mw-chispa { 0%,100% { opacity: 0; transform: scale(.3) rotate(0); } 45%,55% { opacity: .95; transform: scale(1) rotate(45deg); } }
 
+/* ───────── DESTELLOS DE DIAMANTE (todas las secciones oscuras) ─────────
+   Gema (lucide) y estrellita CSS que aparecen, brillan y se desvanecen. Solo opacity + transform. */
+.dz { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; contain: layout paint style; }
+.mw-atelier > .dz { position: absolute; z-index: 1; }
+.dz i { position: absolute; display: block; width: 15px; height: 15px; color: #fff1b8; opacity: 0; will-change: transform, opacity; animation: dz-br 6s ease-in-out infinite; }
+.dz i svg { display: block; width: 100%; height: 100%; stroke-width: 1.6; fill: rgba(255,236,170,.28); }
+.dz i.dz-e { width: 12px; height: 12px; background: #fff7d6; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+@keyframes dz-br {
+  0%, 100% { opacity: 0; transform: scale(calc(var(--z, 1) * .3)) rotate(0deg); }
+  10% { opacity: 1; transform: scale(var(--z, 1)) rotate(18deg); }
+  22% { opacity: 0; transform: scale(calc(var(--z, 1) * .5)) rotate(40deg); }
+}
+@media (max-width: 860px) {
+  .dz i:nth-child(n+5) { display: none; }
+  .dz i { width: 12px; height: 12px; will-change: auto; }
+  .dz i.dz-e { width: 10px; height: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .dz { display: none; } }
+
 /* ───────── 1. CABECERA (solo nombre + carrito; el logo flotante y su menú viven en MenuLogo) ───────── */
-/* Sin línea dorada ni borde inferior: el logo queda DENTRO de la barra */
-.mw-head { background: rgba(3,12,8,.92); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20; }
+/* Sin blur de fondo (repintaba al hacer scroll) ni línea dorada: el logo queda DENTRO de la barra */
+.mw-head { background: rgba(3,12,8,.96); position: sticky; top: 0; z-index: 20; }
 .mw-head .mw-wrap { display: flex; justify-content: flex-end; align-items: center; gap: 12px; height: 68px; }
 .mw-marca { display: flex; align-items: center; gap: 12px; font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: #f4efdc; min-width: 0; }
 .mw-marca span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -394,8 +438,9 @@ body { margin: 0; background: #030c08; }
 .mw-btn:hover { background: rgba(224,183,63,.14); border-color: var(--o2); }
 .mw-btn.solid { background: linear-gradient(135deg, var(--o3), var(--o2) 55%, var(--o)); color: #1a1405 !important; border-color: transparent; }
 .mw-btn.solid:hover { filter: brightness(1.08); }
-.mw-btn.solid::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.65), transparent); transform: skewX(-20deg); animation: mw-barrido 4.5s ease-in-out infinite; }
-@keyframes mw-barrido { 0%, 55% { left: -60%; } 100% { left: 140%; } }
+/* Barrido de brillo con transform (antes movía "left" y forzaba recalcular el diseño en cada cuadro) */
+.mw-btn.solid::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.6), transparent); transform: translateX(0) skewX(-20deg); animation: mw-barrido 4.5s ease-in-out infinite; will-change: transform; }
+@keyframes mw-barrido { 0%, 55% { transform: translateX(0) skewX(-20deg); } 100% { transform: translateX(500%) skewX(-20deg); } }
 
 .mw-hero-logo { margin: 0 0 22px 7px; }
 .mw-hero-logo img { display: block; width: clamp(88px, 8vw, 120px); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: var(--vd); border: 2px solid var(--o2);
@@ -404,11 +449,10 @@ body { margin: 0; background: #030c08; }
 
 .mw-oro-bar { position: relative; z-index: 1; width: 100%; max-width: none; padding: 0 28px 60px; background: transparent; scroll-margin-top: 68px; }
 .mw-oro-in { max-width: 1180px; margin: 0 auto; padding: 16px 26px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
-  border: 1px solid rgba(224,183,63,.45); border-radius: 14px; background: linear-gradient(135deg, rgba(8,42,27,.78), rgba(3,12,8,.82)); backdrop-filter: blur(12px);
+  border: 1px solid rgba(224,183,63,.45); border-radius: 14px; background: linear-gradient(135deg, rgba(8,42,27,.9), rgba(3,12,8,.92));
   box-shadow: 0 18px 44px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.07); }
 .mw-oro-in > span { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--o2); }
-.mw-oro-in > span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 0 rgba(74,222,128,.6); animation: mw-vivo 2s ease-out infinite; }
-@keyframes mw-vivo { to { box-shadow: 0 0 0 10px rgba(74,222,128,0); } }
+.mw-oro-in > span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.25); }
 .mw-oro-in div { display: flex; gap: 0; }
 .mw-oro-in div p { padding: 0 28px; } .mw-oro-in div p + p { border-left: 1px solid rgba(224,183,63,.25); } .mw-oro-in div p:last-child { padding-right: 0; }
 .mw-oro-in small { display: block; font-size: 10.5px; letter-spacing: .16em; color: #8fa397; margin-bottom: 2px; }
@@ -425,7 +469,7 @@ body { margin: 0; background: #030c08; }
 .mw-b b { display: block; font-size: 13.5px; font-weight: 600; letter-spacing: .02em; } .mw-b small { color: #6b7a72; font-size: 12.5px; font-weight: 300; }
 
 .mw-marq { overflow: hidden; background: #030c08; border-block: 1px solid rgba(224,183,63,.3); padding: 13px 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
-.mw-marq-t { display: flex; width: max-content; animation: mw-marq 32s linear infinite; }
+.mw-marq-t { display: flex; width: max-content; animation: mw-marq 32s linear infinite; will-change: transform; }
 .mw-marq-t span { display: inline-flex; align-items: center; gap: 22px; padding-right: 22px; font: italic 400 13px/1 ${ff}, Georgia, serif; letter-spacing: .28em; text-transform: uppercase; color: var(--o3); white-space: nowrap; }
 .mw-marq-t svg { color: var(--o2); }
 @keyframes mw-marq { to { transform: translateX(-50%); } }
@@ -448,7 +492,7 @@ body { margin: 0; background: #030c08; }
     linear-gradient(180deg, #dfe4e1, #ccd3cf 50%, #dfe4e1); }
 .mw-gris::before, .mw-gris::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), var(--o3), var(--o2), transparent); }
 .mw-gris::before { top: 0; } .mw-gris::after { bottom: 0; }
-.mw-cat { padding: 40px 0 56px; scroll-margin-top: 68px; background: radial-gradient(ellipse 60% 40% at 50% 0%, rgba(15,95,59,.35), transparent 70%), #040a07; }
+.mw-cat { position: relative; padding: 40px 0 56px; scroll-margin-top: 68px; background: radial-gradient(ellipse 60% 40% at 50% 0%, rgba(15,95,59,.35), transparent 70%), #040a07; }
 .mw-aviso { text-align: center; font-size: 13px; color: #aebdb3; }
 
 .mw .mc-pedir, .mw .mc-sig { background: linear-gradient(135deg, var(--o3), var(--o2) 55%, var(--o)); color: #1a1405 !important; letter-spacing: .18em; text-transform: uppercase; font-size: 12.5px; border-radius: 6px; }
@@ -468,7 +512,7 @@ body { margin: 0; background: #030c08; }
 
 .mw-pasos { list-style: none; margin: 34px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: paso; }
 .mw-paso { position: relative; padding: 26px 18px 22px; text-align: center; border-radius: 14px; border: 1px solid rgba(224,183,63,.3);
-  background: linear-gradient(170deg, rgba(255,255,255,.07), rgba(10,2,6,.55)); backdrop-filter: blur(6px); transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .3s, box-shadow .35s; }
+  background: linear-gradient(170deg, rgba(255,255,255,.07), rgba(10,2,6,.7)); transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .3s, box-shadow .35s; }
 .mw-paso:hover { transform: translateY(-6px); border-color: var(--o3); box-shadow: 0 20px 40px rgba(0,0,0,.45), 0 0 30px rgba(224,183,63,.18); }
 .mw-paso::before { counter-increment: paso; content: "0" counter(paso); position: absolute; top: 10px; right: 14px; font: italic 400 28px/1 ${ff}, Georgia, serif; color: rgba(224,183,63,.26); }
 .mw-paso > span { width: 54px; height: 54px; margin: 0 auto 14px; display: grid; place-items: center; border-radius: 50%; color: var(--o3); border: 1px solid var(--o2);
@@ -514,21 +558,22 @@ body { margin: 0; background: #030c08; }
 /* ───────── 8. BANNER VITRINA: terciopelo esmeralda (foto, ver 11e/11f) + MONEDA de logos ───────── */
 .mw-ban { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; background: #0b3a27; }
 .mw-ban::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 1; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
-.mw-ban-in { max-width: 1180px; margin: 0 auto; padding: 84px 28px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; }
+.mw-ban-in { max-width: 1180px; margin: 0 auto; padding: 72px 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
 .mw-ban-txt { max-width: 480px; }
 .mw-ban h3 { font-size: clamp(32px, 4.4vw, 54px); line-height: 1.06; letter-spacing: .005em; margin: 18px 0 16px; color: #fbf6e6; text-shadow: 0 4px 30px rgba(0,0,0,.5); }
 .mw-ban p { margin: 0 0 26px; font-size: 15px; font-weight: 300; line-height: 1.75; color: #cfdbe8; }
 .mw-ban-cta { display: flex; gap: 12px; flex-wrap: wrap; }
 .mw-btn-ig { gap: 9px; }
 
-/* MONEDA: dos caras (logo JKS / logo Hans) que giran sobre su eje. Sin marco, sin borde: solo el logo flotando en la tela */
-.mw-vitrina { position: relative; display: grid; place-items: center; perspective: 1400px; padding: 20px 0; min-height: 420px; }
-.mw-vit-halo { position: absolute; width: 82%; aspect-ratio: 1; border-radius: 50%; z-index: 0;
-  background: radial-gradient(circle, rgba(240,214,128,.30), rgba(70,200,135,.20) 42%, transparent 70%); filter: blur(22px); animation: mw-halo 5s ease-in-out infinite; }
-@keyframes mw-halo { 0%,100% { opacity: .7; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.05); } }
+/* MONEDA: dos caras (logo JKS / logo Hans) que giran sobre su eje. Más pequeña = más nítida. Sin marco ni halo blanco */
+.mw-vitrina { position: relative; display: grid; place-items: center; perspective: 1400px; padding: 12px 0; min-height: 320px; }
+/* Halo suave: ahora con opacity baja (antes se veía como un borde blanco alrededor del logo) */
+.mw-vit-halo { position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle, rgba(240,214,128,.18), rgba(70,200,135,.12) 45%, transparent 70%); filter: blur(22px); opacity: .35; animation: mw-halo 6s ease-in-out infinite; }
+@keyframes mw-halo { 0%,100% { opacity: .3; transform: scale(.95); } 50% { opacity: .55; transform: scale(1.04); } }
 /* Capa exterior: solo flota. Capa interior: gira (así el movimiento se siente suave) */
-.mw-moneda-w { position: relative; z-index: 1; width: min(76%, 400px); aspect-ratio: 1; animation: mw-moneda-flota 6s ease-in-out infinite; }
-@keyframes mw-moneda-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+.mw-moneda-w { position: relative; z-index: 1; width: min(54%, 280px); aspect-ratio: 1; animation: mw-moneda-flota 6s ease-in-out infinite; }
+@keyframes mw-moneda-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .mw-moneda { position: absolute; inset: 0; transform-style: preserve-3d; animation: mw-moneda-gira 12s cubic-bezier(.6, 0, .3, 1) infinite; }
 /* 0–36% muestra JKS · 36–50% gira · 50–86% muestra Hans · 86–100% gira de vuelta */
 @keyframes mw-moneda-gira {
@@ -538,9 +583,9 @@ body { margin: 0; background: #030c08; }
 }
 .mw-moneda-cara { position: absolute; inset: 0; display: block; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .mw-moneda-cara.dorso { transform: rotateY(180deg); }
-/* Los logos se mezclan con la tela: borde suave (por si el archivo trae esquinas o fondo propio), leve brillo y resplandor dorado */
-.mw-moneda-cara img { object-fit: contain; filter: brightness(1.1) saturate(1.05) drop-shadow(0 0 18px rgba(240,214,128,.28)) drop-shadow(0 12px 26px rgba(2,24,14,.4));
-  -webkit-mask-image: radial-gradient(circle closest-side, #000 90%, transparent 100%); mask-image: radial-gradient(circle closest-side, #000 90%, transparent 100%); }
+/* Sin brillo extra (eso engordaba el borde blanco). Máscara más ajustada: recorta el halo blanco que trae el archivo del logo */
+.mw-moneda-cara img { object-fit: contain; filter: drop-shadow(0 10px 20px rgba(2,24,14,.4));
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 93%, transparent 98.5%); mask-image: radial-gradient(circle closest-side, #000 93%, transparent 98.5%); }
 
 /* ───────── 9. PIE: FOTO terciopelo de fondo ───────── */
 .mw-pie { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; border-top: 1px solid rgba(224,183,63,.25); scroll-margin-top: 68px; background: #020805; }
@@ -563,7 +608,7 @@ body { margin: 0; background: #030c08; }
   padding: 0; overflow: hidden; border: 1px solid rgba(224,183,63,.55); border-radius: 18px; color: #d3ddd6; background: linear-gradient(165deg, #0a2a1c, #040f0a 55%);
   box-shadow: 0 30px 80px rgba(0,0,0,.7); }
 .mw-pol:popover-open { display: flex; flex-direction: column; animation: mw-up .35s ease both; }
-.mw-pol::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(5px); }
+.mw-pol::backdrop { background: rgba(0,0,0,.78); }
 @supports not selector(:popover-open) { .mw-pol { display: none; } }
 html:has(.mw-pol:popover-open) { overflow: hidden; }
 .mw-pol-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 22px 16px; border-bottom: 1px solid rgba(224,183,63,.28); }
@@ -595,7 +640,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .mw-ben .mw-wrap { grid-template-columns: repeat(2, 1fr); gap: 18px 0; }
   .mw-b:nth-child(3) { border-left: 0; }
   .mw-pie .mw-wrap { grid-template-columns: 1fr 1fr; }
-  .mw-ban-in { grid-template-columns: 1fr; gap: 28px; padding: 64px 28px; }
+  .mw-ban-in { grid-template-columns: 1fr; gap: 22px; padding: 56px 28px; }
   .mw-ban-txt { max-width: 560px; }
   .mw-pasos { grid-template-columns: repeat(2, 1fr); }
   .mw-paso + .mw-paso::after { display: none; }
@@ -604,10 +649,13 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 @media (max-width: 860px) {
   .mw-copy { padding-bottom: calc(16px + 78px + env(safe-area-inset-bottom)); }
   .gt { position: relative; padding: 20px 16px 6px; scroll-margin-top: 68px; }
-  .gt-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 70px; padding: 14px 18px; border-radius: 16px; cursor: pointer; color: #f4efdc;
-    background: ${T_ESMERALDA}; background-blend-mode: ${VEL_BLEND}; border: 1px solid rgba(224,183,63,.4); box-shadow: 0 8px 22px rgba(3,12,8,.18); -webkit-tap-highlight-color: transparent; }
-  .gt-h small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--o2); margin-bottom: 6px; }
-  .gt-h b { display: block; font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: 20px; line-height: 1.2; }
+  /* Cabecera colapsable: esmeralda oscuro y sutil (sin grano ni blanco). El borde y el fondo van con poca opacidad */
+  .gt-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 12px 16px; border-radius: 16px; cursor: pointer; color: #f4efdc;
+    background: linear-gradient(160deg, rgba(15,82,54,.72), rgba(4,23,15,.9)); border: 1px solid rgba(224,183,63,.26); box-shadow: 0 6px 16px rgba(3,12,8,.16); -webkit-tap-highlight-color: transparent; }
+  .gt-t { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .gt-ic { flex: 0 0 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: var(--o3); border: 1px solid rgba(224,183,63,.38); background: rgba(3,12,8,.35); }
+  .gt-h small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--o2); margin-bottom: 5px; }
+  .gt-h b { display: block; font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: 19px; line-height: 1.2; }
   .gt-chev { flex: 0 0 auto; color: var(--o2); transition: transform .25s ease; }
   .gt-chk:checked ~ .gt-h .gt-chev { transform: rotate(180deg); }
   .gt-chk:focus-visible ~ .gt-h { outline: 2px solid var(--o2); outline-offset: 2px; }
@@ -615,6 +663,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .gt-chk:checked ~ .gt-b { grid-template-rows: 1fr; }
   .gt-in { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s linear .3s; }
   .gt-chk:checked ~ .gt-b .gt-in { visibility: visible; transition-delay: 0s; }
+  .gt .mw-ban { border-radius: 20px; margin-top: 12px; }
 }
 @media (max-width: 600px) {
   .mw-wrap { padding: 0 16px; } .mw-head .mw-wrap { height: 58px; }
@@ -655,10 +704,10 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   #personalizado, #taller { scroll-margin-top: 58px; }
   #personalizado .mw-btn, #taller .mw-btn { min-height: 48px; }
 
-  .mw-ban-in { padding: 48px 16px 40px; }
+  .mw-ban-in { padding: 36px 16px 30px; }
   .mw-ban-cta .mw-btn { flex: 1 1 100%; }
-  .mw-vitrina { min-height: 300px; padding: 8px 0; }
-  .mw-moneda-w { width: min(68%, 290px); }
+  .mw-vitrina { min-height: 220px; padding: 4px 0; }
+  .mw-moneda-w { width: min(56%, 200px); }
 
   .mw-rep { padding: 0 16px; gap: 14px; }
   .mw-rep-info, .mw-rep-srv { padding: 24px 20px; border-radius: 20px; }
@@ -713,7 +762,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hr-fuente { position: absolute; width: 2px; height: 2px; overflow: hidden; opacity: 0; pointer-events: none; }
 .hr-fuente video { width: 2px; height: 2px; }
 .hr-ctl { position: absolute; left: 50%; right: auto; bottom: 1%; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 12px; }
-.hr-ctl button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; color: var(--o3); background: rgba(3,12,8,.6); border: 1px solid rgba(224,183,63,.5); backdrop-filter: blur(6px); transition: .2s; }
+.hr-ctl button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; color: var(--o3); background: rgba(3,12,8,.75); border: 1px solid rgba(224,183,63,.5); transition: .2s; }
 .hr-ctl button:hover { background: var(--o2); color: #1a1405; }
 .hr-pts { display: flex; gap: 8px; }
 .hr-pts i { width: 8px; height: 8px; border-radius: 50%; background: rgba(224,183,63,.3); transition: .3s; }
@@ -754,18 +803,17 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx-vel { background: linear-gradient(180deg, rgba(2,8,5,.6) 0%, rgba(2,8,5,.25) 35%, rgba(2,8,5,.4) 65%, rgba(2,8,5,.92) 100%); }
 }
 
-/* Palabra gigante de fondo: más suave (menos opacidad) para que el video del hero tenga protagonismo */
+/* Palabra gigante de fondo, CENTRADA (sin desplazamiento): más suave para que el video del hero tenga protagonismo */
 .hx-giant { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 0; width: 100%; text-align: center; pointer-events: none; user-select: none;
   font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: clamp(84px, 15.5vw, 290px); line-height: .86; letter-spacing: -.025em; }
-.hx-giant span { display: block; white-space: nowrap;
+.hx-giant span { display: block; white-space: nowrap; padding-right: .025em;
   background: linear-gradient(180deg, rgba(185,240,208,.30) 0%, rgba(80,165,118,.11) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
   -webkit-text-stroke: 1px rgba(240,214,128,.32); }
 .hx-giant span:first-child { font-style: italic; font-weight: 400; }
-.hx-giant span + span { transform: translateX(6%); }
-/* "Luxury": capa propia encima de la joya (así la Y no se pierde detrás del aro). Se coloca justo debajo de la palabra gigante */
+/* "Luxury": capa propia encima de la joya (así la Y no se pierde detrás del aro). Centrada justo debajo de la palabra gigante */
 .hx-lux { position: absolute; z-index: 3; left: 0; right: 0; pointer-events: none; user-select: none;
   top: calc(46% + 0.86 * clamp(84px, 15.5vw, 290px) + clamp(10px, 1.6vw, 28px));
-  display: flex; align-items: center; justify-content: center; gap: clamp(14px, 2vw, 34px); padding-left: .85em; transform: translateX(6%);
+  display: flex; align-items: center; justify-content: center; gap: clamp(14px, 2vw, 34px); padding-left: .85em;
   font-family: ${sf}, system-ui, sans-serif; font-style: normal; font-weight: 500; font-size: clamp(14px, 2.3vw, 42px); line-height: 1; letter-spacing: .85em; text-transform: uppercase;
   filter: drop-shadow(0 2px 14px rgba(0,0,0,.75)); }
 .hx-lux::before, .hx-lux::after { content: ""; flex: 0 0 auto; width: clamp(40px, 7vw, 130px); height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
@@ -804,10 +852,10 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .hx-kick { display: inline-flex; align-items: center; gap: 14px; font-size: 11px; font-weight: 600; letter-spacing: .36em; text-transform: uppercase; color: var(--o3); }
 .hx-kick::before { content: ""; width: 38px; height: 1px; background: linear-gradient(90deg, transparent, var(--o3)); }
 
-/* Tarjeta de cristal del precio del oro */
-.hx-card { position: absolute; z-index: 3; border-radius: 24px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0,0,0,.4); }
+/* Tarjeta del precio del oro (sin blur de fondo: más liviana) */
+.hx-card { position: absolute; z-index: 3; border-radius: 24px; border: 1px solid rgba(255,255,255,.16); background: rgba(5,18,12,.7); box-shadow: 0 18px 40px rgba(0,0,0,.4); }
 /* Precio del oro: ABAJO en la esquina, ya no tapa la palabra gigante */
-.hx-oro { right: clamp(80px, 7vw, 110px); bottom: 28px; width: 290px; padding: 14px 20px; scroll-margin-top: 68px; background: rgba(3,14,9,.55); }
+.hx-oro { right: clamp(80px, 7vw, 110px); bottom: 28px; width: 290px; padding: 14px 20px; scroll-margin-top: 68px; background: rgba(3,14,9,.78); }
 .hx-oro small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--o3); margin-bottom: 10px; }
 .hx-oro > div { display: flex; gap: 22px; }
 .hx-oro p { margin: 0; }
@@ -833,8 +881,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx-corona span { font-size: 9.5px; letter-spacing: .4em; padding-left: .4em; }
   /* Palabra gigante también en móvil (como en la web), detrás del video */
   .hx-giant { top: 20%; font-size: clamp(60px, 17.5vw, 150px); }
-  .hx-giant span + span { transform: none; }
-  .hx-lux { top: calc(20% + 0.86 * clamp(60px, 17.5vw, 150px) + 10px); transform: none; padding-left: .6em; gap: 12px;
+  .hx-lux { top: calc(20% + 0.86 * clamp(60px, 17.5vw, 150px) + 10px); padding-left: .6em; gap: 12px;
     font-size: clamp(12px, 3.6vw, 20px); letter-spacing: .6em; }
   .hx-lux::before, .hx-lux::after { width: clamp(24px, 9vw, 60px); }
   .hx-foto { width: min(92vw, 440px); height: 58%; bottom: 160px; }
@@ -842,11 +889,10 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .hx-pill { left: 50%; transform: translateX(-50%); bottom: 96px; }
   .hx-pill:hover { transform: translateX(-50%); }
   /* precio del oro: franja pegada al borde inferior, debajo de todo */
-  .hx-oro { left: 12px; right: 12px; width: auto; bottom: 18px; padding: 10px 14px; border-radius: 16px; background: rgba(3,12,8,.82); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .hx-oro { left: 12px; right: 12px; width: auto; bottom: 18px; padding: 10px 14px; border-radius: 16px; background: rgba(3,12,8,.88); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .hx-oro small { margin: 0; max-width: 90px; line-height: 1.3; }
   .hx-oro > div { gap: 16px; }
   .hx-oro b { font-size: 16px; }
-  .hx-card { backdrop-filter: none; }
 }
 @media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
   .hx-foto:not(.hx-mask) img { animation: hx-flota 7s ease-in-out infinite; }
@@ -860,17 +906,16 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
 /* Foto de terciopelo: se ve la tela con su brillo natural (poco oscurecida) */
 .cl-fondo { object-fit: cover; object-position: 50% 40%; z-index: -3; filter: brightness(.92) saturate(1.12) contrast(1.06); }
-/* Velo cinematográfico: solo arriba y abajo para fundir con las secciones vecinas + viñeta suave en los bordes.
-   El centro queda limpio para que la tela y las joyas luzcan. */
+/* Velo cinematográfico: solo arriba y abajo para fundir con las secciones vecinas + viñeta suave en los bordes. */
 .cl::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(180deg, rgba(2,8,5,.62) 0%, rgba(2,8,5,.08) 20%, rgba(2,8,5,.04) 78%, rgba(2,8,5,.7) 100%),
     radial-gradient(ellipse 78% 68% at 50% 50%, transparent 46%, rgba(2,8,5,.5) 100%); }
-/* Haz de luz dorado que barre la tela lentamente (efecto "foco de joyería") */
-.cl-luz { position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: soft-light;
-  background: linear-gradient(105deg, transparent 38%, rgba(255,244,199,.55) 49%, rgba(255,244,199,.85) 50%, rgba(255,244,199,.55) 51%, transparent 62%);
-  background-size: 260% 100%; background-position: 130% 0; animation: cl-barrido 9s ease-in-out infinite; }
-@keyframes cl-barrido { 0% { background-position: 130% 0; } 55%, 100% { background-position: -90% 0; } }
+/* Haz de luz dorado que barre la tela (foco de joyería). Ahora anima SOLO transform: no repinta ni usa mix-blend */
+.cl-luz { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255,244,199,.15) 50%, transparent);
+  transform: translateX(-120%); animation: lz-pasa 10s ease-in-out infinite; will-change: transform; }
+@keyframes lz-pasa { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(330%); } }
 /* Resplandor cálido central detrás de las tarjetas */
 .cl-halo { position: absolute; left: 50%; top: 58%; width: min(92vw, 1100px); height: 62%; transform: translate(-50%, -50%); z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse, rgba(240,214,128,.20), rgba(224,183,63,.06) 45%, transparent 70%); filter: blur(24px); }
@@ -888,7 +933,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .cl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 22px; margin: 0 auto; }
 .cl-grid[data-n="1"] { max-width: 420px; } .cl-grid[data-n="2"] { max-width: 780px; }
 
-/* Tarjeta: la JOYA manda. Foto brillante, sin degradado oscuro encima; marco dorado doble y panel de cristal abajo */
+/* Tarjeta: la JOYA manda. Foto brillante, sin degradado oscuro encima; marco dorado doble y panel abajo */
 .cl-card { position: relative; isolation: isolate; overflow: hidden; display: block; aspect-ratio: 4 / 5; border-radius: 28px;
   border: 1px solid rgba(240,214,128,.6); background: #0d3a28;
   box-shadow: 0 22px 46px rgba(0,0,0,.42), 0 0 0 1px rgba(255,255,255,.05) inset;
@@ -896,7 +941,6 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .cl-card:hover { transform: translateY(-8px); border-color: var(--o3); box-shadow: 0 32px 60px rgba(0,0,0,.5), 0 0 48px rgba(240,214,128,.32); }
 .cl-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; filter: brightness(1.1) contrast(1.06) saturate(1.12); transition: transform 1.2s cubic-bezier(.2,.7,.2,1), filter .6s; }
 .cl-card:hover img { transform: scale(1.07); filter: brightness(1.16) contrast(1.08) saturate(1.16); }
-/* Solo un toque de sombra en el borde inferior para sostener el texto; el resto de la foto queda limpio */
 .cl-card::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(ellipse 70% 38% at 50% 0%, rgba(255,244,199,.20), transparent 70%),
@@ -908,10 +952,9 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .cl-card:hover::after { border-color: rgba(240,214,128,.8); background-position: -60% 0; transition: border-color .4s, background-position 1s ease; }
 .cl-vacio { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; color: rgba(240,214,128,.5); background: radial-gradient(circle at 50% 40%, #15533a, #0a2c1f); }
 .cl-num { position: absolute; top: 22px; left: 26px; z-index: 2; font: italic 500 24px/1 ${ff}, Georgia, serif; color: #fff4c7; letter-spacing: .06em; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
-/* Panel de cristal esmerilado con el nombre */
+/* Panel con el nombre (sin blur de fondo: más liviano) */
 .cl-info { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 13px; border-radius: 18px;
-  background: linear-gradient(160deg, rgba(6,32,22,.58), rgba(2,10,6,.7)); border: 1px solid rgba(240,214,128,.3);
-  backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); box-shadow: 0 10px 26px rgba(0,0,0,.3); }
+  background: linear-gradient(160deg, rgba(6,32,22,.8), rgba(2,10,6,.88)); border: 1px solid rgba(240,214,128,.3); box-shadow: 0 10px 26px rgba(0,0,0,.3); }
 .cl-info small { font-size: 10px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--o3); }
 .cl-info b { font: 500 clamp(24px, 2.4vw, 30px)/1.08 ${ff}, Georgia, serif; color: #fff9e8; }
 .cl-ver { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11.5px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--o3);
@@ -935,89 +978,65 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .cl-card:hover { transform: none; } .cl-card:hover img { transform: none; filter: brightness(1.1) contrast(1.06) saturate(1.12); }
   .cl-card:hover::after { background-position: 140% 0; }
   .cl-ver { opacity: 1; transform: none; }
-  .cl-info { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(160deg, rgba(6,32,22,.78), rgba(2,10,6,.86)); }
+  .cl-info { background: linear-gradient(160deg, rgba(6,32,22,.85), rgba(2,10,6,.92)); }
   .cl-luz { animation: none; display: none; }
   .cl-hint { display: block; text-align: center; margin: 0; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: #cfe0d5; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
   .cl-cta { margin-top: 24px; }
 }
 
-/* ───────── 11e. FONDO DE FOTO TEÑIDA (Taller vino + Vitrina esmeralda) y EFECTOS de las tarjetas del Taller ───────── */
+/* ───────── 11e. FONDO DE FOTO TEÑIDA (Taller + Vitrina) y EFECTOS de las tarjetas del Taller ───────── */
 .ft { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
 .ft > * { position: absolute; inset: 0; }
 /* OJO: la regla vieja ".mw-atelier > div" (posición relativa, z-index 1) también alcanzaría a este fondo; esta la anula */
 .mw-atelier > .ft { position: absolute; z-index: -2; }
 .ft-img { object-fit: cover; object-position: 50% 40%; transform: scale(1.08); }
 
-/* La foto es verde: se rota el matiz para obtener cada tela (si sale muy rosado/cian, ajusta los grados de 10 en 10) */
-.ft-vino .ft-img   { filter: hue-rotate(188deg) saturate(1.3) brightness(.85) contrast(1.12); }
-.ft-zafiro .ft-img { filter: hue-rotate(62deg) saturate(1.25) brightness(.82) contrast(1.12); }
-
-/* Tinte de color encima para unificar el tono */
 .ft-tinte { mix-blend-mode: soft-light; }
-.ft-vino .ft-tinte   { background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(214,52,98,.55), transparent 75%); }
-.ft-zafiro .ft-tinte { background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(52,110,214,.55), transparent 75%); }
 
 /* Resplandor dorado cálido detrás del contenido */
 .ft-halo { background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(240,214,128,.14), rgba(224,183,63,.04) 50%, transparent 72%); filter: blur(20px); }
 
-/* Haz de luz que barre la tela (foco de joyería) */
-.ft-luz { mix-blend-mode: soft-light;
-  background: linear-gradient(105deg, transparent 38%, rgba(255,244,199,.5) 49%, rgba(255,244,199,.8) 50%, rgba(255,244,199,.5) 51%, transparent 62%);
-  background-size: 260% 100%; background-position: 130% 0; animation: cl-barrido 11s ease-in-out infinite; }
-
-/* Viñeta + fundido arriba/abajo (profundidad y legibilidad del texto) */
-.ft-vino .ft-vig { background:
-  linear-gradient(180deg, rgba(10,2,6,.7) 0%, rgba(10,2,6,.1) 18%, rgba(10,2,6,.1) 80%, rgba(10,2,6,.8) 100%),
-  radial-gradient(ellipse 80% 70% at 50% 50%, rgba(10,2,6,.12) 30%, rgba(10,2,6,.62) 100%); }
-.ft-zafiro .ft-vig { background:
-  linear-gradient(180deg, rgba(2,8,18,.7) 0%, rgba(2,8,18,.1) 18%, rgba(2,8,18,.1) 80%, rgba(2,8,18,.8) 100%),
-  radial-gradient(ellipse 80% 70% at 50% 50%, rgba(2,8,18,.12) 30%, rgba(2,8,18,.62) 100%); }
+/* Haz de luz que barre la tela: solo transform (liviano), sin mix-blend ni background-position animado */
+.ft .ft-luz { inset: 0 auto 0 0; width: 40%; mix-blend-mode: normal;
+  background: linear-gradient(105deg, transparent, rgba(255,244,199,.15) 50%, transparent);
+  transform: translateX(-120%); animation: lz-pasa 11s ease-in-out infinite; will-change: transform; }
 
 /* Cadena dorada arriba, como en Hero y Colecciones */
 .mw-atelier::before, .mw-ban::before { height: 8px; background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
 
-/* Sin fondos de texto detrás del título del Taller (el recuadro verde de la captura) */
+/* Sin fondos de texto detrás del título del Taller */
 .mw-atelier .mw-tit small, .mw-atelier .mw-tit h3, .mw-atelier .mw-tit p,
 #taller .mw-tit small, #taller .mw-tit h3, #personalizado .mw-tit small, #personalizado .mw-tit h3 { background-color: transparent !important; }
 .mw-atelier .mw-tit h3 { text-shadow: 0 4px 28px rgba(0,0,0,.65); }
 
-/* ── Tarjetas del Taller (Diseño · Fabricación · Reparación · Entrega): efectos premium ── */
+/* ── Tarjetas del Taller (Diseño · Fabricación · Reparación · Entrega): brillo fijo + efecto al pasar el cursor (sin animaciones infinitas) ── */
 .mw-paso {
   background:
-    linear-gradient(115deg, transparent 36%, rgba(255,244,199,.20) 50%, transparent 64%) 140% 0 / 260% 100% no-repeat,
-    linear-gradient(170deg, rgba(255,255,255,.10), rgba(10,2,6,.62));
+    linear-gradient(115deg, transparent 36%, rgba(255,244,199,.10) 50%, transparent 64%),
+    linear-gradient(170deg, rgba(255,255,255,.10), rgba(10,2,6,.68));
   border-color: rgba(240,214,128,.42);
-  box-shadow: 0 16px 36px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(240,214,128,.06), 0 0 24px rgba(224,183,63,.06);
-  animation: paso-brillo 7s ease-in-out infinite;
+  box-shadow: 0 16px 36px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(240,214,128,.06);
 }
-.mw-paso:nth-child(2) { animation-delay: 1.2s; } .mw-paso:nth-child(3) { animation-delay: 2.4s; } .mw-paso:nth-child(4) { animation-delay: 3.6s; }
-@keyframes paso-brillo { 0%, 62% { background-position: 140% 0, 0 0; } 100% { background-position: -60% 0, 0 0; } }
 .mw-paso:hover {
   transform: translateY(-8px) scale(1.015); border-color: var(--o3);
   box-shadow: 0 26px 50px rgba(0,0,0,.5), 0 0 0 1px rgba(240,214,128,.4), 0 0 46px rgba(224,183,63,.28), inset 0 1px 0 rgba(255,255,255,.2);
 }
-/* Número grande con brillo al pasar el cursor */
 .mw-paso:hover::before { color: rgba(240,214,128,.62); text-shadow: 0 0 18px rgba(240,214,128,.5); }
 .mw-paso::before { transition: color .35s, text-shadow .35s; }
-/* Icono con halo que late */
-.mw-paso > span { animation: paso-pulso 3.6s ease-out infinite; }
-.mw-paso:nth-child(2) > span { animation-delay: .9s; } .mw-paso:nth-child(3) > span { animation-delay: 1.8s; } .mw-paso:nth-child(4) > span { animation-delay: 2.7s; }
-@keyframes paso-pulso { 0% { box-shadow: 0 0 0 5px rgba(224,183,63,.08), 0 0 0 0 rgba(240,214,128,.45); } 70%, 100% { box-shadow: 0 0 0 5px rgba(224,183,63,.08), 0 0 0 16px rgba(240,214,128,0); } }
-/* Línea dorada viva en el borde superior de cada tarjeta */
 .mw-paso b { position: relative; padding-bottom: 8px; }
 .mw-paso b::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 28px; height: 1px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--o3), transparent); transition: width .4s; }
 .mw-paso:hover b::after { width: 64px; }
 
-/* MÓVIL: más liviano (sin haz de luz, sin blur, sin animaciones pesadas) y con otro encuadre */
+/* MÓVIL: más liviano (sin haz de luz, sin efectos al tocar) y con otro encuadre */
 @media (max-width: 860px) {
   .ft-img { transform: none; object-position: 58% 50%; }
-  .ft-luz { display: none; }
+  .ft .ft-luz { display: none; }
   .ft-halo { filter: none; }
-  .mw-paso { backdrop-filter: none; animation: none; background: linear-gradient(170deg, rgba(255,255,255,.10), rgba(10,2,6,.7)); }
-  .mw-paso > span { animation: none; }
+  .mw-paso { background: linear-gradient(170deg, rgba(255,255,255,.10), rgba(10,2,6,.7)); }
   .mw-paso:hover { transform: none; }
 }
 
+/* Tela de Taller y Vitrina (la foto ya es verde; el tinte se desactiva) */
 .ft-vino .ft-img, .ft-zafiro .ft-img { filter: brightness(.88) saturate(1.1) contrast(1.06); }
 .ft-vino .ft-tinte, .ft-zafiro .ft-tinte { display: none; }
 .ft-vino .ft-vig, .ft-zafiro .ft-vig { background: linear-gradient(180deg, rgba(2,8,5,.65), rgba(2,8,5,.15) 22%, rgba(2,8,5,.15) 78%, rgba(2,8,5,.7)); }
@@ -1025,7 +1044,7 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .mw-atelier .mw-tit p, .mw-paso small, .mw-ban p { color: #dbe7e0; }
 
 /* ───────── 11f. VITRINA MÁS BRILLANTE (esmeralda luminoso, menos oscuro) ─────────
-   Solo afecta a la vitrina (.mw-ban). Para aclarar TAMBIÉN el Taller, cambia ".mw-ban" por ".mw-ban, .mw-atelier" en las 4 reglas de abajo.
+   Solo afecta a la vitrina (.mw-ban). Para aclarar TAMBIÉN el Taller, cambia ".mw-ban" por ".mw-ban, .mw-atelier" en las reglas de abajo.
    Si la quieres aún más clara: sube brightness (1.3 → 1.45) o baja la opacidad de la viñeta. */
 .mw-ban { background: #0e4a32; }
 .mw-ban .ft-img { filter: brightness(1.32) saturate(1.25) contrast(1.04); }
@@ -1033,15 +1052,14 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   linear-gradient(180deg, rgba(2,12,8,.45) 0%, rgba(2,12,8,0) 24%, rgba(2,12,8,0) 76%, rgba(2,12,8,.5) 100%),
   radial-gradient(ellipse 85% 75% at 50% 50%, transparent 55%, rgba(2,12,8,.34) 100%); }
 .mw-ban .ft-halo { background: radial-gradient(ellipse 55% 60% at 72% 50%, rgba(90,210,150,.34), rgba(224,183,63,.08) 45%, transparent 72%); filter: blur(22px); }
-.mw-ban .ft-luz { mix-blend-mode: soft-light; opacity: 1; }
 .mw-ban p { color: #e6f0ea; }
 
 /* ───────── 12. MOVIMIENTO REDUCIDO ───────── */
 @media (prefers-reduced-motion: reduce) {
   .gt-b, .gt-chev, .gt-in, .pl-b, .pl-chev, .pl-in { transition: none; }
-  .mw-hero-txt > *, .mw-hero-logo img, .mw-oroTxt, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
-  .mw-vit-halo, .mw-moneda-w, .mw-moneda, .mw-oro-in > span::before,
-  .mw-pol, .hr-web::before, .hx-foto img, .cl-luz, .ft-luz, .mw-paso, .mw-paso > span { animation: none !important; }
+  .mw-hero-txt > *, .mw-hero-logo img, .mw-spk i, .mw-btn.solid::after, .mw-marq-t,
+  .mw-vit-halo, .mw-moneda-w, .mw-moneda, .hr-web::before, .hx-foto img, .cl-luz, .ft .ft-luz { animation: none !important; }
+  .mw-pol:popover-open { animation: none; }
   .cl-card, .cl-card img, .cl-ver { transition: none; }
   .cl-grid { scroll-behavior: auto; }
 }
@@ -1051,13 +1069,10 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .mw-atelier { content-visibility: auto; contain-intrinsic-size: auto 1500px; }
 .mw .tp, .ft { contain: strict; transform: translateZ(0); }
 @media (max-width: 860px) {
-  .mw-head { background: rgba(3,12,8,.97); backdrop-filter: none; }
-  .mw-oro-in, .mw-paso, .hr-ctl button { backdrop-filter: none; }
+  .mw-head { background: rgba(3,12,8,.98); }
   .mw-oro-in { background: linear-gradient(135deg, #082a1b, #030c08); }
   .mw-spk { display: none; }
   .mw-marq-t { animation: none; }
-  .mw-oro-in > span::before { animation: none; }
-  .mw-oroTxt { animation: none; background-position: 30% 0; }
   .mw-btn.solid::after, .mw-hero-logo img, .mw-vit-halo, .hr-web::before { animation: none; }
   .mw-vit-halo { filter: none; }
   .mw-b, .mw-paso, .mw-rep-s, .mw-btn { transition: none; }
@@ -1071,11 +1086,12 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 function ColeccionesBento({ cats }: { cats: { n: string; c: number; foto: string }[] }) {
   return (
     <section className="cl" id="categorias">
-      {/* Fondo: FOTO de terciopelo (en vez del filtro SVG) + haz de luz + resplandor */}
+      {/* Fondo: FOTO de terciopelo + haz de luz + resplandor + destellos de diamante */}
       <Image className="cl-fondo" src={FOTO_TERCIOPELO} alt="" fill sizes="100vw" quality={75} aria-hidden />
       <div className="cl-luz" aria-hidden />
       <div className="cl-halo" aria-hidden />
       <div className="cl-giant" aria-hidden>Colecciones</div>
+      <Destellos seed={1} />
       <div className="mw-wrap">
         <header className="cl-head">
           <span className="hx-kick">Explora por categoría</span>
@@ -1171,10 +1187,11 @@ export default async function TiendaPublica({ params }: Params) {
       {/* ───── Logo dentro de la cabecera + menú en arco (se abre solo cada cierto tiempo) ───── */}
       <MenuLogo logo={LOGO_JKS} nombre={nombre} promos={PROMOS.length > 0} colecciones={cats.length > 0} />
 
-      {/* ───── Hero: foto de terciopelo + palabra gigante + joya + precio del oro ───── */}
+      {/* ───── Hero: foto de terciopelo + palabra gigante CENTRADA + joya + precio del oro ───── */}
       <section className="hx" id="inicio">
         <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="100vw" quality={85} aria-hidden />
         <div className="hx-vel" aria-hidden />
+        <Destellos seed={0} />
         {LEYENDA_CORONA && (
           <div className="hx-corona" aria-hidden>
             <Crown size={22} strokeWidth={1.3} />
@@ -1232,6 +1249,7 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Catálogo ───── */}
       <section className="mw-cat" id="catalogo">
+        <Destellos n={6} seed={2} />
         <div className="mw-wrap">
           {PRENDAS.length
             ? <CatalogoPublico prendas={PRENDAS} wa={wa} slug={slug} logo={LOGO_JKS} tienda={nombre} zonas={ZONAS} domicilio={DOMICILIO} />
@@ -1243,13 +1261,14 @@ export default async function TiendaPublica({ params }: Params) {
       <HansSeccion items={HANS} wa={waHans} zonas={ZONAS} domicilio={DOMICILIO} />
 
       {/* ───── Guía de tallas ───── */}
-      <Colapsa id="tallas" sub="Guía de tallas" titulo="Encuentra tu medida ideal">
+      <Colapsa id="tallas" sub="Guía de tallas" titulo="Encuentra tu medida ideal" icono={<Ruler size={18} />}>
         <GuiaTallas wa={wa} nombre={nombre} />
       </Colapsa>
 
       {/* ───── TALLER (terciopelo VINO con la foto terciopelo2.webp): fabricación + reparación ───── */}
       <section className="mw-atelier" id="atelier">
         <FondoTela tono="vino" />
+        <Destellos seed={3} />
         <div className="mw-wrap">
           <div className="mw-tit c">
             <small>Taller de joyería</small>
@@ -1282,38 +1301,43 @@ export default async function TiendaPublica({ params }: Params) {
       <CompromisoSeccion direccion={f.direccion} />
 
 
-      {/* ───── Banner vitrina (terciopelo esmeralda brillante) con la MONEDA de doble cara: logo JKS / logo Hans ───── */}
-      <section className="mw-ban" aria-label="Joyas que cuentan tu historia">
-        <FondoTela tono="zafiro" />
-        <div className="mw-ban-in">
-          <div className="mw-ban-txt">
-            <span className="mw-tag">Cada joya, una historia</span>
-            <h3>Joyas que cuentan <span className="mw-oroTxt">tu historia</span></h3>
-            <p>Oro certificado, elaborado con dedicación. Escríbenos y te asesoramos sin compromiso.</p>
-            <div className="mw-ban-cta">
-              {wa !== '#' && <a className="mw-btn solid" href={wa} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}
-              <a className="mw-btn mw-btn-ig" href={INSTAGRAM} target="_blank" rel="noopener noreferrer"><Ic n="ig" s={16} /> Instagram</a>
+      {/* ───── Banner vitrina (terciopelo esmeralda brillante) con la MONEDA de doble cara: logo JKS / logo Hans.
+            En móvil es COLAPSABLE (cerrada por defecto); en escritorio se ve igual que antes. ───── */}
+      <Colapsa id="vitrina" sub="Cada joya, una historia" titulo="Joyas que cuentan tu historia" icono={<Gem size={18} />}>
+        <section className="mw-ban" aria-label="Joyas que cuentan tu historia">
+          <FondoTela tono="zafiro" />
+          <Destellos seed={4} />
+          <div className="mw-ban-in">
+            <div className="mw-ban-txt">
+              <span className="mw-tag">Cada joya, una historia</span>
+              <h3>Joyas que cuentan <span className="mw-oroTxt">tu historia</span></h3>
+              <p>Oro certificado, elaborado con dedicación. Escríbenos y te asesoramos sin compromiso.</p>
+              <div className="mw-ban-cta">
+                {wa !== '#' && <a className="mw-btn solid" href={wa} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}
+                <a className="mw-btn mw-btn-ig" href={INSTAGRAM} target="_blank" rel="noopener noreferrer"><Ic n="ig" s={16} /> Instagram</a>
+              </div>
             </div>
-          </div>
-          <div className="mw-vitrina">
-            <div className="mw-vit-halo" aria-hidden />
-            <div className="mw-moneda-w">
-              <div className="mw-moneda">
-                <span className="mw-moneda-cara">
-                  <Image src={LOGO_JKS} alt={`Logo de ${nombre}`} fill sizes="(max-width: 860px) 70vw, 400px" quality={85} />
-                </span>
-                <span className="mw-moneda-cara dorso">
-                  <Image src={LOGO_HANS} alt="Logo de Joyería Hans" fill sizes="(max-width: 860px) 70vw, 400px" quality={85} />
-                </span>
+            <div className="mw-vitrina">
+              <div className="mw-vit-halo" aria-hidden />
+              <div className="mw-moneda-w">
+                <div className="mw-moneda">
+                  <span className="mw-moneda-cara">
+                    <Image src={LOGO_JKS} alt={`Logo de ${nombre}`} fill sizes="(max-width: 860px) 200px, 280px" quality={90} />
+                  </span>
+                  <span className="mw-moneda-cara dorso">
+                    <Image src={LOGO_HANS} alt="Logo de Joyería Hans" fill sizes="(max-width: 860px) 200px, 280px" quality={90} />
+                  </span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </Colapsa>
 
       {/* ───── Pie (FOTO terciopelo de /public como fondo) ───── */}
       <footer className="mw-pie" id="contacto">
         <Image className="pie-fondo" src={FOTO_TERCIOPELO} alt="" fill sizes="100vw" quality={70} aria-hidden />
+        <Destellos n={6} seed={5} />
         <div className="mw-wrap">
           <div className="mw-pie-marca">
             <a className="mw-marca" href="#inicio">{logo}<span>{nombre}</span></a>
