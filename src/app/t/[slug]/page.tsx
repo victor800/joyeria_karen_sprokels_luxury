@@ -1193,14 +1193,18 @@ body { margin: 0; background: #030c08; }
 
 /* ── CELULAR (hasta 860px): todo centrado; título arriba y video debajo ── */
 @media (max-width: 860px) {
-  .hx { --fs: clamp(52px, 16.5vw, 112px); min-height: max(880px, 96svh); }
+  .hx { --fs: clamp(52px, 16.5vw, 112px); min-height: max(860px, 94svh); }
   .hx .hx-tit { left: 50%; top: 74px; transform: translateX(-50%); }
   .hx .hx-tit-l { align-items: center; filter: none; }
   .hx .hx-tit-l span { -webkit-text-stroke: 1px rgba(240,214,128,.85); }
-  .hx .hx-tit-lux { font-size: clamp(15px, 4.4vw, 24px); }
-  /* Video un poco más grande que antes; empieza debajo de "Luxury" para no taparlo */
-  .hx .hx-video { top: calc(74px + 1.8 * var(--fs) + 64px); bottom: auto; left: 50%; right: auto;
-    width: min(74vw, 330px); height: auto; aspect-ratio: 484 / 848; transform: translate3d(-50%, 0, 0); object-fit: contain;
+  /* "Luxury" más grande, más separado de la "p" de Sprockel's (su cola se le montaba encima) y con sombra más fuerte */
+  .hx .hx-tit-lux { margin-top: calc(var(--fs) * .24); font-size: clamp(22px, 7vw, 34px); font-weight: 700; letter-spacing: .4em; padding-left: .4em; gap: 12px;
+    color: #ffe9a3; text-shadow: 0 2px 6px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.8), 0 0 26px rgba(240,214,128,.35); }
+  .hx .hx-tit-lux::before, .hx .hx-tit-lux::after { width: clamp(20px, 7vw, 44px); height: 1.5px; }
+  /* Video más arriba y más pequeño: la pieza se ve COMPLETA en la primera pantalla y "Luxury" queda a la altura de la cabeza.
+     El ancho también se limita por la altura de la pantalla (100svh) para que no se corte con el menú de abajo. */
+  .hx .hx-video { top: calc(74px + 1.8 * var(--fs) + 22px); bottom: auto; left: 50%; right: auto;
+    width: min(70vw, 300px, calc((100svh - 340px) * .571)); height: auto; aspect-ratio: 484 / 848; transform: translate3d(-50%, 0, 0); object-fit: contain;
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); }
 }
 
