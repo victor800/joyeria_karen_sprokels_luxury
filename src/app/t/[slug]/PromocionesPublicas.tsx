@@ -150,7 +150,7 @@ function Detalle({
 
         <div className="pm-dlg-foto">
           {p.fotoUrl ? (
-            <Img src={optimizar(p.fotoUrl, 900)} original={p.fotoUrl} alt={p.nombre} decoding="async" />
+            <Img src={optimizar(p.fotoUrl, 828)} original={p.fotoUrl} alt={p.nombre} decoding="async" />
           ) : (
             <span className="pm-dlg-vacio" aria-hidden="true">
               <Gem size={54} strokeWidth={1} />
@@ -204,6 +204,9 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
   const pistaRef = useRef<HTMLDivElement>(null);
   const [indice, setIndice] = useState(0);
   const [nav, setNav] = useState({ ant: false, sig: false, hay: false });
+
+  /** Deja que la pantalla responda al toque y abre el popup justo después */
+  const abrirDetalle = useCallback((id: string) => { requestAnimationFrame(() => window.setTimeout(() => setDetalleId(id), 0)); }, []);
 
   const detalle = promos.find((p) => p.id === detalleId) ?? null;
 
@@ -347,7 +350,7 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
                             Reservada
                           </span>
                         )}
-                        <button type="button" className="pm-zoom" onClick={() => setDetalleId(p.id)} aria-label={`Ver detalle de ${p.nombre}`} />
+                        <button type="button" className="pm-zoom" onClick={() => abrirDetalle(p.id)} aria-label={`Ver detalle de ${p.nombre}`} />
                         <div className="pm-desc">
                           <b>{valorDesc(p)}</b>
                           <small>{p.nombre}</small>
@@ -356,7 +359,7 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
 
                       {/* Solo el botón */}
                       <div className="pm-pie">
-                        <button type="button" className="pm-ver" onClick={() => setDetalleId(p.id)}>
+                        <button type="button" className="pm-ver" onClick={() => abrirDetalle(p.id)}>
                           <span>Ver detalle</span>
                           <ArrowRight size={14} strokeWidth={1.6} aria-hidden />
                         </button>
@@ -425,7 +428,7 @@ export default function PromocionesPublicas({ promos, logo }: { promos: PromoP[]
 const CSS_MODAL = `
   .pm-ov { --au: #c2ab72; --au-t: #d9c58f; --au-l: rgba(194,171,114,.42); --au-h: rgba(194,171,114,.22);
     position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px;
-    background: rgba(2,6,4,.82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: pm-fade .25s ease; touch-action: manipulation; }
+    background: rgba(2,6,4,.9); animation: pm-fade .25s ease; touch-action: manipulation; }
   @keyframes pm-fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes pm-pop { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
   @keyframes pm-sheet { from { transform: translateY(100%); } to { transform: none; } }
@@ -480,7 +483,7 @@ const CSS_MODAL = `
   @media (max-width: 700px) {
     .pm-ov { align-items: flex-end; padding: 0; }
     .pm-dlg { width: 100%; max-height: 92dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
-      border-radius: 18px 18px 0 0; border-bottom: 0; animation: pm-sheet .38s cubic-bezier(.2,.8,.2,1) both; }
+      border-radius: 18px 18px 0 0; border-bottom: 0; animation: pm-sheet .22s cubic-bezier(.2,.8,.2,1) both; }
     .pm-dlg::after { border-radius: 14px 14px 0 0; }
     .pm-dlg-foto { height: clamp(150px, 28dvh, 230px); }
     .pm-dlg-desc { left: 20px; right: 20px; bottom: 14px; }
@@ -728,5 +731,13 @@ const CSS = `
     .pm-pista { scroll-behavior: auto; }
     .pr-rev { animation: none !important; }
     .pm-ver, .pm-flecha, .pm-puntos button::before, .pm-foto > img:first-child, .pm-ico, .pm-spot { transition: none; }
+  }
+
+  /* ───────── CELULAR Y TABLET: quieto y liviano (el diseño se conserva) ───────── */
+  @media (max-width: 860px) {
+    .pr-fondo, .pr-kick svg, .pr-head h3 em, .pr-filete, .pm-carrusel, .pm-desc b, .pm-ver svg, .pr-rev { animation: none; }
+    .pr-fondo { filter: none; will-change: auto; -webkit-mask-image: none; mask-image: none; }
+    .pr-luz, .pr-chispas, .pm-col::before, .pm-brillo, .pm-spot, .pm-ver::after, .pm-paso.act .pm-ico::after { display: none; }
+    .pr-head h3 em, .pm-desc b { filter: none; }
   }
 `;

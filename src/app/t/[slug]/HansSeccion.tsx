@@ -963,6 +963,50 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             .hh-sec { flex-wrap: nowrap; }
             .hh-det .hh-sec .hh-b { flex: 1 1 0; height: 40px; padding: 0 8px; }
           }
+
+          /* ══ COMPUTADOR: toda la sección cabe en una pantalla ══ */
+          @media (min-width: 1001px) {
+            .hn { padding: 18px 28px 26px; }
+            .hn-in { column-gap: clamp(28px, 3.5vw, 56px); }
+            /* la rueda se mide según el alto de la pantalla */
+            .hw { justify-self: center; width: min(100%, max(360px, calc((100svh - 92px) * .769))); }
+            .hw-pista { margin-top: 8px; }
+
+            .hn-txt { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; row-gap: 6px; }
+            .hn-logo { width: 60px; height: 60px; box-shadow: 0 0 0 4px rgba(224,183,63,.18), 0 8px 18px rgba(0,0,0,.4); }
+            .hn-tag { grid-column: 2; grid-row: 1; font-size: 11px; }
+            .hn-h { grid-column: 2; grid-row: 2; font-size: clamp(28px, 2.7vw, 40px); }
+            .hn-cta { grid-column: 3; grid-row: 1 / span 2; justify-content: flex-end; }
+            .hn-cta .hh-b { min-height: 38px; padding: 0 16px; }
+            .hn-p { grid-row: 3; max-width: none; margin-top: 2px; font-size: 13px; line-height: 1.5; }
+
+            .hn-foco, .hn-foco-vacio { margin-top: 12px; }
+            .hn-foco { gap: 11px; padding: 14px 20px 16px; border-radius: 18px; }
+            .hn-nav { width: 34px; height: 34px; font-size: 20px; }
+            .hn-cuerpo { gap: 8px; }
+            .hn-foco h4 { font-size: clamp(24px, 2.1vw, 30px); }
+            .hn-desc { font-size: 13px; line-height: 1.5; -webkit-line-clamp: 2; }
+            .hn-pre { gap: 8px; }
+            .hn-pre > div { padding: 8px 12px; border-radius: 12px; }
+            .hn-pre span { margin-bottom: 1px; font-size: 11px; }
+            .hn-pre b { font-size: 21px; }
+            .hn-pre .hn-pre-may b { font-size: 18px; }
+            .hn-pre em { margin-top: 1px; font-size: 11px; }
+            .hn-spec { font-size: 12.5px; gap: 0 20px; }
+            .hn-spec div { padding: 5px 0; }
+            .hn-acc { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; align-items: stretch; }
+            .hn-acc > :only-child { grid-column: 1 / -1; }
+            .hn-acc .hh-b.big { min-height: 42px; height: 100%; padding: 0 10px; font-size: 12px; letter-spacing: .08em; }
+            .hn-acc2 { gap: 8px; }
+            .hn-acc2 .hh-b { min-height: 42px; padding: 0 8px; }
+            .hn-acc2 .hh-ico { flex-basis: 42px; padding: 0; }
+          }
+          /* pantallas de computador muy bajitas */
+          @media (min-width: 1001px) and (max-height: 680px) {
+            .hn { padding-top: 12px; padding-bottom: 20px; }
+            .hn-p, .hn-desc, .hw-pista { display: none; }
+            .hw { width: min(100%, max(340px, calc((100svh - 50px) * .769))); }
+          }
         `}</style>
 
         <div className="hn-in">

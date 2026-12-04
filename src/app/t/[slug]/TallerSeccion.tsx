@@ -1,13 +1,13 @@
 // 📁 RUTA: src/app/t/[slug]/TallerSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
-// Optimizado: el video "fundido" ya no se descarga al abrir la página (VideoPerezoso: carga cerca de pantalla y se pausa al salir).
-// Requiere haber creado antes: public/taller-web.mp4, public/fundido-web.mp4, public/fundido-poster.webp (comandos ffmpeg) y public/logo-jks.webp.
-import SeccionHero from './SeccionHero';
+// Diseño: foto de terciopelo de fondo + díptico (imagen del anillo y video del oro) sin marco grueso.
+// Requiere en la carpeta public: taller-anillo.webp, taller-oro.mp4, taller-oro-poster.webp, terciopelo2.webp y logo-jks.webp.
 import VideoPerezoso from './VideoPerezoso';
 
 const LOGO = '/logo-jks.webp';
-const VIDEO_HERO = '/taller-web.mp4';
-const VIDEO_FUNDIDO = '/fundido-pro.mp4';
-const POSTER_FUNDIDO = '/fundido-poster-pro.webp';
+const FONDO = '/terciopelo2.webp';
+const IMAGEN = '/taller-anillo.webp';
+const VIDEO = '/taller-oro.mp4';
+const POSTER = '/taller-oro-poster.webp';
 
 /** Edita aquí los textos del taller */
 const SERVICIOS = [
@@ -24,124 +24,129 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
   const msg = (t: string) => (wa === '#' ? '#' : `${wa}${wa.includes('?') ? '&' : '?'}text=${encodeURIComponent(t)}`);
 
   return (
-    <SeccionHero
-      id="taller"
-      logo={LOGO}
-      alt={`Taller ${marca}`}
-      tag="Taller de joyería"
-      titulo={<>Reparación,<br />fabricación<br />y elaboración</>}
-      texto="Trabajamos el oro en nuestro propio taller. Repara, crea o transforma tu joya con quien la hace."
-      video={VIDEO_HERO}
-      videos={[VIDEO_HERO, VIDEO_FUNDIDO]}
-      textos={[
-        { a: 'Taller', b: 'de joyería', s: 'Hecho a mano' },
-        { a: 'Del oro', b: 'fundido', s: 'Proceso en vivo' },
-      ]}
-      wa={wa}
-      msgWa={`Hola ${marca}, quiero consultar por el taller.`}
-    >
+    <section id="taller" className="tl" aria-label="Taller de joyería">
       <style>{`
-        .tl-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+        .tl { position: relative; overflow: hidden; color: #f4efdc;
+          background:
+            linear-gradient(90deg, rgba(3,14,9,.88) 0%, rgba(3,14,9,.62) 46%, rgba(3,14,9,.30) 100%),
+            url('${FONDO}') center / cover no-repeat, #0a2f20; }
+        .tl::before, .tl::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(243,215,122,.7), transparent); }
+        .tl::before { top: 0; } .tl::after { bottom: 0; }
+        .tl-in { max-width: 1320px; margin: 0 auto; padding: 56px 40px; }
 
-        /* ───── Video premium: marco de oro, halo, zoom lento y reflejo ───── */
-        .tl-vid { position: relative; isolation: isolate; margin: 0; padding: 7px; border-radius: 24px;
-          background: linear-gradient(135deg, #f0d680 0%, #b08d3c 35%, #fff4c7 52%, #e0b73f 70%, #8a6a22 100%);
-          box-shadow: 0 28px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(224,183,63,.35);
-          transition: transform .6s cubic-bezier(.2,.7,.2,1), box-shadow .6s; }
-        .tl-vid::before { content: ""; position: absolute; inset: -8% -6%; z-index: -1; border-radius: 50%;
-          background: radial-gradient(ellipse, rgba(224,183,63,.28), rgba(15,95,59,.25) 50%, transparent 72%); filter: blur(34px); animation: tl-halo 6s ease-in-out infinite; }
-        .tl-vid:hover { transform: translateY(-6px); box-shadow: 0 40px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(240,214,128,.6), 0 0 50px rgba(224,183,63,.25); }
-        .tl-vid-in { position: relative; overflow: hidden; border-radius: 17px; background: #000; border: 1px solid rgba(3,12,8,.9); }
-        .tl-vid-in video { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; transform: scale(1.04); animation: tl-zoom 22s ease-in-out infinite alternate; }
-        /* viñeta y reflejo que cruza el video */
-        .tl-vid-in::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-          background: radial-gradient(ellipse 85% 85% at 50% 45%, transparent 55%, rgba(3,12,8,.55) 100%), linear-gradient(0deg, rgba(3,12,8,.85) 0%, transparent 38%); }
-        .tl-vid-in::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-          background: linear-gradient(115deg, transparent 38%, rgba(255,244,199,.22) 50%, transparent 62%); background-size: 260% 100%; animation: tl-reflejo 7s ease-in-out infinite; }
-        .tl-live { position: absolute; top: 14px; left: 14px; z-index: 3; display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px 7px 12px; border-radius: 99px;
-          font-size: 10.5px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: #f0d680; background: rgba(3,12,8,.6); backdrop-filter: blur(8px); border: 1px solid rgba(224,183,63,.5); }
-        .tl-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 0 rgba(74,222,128,.6); animation: tl-vivo 2s ease-out infinite; }
-        .tl-vid figcaption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 40px 20px 18px; pointer-events: none; font-family: var(--serif), Georgia, serif; font-size: 22px; line-height: 1.2; color: #fbf6e6; text-shadow: 0 2px 14px rgba(0,0,0,.7); }
-        .tl-vid figcaption small { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font: 600 10.5px/1 system-ui, sans-serif; letter-spacing: .26em; text-transform: uppercase; color: var(--o2); }
-        .tl-vid figcaption small::before { content: ""; width: 28px; height: 1px; background: var(--o2); }
-        @keyframes tl-zoom { to { transform: scale(1.12); } }
-        @keyframes tl-reflejo { 0% { background-position: 130% 0; } 60%, 100% { background-position: -80% 0; } }
-        @keyframes tl-halo { 0%, 100% { opacity: .65; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
-        @keyframes tl-vivo { to { box-shadow: 0 0 0 9px rgba(74,222,128,0); } }
+        .tl-hero { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: clamp(32px, 5vw, 76px); align-items: center; }
+        .tl-logo { display: block; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; margin-bottom: 26px; box-shadow: 0 14px 30px rgba(0,0,0,.5); }
+        .tl-tag { display: flex; align-items: center; gap: 12px; font-size: 11px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; color: #e0b73f; }
+        .tl-tag::before { content: ""; width: 34px; height: 1px; background: currentColor; }
+        #taller h2.tl-h { margin: 18px 0 0; font-family: var(--serif), Georgia, serif; font-weight: 400; font-size: clamp(34px, 4vw, 58px); line-height: 1.06; letter-spacing: .01em; color: #fbf6e6; }
+        .tl-h em { display: block; font-style: italic; color: #f0d680; }
+        #taller p.tl-txt { margin: 22px 0 0; max-width: 40ch; font-size: 15.5px; line-height: 1.75; color: #d6dfd9; }
+        .tl-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 
-        /* ───── Servicios numerados ───── */
-        .tl-serv { display: grid; gap: 14px; counter-reset: tls; }
-        .tl-s { position: relative; padding: 18px 20px 18px 74px; border-radius: 16px; border: 1px solid rgba(224,183,63,.3); overflow: hidden;
-          background: linear-gradient(175deg, #0c3322, #07140e 60%, #030806); box-shadow: 0 12px 28px rgba(0,0,0,.35);
-          transition: transform .4s cubic-bezier(.2,.7,.2,1), border-color .3s, box-shadow .4s; }
-        .tl-s::before { counter-increment: tls; content: "0" counter(tls); position: absolute; left: 18px; top: 50%; transform: translateY(-50%);
-          font: 500 34px/1 var(--serif), Georgia, serif; background: linear-gradient(180deg, #fff4c7, #b08d3c); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
-        .tl-s::after { content: ""; position: absolute; left: 0; top: 14%; bottom: 14%; width: 3px; border-radius: 0 3px 3px 0; background: linear-gradient(180deg, var(--o3), var(--o)); opacity: .55; transition: opacity .3s, top .3s, bottom .3s; }
-        .tl-s:hover { transform: translateX(8px); border-color: var(--o3); box-shadow: 0 18px 38px rgba(0,0,0,.5), 0 0 28px rgba(224,183,63,.16); }
-        .tl-s:hover::after { opacity: 1; top: 0; bottom: 0; }
-        .tl-s h4 { margin: 0 0 6px; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 21px; color: #f0d680; }
-        .tl-s p { margin: 0; font-size: 14px; line-height: 1.6; color: #c5d0c8; }
+        /* ── Díptico: dos piezas escalonadas, solo un filo de oro ── */
+        .tl-media { display: grid; grid-template-columns: minmax(0, 1.185fr) minmax(0, 1fr); gap: clamp(12px, 1.6vw, 22px); align-items: start;
+          width: min(100%, max(460px, calc((100svh - 170px) * 1.22))); justify-self: end; }
+        .tl-pz { margin: 0; min-width: 0; }
+        .tl-pz:nth-child(2) { margin-top: 48px; }
+        .tl-foto { position: relative; overflow: hidden; border-radius: 6px; background: #05120c; box-shadow: 0 34px 60px -18px rgba(0,0,0,.75); }
+        .tl-foto::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(243,215,122,.38); }
+        .tl-foto img, .tl-foto video { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .tl-foto > * { width: 100%; height: 100%; }
+        .tl-img { aspect-ratio: 2 / 3; }
+        .tl-img img { transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+        .tl-vid { aspect-ratio: 9 / 16; }
+        .tl-pz figcaption { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-family: var(--serif), Georgia, serif; font-style: italic; font-size: 17px; color: #ece3c6; }
+        .tl-pz figcaption::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(224,183,63,.6), transparent); }
+        @media (hover: hover) { .tl-img:hover img { transform: scale(1.05); } }
 
-        /* ───── Ventas físicas ───── */
-        .tl-fis { position: relative; overflow: hidden; margin-top: 34px; display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 26px 28px; border-radius: 20px;
-          border: 1px solid rgba(224,183,63,.5); background: linear-gradient(135deg, rgba(224,183,63,.09), rgba(15,95,59,.22)); box-shadow: 0 18px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
-        .tl-fis::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--o2), transparent); }
-        .tl-fis h4 { margin: 0 0 6px; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 26px; color: #fbf6e6; }
-        .tl-fis p { margin: 2px 0; font-size: 14px; color: #c5d0c8; }
-        .tl-fis .mw-cta { flex-shrink: 0; flex-wrap: wrap; }
+        /* ── Servicios (plegados) ── */
+        .tl-mas { margin-top: 44px; border-top: 1px solid rgba(224,183,63,.3); border-bottom: 1px solid rgba(224,183,63,.3); }
+        .tl-mas summary { display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 58px; cursor: pointer; list-style: none; font-size: 11.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: #f0d680; }
+        .tl-mas summary::-webkit-details-marker { display: none; }
+        .tl-mas summary::after { content: "+"; font: 300 22px/1 system-ui, sans-serif; }
+        .tl-mas[open] summary::after { content: "−"; }
+        .tl-mas summary:focus-visible { outline: 2px solid #f0d680; outline-offset: -2px; }
+        .tl-serv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding: 22px 0 30px; }
+        .tl-s { padding-left: 16px; border-left: 1px solid rgba(224,183,63,.55); }
+        .tl-s h4 { margin: 0 0 8px; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 21px; color: #f0d680; }
+        #taller .tl-s p { margin: 0; font-size: 14px; line-height: 1.65; color: #cdd8d1; }
 
-        @media (max-width: 860px) {
-          .tl-grid { grid-template-columns: 1fr; gap: 26px; }
-          .tl-vid-in video { aspect-ratio: 4 / 3; }
-          .tl-vid figcaption { font-size: 19px; }
-          .tl-s { padding: 16px 16px 16px 62px; } .tl-s::before { left: 14px; font-size: 28px; }
-          .tl-s:hover { transform: none; }
-          .tl-fis { padding: 22px 18px; }
-          .tl-fis .mw-cta, .tl-fis .mw-btn { width: 100%; }
-          /* en celular se apaga el zoom lento del video: ahorra procesador */
-          .tl-vid-in video { animation: none; transform: none; }
+        /* ── Ventas físicas ── */
+        .tl-fis { display: flex; gap: 22px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 30px; }
+        .tl-fis h4 { margin: 0 0 4px; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 26px; color: #fbf6e6; }
+        #taller .tl-fis p { margin: 2px 0; font-size: 14px; color: #cdd8d1; }
+        .tl-fis .tl-cta { margin-top: 0; }
+
+        @media (max-width: 900px) {
+          .tl { background: linear-gradient(180deg, rgba(3,14,9,.82), rgba(3,14,9,.55)), url('${FONDO}') center / cover no-repeat, #0a2f20; }
+          .tl-in { padding: 36px 18px 40px; }
+          .tl-hero { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+          .tl-logo { width: 68px; height: 68px; margin-bottom: 18px; }
+          .tl-cta .mw-btn { flex: 1 1 140px; min-height: 48px; padding-left: 14px; padding-right: 14px; }
+          .tl-media { width: 100%; max-width: 560px; justify-self: center; gap: 10px; }
+          .tl-pz:nth-child(2) { margin-top: 28px; }
+          .tl-pz figcaption { font-size: 14px; gap: 8px; margin-top: 10px; }
+          .tl-mas { margin-top: 30px; }
+          .tl-serv { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+          .tl-fis .tl-cta, .tl-fis .mw-btn { width: 100%; flex: none; }
         }
-        @media (prefers-reduced-motion: reduce) {
-          .tl-vid, .tl-s { transition: none; }
-          .tl-vid::before, .tl-vid-in video, .tl-vid-in::after, .tl-live::before { animation: none !important; }
-        }
+        @media (prefers-reduced-motion: reduce) { .tl-img img { transition: none; } }
       `}</style>
 
-      <div className="mw-tit"><small>Nuestro taller</small><h3>Del fundido a la joya terminada</h3><i /></div>
-
-      <div className="tl-grid">
-        <figure className="tl-vid">
-          <div className="tl-vid-in">
-            <VideoPerezoso src={VIDEO_FUNDIDO} poster={POSTER_FUNDIDO} label="Proceso de fundición del oro" />
-            <span className="tl-live">En el taller</span>
-            <figcaption>
-              <small>Hecho a mano</small>
-              El oro, fundido en el taller
-            </figcaption>
+      <div className="tl-in">
+        <div className="tl-hero">
+          <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="tl-logo" src={LOGO} alt={`Taller ${marca}`} width={84} height={84} loading="lazy" decoding="async" />
+            <span className="tl-tag">Taller de joyería</span>
+            <h2 className="tl-h">Reparación, fabricación<em>y elaboración</em></h2>
+            <p className="tl-txt">Trabajamos el oro en nuestro propio taller. Repara, crea o transforma tu joya con quien la hace.</p>
+            <div className="tl-cta">
+              <button type="button" className="mw-btn solid" data-cotizar="personalizado">Cotizar mi joya</button>
+              {wa !== '#' && <a className="mw-btn" href={msg(`Hola ${marca}, quiero consultar por el taller.`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+            </div>
           </div>
-        </figure>
-        <div className="tl-serv">
-          {SERVICIOS.map((s) => (
-            <div className="tl-s" key={s.t}><h4>{s.t}</h4><p>{s.d}</p></div>
-          ))}
-        </div>
-      </div>
 
-      <div className="tl-fis">
-        <div>
-          <h4>Ventas físicas</h4>
-          <p>Ven a ver las piezas en persona y te asesoramos en el momento.</p>
-          {direccion && <p>{direccion}</p>}
-          {horario && <p>{horario}</p>}
+          <div className="tl-media">
+            <figure className="tl-pz">
+              <div className="tl-foto tl-img">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={IMAGEN} alt="Joyeros en miniatura elaborando un anillo de oro con diamante" width={736} height={1104} loading="lazy" decoding="async" />
+              </div>
+              <figcaption>Hecho a mano</figcaption>
+            </figure>
+            <figure className="tl-pz">
+              <div className="tl-foto tl-vid">
+                <VideoPerezoso src={VIDEO} poster={POSTER} label="Del oro fundido a la cadena terminada" />
+              </div>
+              <figcaption>Del oro fundido</figcaption>
+            </figure>
+          </div>
         </div>
-        <div className="mw-cta">
-          {/* Estos botones abren CotizacionModal (escucha cualquier [data-cotizar]); la solicitud se guarda en la hoja "Personalizados" */}
-          <button type="button" className="mw-btn solid" data-cotizar="reparacion">Cotizar reparación</button>
-          <button type="button" className="mw-btn" data-cotizar="personalizado">Cotizar joya a medida</button>
-          {wa !== '#' && <a className="mw-btn" href={msg(`Hola ${marca}, quiero consultar por el taller.`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
-          {mapa && <a className="mw-btn" href={mapa} target="_blank" rel="noopener noreferrer">Cómo llegar</a>}
+
+        <details className="tl-mas">
+          <summary>Ver servicios del taller</summary>
+          <div className="tl-serv">
+            {SERVICIOS.map((s) => (
+              <div className="tl-s" key={s.t}><h4>{s.t}</h4><p>{s.d}</p></div>
+            ))}
+          </div>
+        </details>
+
+        <div className="tl-fis">
+          <div>
+            <h4>Ventas físicas</h4>
+            <p>Ven a ver las piezas en persona y te asesoramos en el momento.</p>
+            {direccion && <p>{direccion}</p>}
+            {horario && <p>{horario}</p>}
+          </div>
+          <div className="tl-cta">
+            {/* Estos botones abren CotizacionModal (escucha cualquier [data-cotizar]) */}
+            <button type="button" className="mw-btn" data-cotizar="reparacion">Cotizar reparación</button>
+            {mapa && <a className="mw-btn" href={mapa} target="_blank" rel="noopener noreferrer">Cómo llegar</a>}
+          </div>
         </div>
       </div>
-    </SeccionHero>
+    </section>
   );
 }
