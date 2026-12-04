@@ -1123,6 +1123,11 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .ft-halo { display: none; }
   /* La moneda solo gira cuando la vitrina está abierta */
   .gt-chk:not(:checked) ~ .gt-b .mw-moneda { animation-play-state: paused; }
+
+  /* Los bloques plegables abren al instante (animar su altura recalcula la página en cada cuadro) */
+  .gt-b, .gt-in, .gt-chev, .pl-b, .pl-in, .pl-chev { transition: none; }
+  .gt-in, .pl-in { transition-delay: 0s; }
+  .gt-chk:not(:checked) ~ .gt-b .mw-moneda { animation: none; }
 }
 `;
 

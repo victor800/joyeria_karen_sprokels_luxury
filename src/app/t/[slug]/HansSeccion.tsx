@@ -115,7 +115,7 @@ function Detalle({ x, wa, liked, onLike, onClose, onAdd }: { x: HansPub; wa: str
     <div className="hh-modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="hh-hoja" role="dialog" aria-modal="true" aria-label={x.nombre}>
         <button type="button" className="hh-x" aria-label="Cerrar" onClick={onClose}>×</button>
-        <Galeria fotos={x.fotos} alt={x.nombre} auto />
+        <Galeria fotos={x.fotos} alt={x.nombre} />
         <div className="hh-det">
           <div className="hh-meta">
             <span className="hh-cod">{x.codigo}</span>
@@ -209,8 +209,9 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
     const ir = (v: number) => { posRef.current = v; setPos(v); };
     if (sinMov()) return ir(fin);
     const t0 = performance.now();
+    const dura = window.innerWidth <= 760 ? 380 : 700;
     const f = (t: number) => {
-      const k = Math.max(0, Math.min(1, (t - t0) / 700));
+      const k = Math.max(0, Math.min(1, (t - t0) / dura));
       ir(de + (fin - de) * (1 - Math.pow(1 - k, 3)));
       if (k < 1) raf.current = requestAnimationFrame(f);
     };
@@ -229,14 +230,21 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
   /* Precarga las fotos para que no aparezcan huecos al girar */
   const ids = lista.map((x) => x.id).join('|');
   useEffect(() => {
-    lista.slice(0, 24).forEach((x) => {
-      const u = x.fotos[0];
-      if (!u) return;
-      const im = new Image();
-      im.decoding = 'async';
-      im.src = u;
-      im.decode?.().catch(() => { /* si falla, el <image> lo reintenta */ });
-    });
+    const el = caja.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([en]) => {
+      if (!en.isIntersecting) return;
+      io.disconnect();
+      [0, 1, 2, 3, -1, -2, -3].forEach((k) => {
+        const u = lista[mod(k, lista.length)]?.fotos[0];
+        if (!u) return;
+        const im = new Image();
+        im.decoding = 'async';
+        im.src = u;
+      });
+    }, { rootMargin: '400px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids]);
 
@@ -285,7 +293,7 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
     : [];
 
   return (
-    <div className="hx-disc">
+    <div className="hn-disc">
       <div className="hw" ref={caja}
         onPointerEnter={(e) => { if (e.pointerType === 'mouse') encima.current = true; }}
         onPointerLeave={() => { encima.current = false; }}>
@@ -380,34 +388,51 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
         {n > 1 && <p className="hw-pista">Desliza hacia los lados para girar · toca la pieza del centro para verla</p>}
       </div>
 
+      {/* Celular: resumen de la pieza protagonista + "Ver más" (abre todos los detalles) */}
+      {activo && (
+        <div className="hn-mini">
+          <div className="hn-mini-fila">
+            <button type="button" className="hn-nav" aria-label="Pieza anterior" disabled={n < 2} onClick={() => mover(-1)}>‹</button>
+            <div className="hn-mini-txt">
+              <small>{activo.codigo} · {actual + 1} de {n}</small>
+              <h4>{activo.nombre}</h4>
+              <b>{cop(precioDe(activo, base))}{base === 'mayorista' && <em> al por mayor</em>}</b>
+              {agotado && <span className="hh-pill off">Agotado</span>}
+            </div>
+            <button type="button" className="hn-nav" aria-label="Pieza siguiente" disabled={n < 2} onClick={() => mover(1)}>›</button>
+          </div>
+          <button type="button" className="hh-b big" onClick={() => onVer(activo)}>Ver más</button>
+        </div>
+      )}
+
       {activo ? (
-        <article className="hx-foco" aria-live="polite">
-          <div className="hx-top">
+        <article className="hn-foco" aria-live="polite">
+          <div className="hn-top">
             <span className="hh-cod">{activo.codigo}</span>
-            <div className="hx-ctl">
-              <span className="hx-cont"><b>{String(actual + 1).padStart(2, '0')}</b> / {String(n).padStart(2, '0')}</span>
-              <button type="button" className="hx-nav" aria-label="Pieza anterior" disabled={n < 2} onClick={() => mover(-1)}>‹</button>
-              <button type="button" className="hx-nav" aria-label="Pieza siguiente" disabled={n < 2} onClick={() => mover(1)}>›</button>
+            <div className="hn-ctl">
+              <span className="hn-cont"><b>{String(actual + 1).padStart(2, '0')}</b> / {String(n).padStart(2, '0')}</span>
+              <button type="button" className="hn-nav" aria-label="Pieza anterior" disabled={n < 2} onClick={() => mover(-1)}>‹</button>
+              <button type="button" className="hn-nav" aria-label="Pieza siguiente" disabled={n < 2} onClick={() => mover(1)}>›</button>
             </div>
           </div>
 
-          <div className="hx-cuerpo" key={activo.id}>
-            <div className="hx-pills">
+          <div className="hn-cuerpo" key={activo.id}>
+            <div className="hn-pills">
               {agotado ? <span className="hh-pill off">Agotado</span> : pocas ? <span className="hh-pill">Últimas {activo.stock}</span> : activo.oro ? <span className="hh-pill">Oro {activo.oro}</span> : null}
               <span className="hh-pill soft">{catDe(activo)}</span>
             </div>
             <h4>{activo.nombre}</h4>
-            {activo.descripcion && <p className="hx-desc">{activo.descripcion}</p>}
+            {activo.descripcion && <p className="hn-desc">{activo.descripcion}</p>}
 
-            <div className="hx-pre">
+            <div className="hn-pre">
               {hayMenudeo(activo) && (
-                <div className="hx-pre-main">
+                <div className="hn-pre-main">
                   <span>{activo.tipo === 'tejida' ? 'Precio' : 'Individual'}</span>
                   <b>{cop(precioDe(activo, 'menudeo'))}</b>
                 </div>
               )}
               {hayMayor(activo) && (
-                <div className={hayMenudeo(activo) ? 'hx-pre-may' : 'hx-pre-main'}>
+                <div className={hayMenudeo(activo) ? 'hn-pre-may' : 'hn-pre-main'}>
                   <span>Al por mayor</span>
                   <b>{cop(activo.mayorista)}</b>
                   {activo.minMayorista > 0 && <em>desde {activo.minMayorista} unidades</em>}
@@ -415,16 +440,16 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
               )}
             </div>
 
-            <dl className="hx-spec">
+            <dl className="hn-spec">
               {specs.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
             </dl>
           </div>
 
-          <div className="hx-acc">
+          <div className="hn-acc">
             <button type="button" className="hh-b big" disabled={agotado || precioDe(activo, base) <= 0} onClick={() => onAdd(activo, base)}>
               <IcoBolsa /> {agotado ? 'Agotado' : base === 'mayorista' && activo.minMayorista > 1 ? `Agregar ${activo.minMayorista} u.` : 'Agregar al pedido'}
             </button>
-            <div className="hx-acc2">
+            <div className="hn-acc2">
               <button type="button" className="hh-b ghost" onClick={() => onVer(activo)}>Ver más</button>
               {hayMenudeo(activo) && hayMayor(activo) && (
                 <button type="button" className="hh-b ghost" disabled={agotado || precioDe(activo, 'mayorista') <= 0} onClick={() => onAdd(activo, 'mayorista')}>
@@ -438,7 +463,7 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
           </div>
         </article>
       ) : (
-        <p className="hh-vacio hx-foco-vacio">No hay piezas en este tipo todavía.</p>
+        <p className="hh-vacio hn-foco-vacio">No hay piezas en este tipo todavía.</p>
       )}
     </div>
   );
@@ -661,81 +686,78 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
 
   return (
     <>
-      <section id="hans" className="hx">
+      <section id="hans" className="hn">
         <style>{`
-          .hx { --o: #b08d3c; --o2: #e0b73f; --o3: #f3d77a; position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; padding: 72px 28px 84px;
+          .hn { --o: #b08d3c; --o2: #e0b73f; --o3: #f3d77a; position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; padding: 72px 28px 84px;
             background:
               radial-gradient(ellipse 70% 55% at 22% 8%, rgba(255,236,170,.20), transparent 65%),
               radial-gradient(ellipse 60% 50% at 88% 92%, rgba(243,215,122,.16), transparent 62%),
               linear-gradient(180deg, rgba(8,40,26,.22), rgba(4,22,14,.34)),
               url('${FONDO}') center / cover no-repeat,
               #0b3a26; }
-          /* Brillo de terciopelo que recorre toda la sección */
-          .hx::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: soft-light;
-            background: linear-gradient(115deg, transparent 30%, rgba(255,240,190,.55) 48%, rgba(255,255,255,.35) 52%, transparent 70%);
-            background-size: 260% 100%; animation: hx-brillo 11s ease-in-out infinite alternate; }
-          @keyframes hx-brillo { from { background-position: 100% 0; } to { background-position: 0 0; } }
+          /* Cadena dorada inferior */
+          .hn::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: repeating-linear-gradient(90deg, #b08d3c 0 10px, #f0d680 10px 16px, #b08d3c 16px 24px); }
 
           /* Escenario: rueda grande a la izquierda, marca + ficha a la derecha */
-          .hx-in { position: relative; max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: clamp(36px, 5vw, 84px); align-items: start; }
-          .hx-vis, .hx-disc { display: contents; }
+          .hn-in { position: relative; max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: clamp(36px, 5vw, 84px); align-items: start; }
+          .hn-vis, .hn-disc { display: contents; }
           .hw { grid-column: 1; grid-row: 1 / -1; align-self: center; }
-          .hx-txt { grid-column: 2; grid-row: 2; }
-          .hx-foco, .hx-foco-vacio { grid-column: 2; grid-row: 3; margin-top: 34px; }
+          .hn-txt { grid-column: 2; grid-row: 2; }
+          .hn-foco, .hn-foco-vacio { grid-column: 2; grid-row: 3; margin-top: 34px; }
 
           /* Marca */
-          .hx-txt { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 22px; row-gap: 12px; align-items: center; }
-          .hx-logo { grid-row: 1 / span 2; width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 2px solid var(--o2); box-shadow: 0 0 0 5px rgba(224,183,63,.18), 0 10px 26px rgba(0,0,0,.45); background: #000; }
-          .hx-tag { align-self: end; font-size: 12px; letter-spacing: .16em; color: var(--o3); text-shadow: 0 1px 8px rgba(0,0,0,.5); }
-          .hx-h { align-self: start; margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(40px, 4.4vw, 62px); line-height: 1; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.45); }
-          .hx-p { grid-column: 1 / -1; margin: 6px 0 0; max-width: 52ch; font-size: 15px; line-height: 1.65; color: #e3ebe5; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
-          .hx-cta { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
-          .hx-cta .hh-b { flex: 0 0 auto; padding: 0 24px; }
+          .hn-txt { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 22px; row-gap: 12px; align-items: center; }
+          .hn-logo { grid-row: 1 / span 2; width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 2px solid var(--o2); box-shadow: 0 0 0 5px rgba(224,183,63,.18), 0 10px 26px rgba(0,0,0,.45); background: #000; }
+          .hn-tag { align-self: end; font-size: 12px; letter-spacing: .16em; color: var(--o3); text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+          .hn-h { align-self: start; margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(40px, 4.4vw, 62px); line-height: 1; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.45); }
+          .hn-p { grid-column: 1 / -1; margin: 6px 0 0; max-width: 52ch; font-size: 15px; line-height: 1.65; color: #e3ebe5; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
+          .hn-cta { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
+          .hn-cta .hh-b { flex: 0 0 auto; padding: 0 24px; }
 
           /* Ficha de la pieza */
-          .hx-foco { position: relative; display: flex; flex-direction: column; gap: 20px; padding: 26px 28px 28px; border-radius: 22px; border: 1px solid rgba(243,215,122,.45);
-            background: linear-gradient(165deg, rgba(14,70,46,.58), rgba(4,20,13,.78) 72%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+          .hn-foco { position: relative; display: flex; flex-direction: column; gap: 20px; padding: 26px 28px 28px; border-radius: 22px; border: 1px solid rgba(243,215,122,.45);
+            background: linear-gradient(165deg, rgba(14,70,46,.58), rgba(4,20,13,.78) 72%);
             box-shadow: 0 26px 60px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,236,170,.25); }
-          .hx-foco::before { content: ""; position: absolute; left: 28px; right: 28px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--o3), transparent); }
-          .hx-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-          .hx-ctl { display: flex; align-items: center; gap: 8px; }
-          .hx-cont { margin-right: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: .06em; color: #b4c2ba; }
-          .hx-cont b { color: var(--o3); font-weight: 600; }
-          .hx-nav { width: 42px; height: 42px; padding: 0 0 3px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 24px; line-height: 1; color: var(--o3); background: rgba(3,16,10,.5); border: 1px solid rgba(243,215,122,.6); transition: background .2s, color .2s; }
-          .hx-nav:hover:not(:disabled) { background: var(--o2); color: #1a1405; }
-          .hx-nav:disabled { opacity: .3; cursor: not-allowed; }
-          .hx-nav:focus-visible { outline: 2px solid var(--o3); outline-offset: 2px; }
+          .hn-foco::before { content: ""; position: absolute; left: 28px; right: 28px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--o3), transparent); }
+          .hn-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+          .hn-ctl { display: flex; align-items: center; gap: 8px; }
+          .hn-cont { margin-right: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; letter-spacing: .06em; color: #b4c2ba; }
+          .hn-cont b { color: var(--o3); font-weight: 600; }
+          .hn-nav { width: 42px; height: 42px; padding: 0 0 3px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 24px; line-height: 1; color: var(--o3); background: rgba(3,16,10,.5); border: 1px solid rgba(243,215,122,.6); transition: background .2s, color .2s; }
+          .hn-nav:hover:not(:disabled) { background: var(--o2); color: #1a1405; }
+          .hn-nav:disabled { opacity: .3; cursor: not-allowed; }
+          .hn-nav:focus-visible { outline: 2px solid var(--o3); outline-offset: 2px; }
 
-          .hx-cuerpo { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: hx-cambia .45s cubic-bezier(.2,.7,.2,1) both; }
-          @keyframes hx-cambia { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-          .hx-pills { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
-          .hx-foco h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(30px, 3vw, 42px); line-height: 1.08; color: #fff; overflow-wrap: anywhere; }
-          .hx-desc { margin: 0; max-width: 56ch; font-size: 14.5px; line-height: 1.65; color: #dbe4de; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+          .hn-cuerpo { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: hn-cambia .45s cubic-bezier(.2,.7,.2,1) both; }
+          @keyframes hn-cambia { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+          .hn-pills { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
+          .hn-foco h4 { margin: 0; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: clamp(30px, 3vw, 42px); line-height: 1.08; color: #fff; overflow-wrap: anywhere; }
+          .hn-desc { margin: 0; max-width: 56ch; font-size: 14.5px; line-height: 1.65; color: #dbe4de; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-          .hx-pre { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-          .hx-pre > div { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); }
-          .hx-pre .hx-pre-main { border-color: rgba(243,215,122,.65); background: linear-gradient(160deg, rgba(243,215,122,.24), rgba(224,183,63,.06)); }
-          .hx-pre span { display: block; font-size: 12px; color: #c3d0c7; margin-bottom: 4px; }
-          .hx-pre b { display: block; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; color: var(--o3); font-variant-numeric: lining-nums tabular-nums; }
-          .hx-pre .hx-pre-may b { font-size: 21px; color: #f1f4e3; }
-          .hx-pre em { display: block; margin-top: 4px; font-style: normal; font-size: 12px; color: #b4c5ba; }
+          .hn-pre { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+          .hn-pre > div { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); }
+          .hn-pre .hn-pre-main { border-color: rgba(243,215,122,.65); background: linear-gradient(160deg, rgba(243,215,122,.24), rgba(224,183,63,.06)); }
+          .hn-pre span { display: block; font-size: 12px; color: #c3d0c7; margin-bottom: 4px; }
+          .hn-pre b { display: block; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; color: var(--o3); font-variant-numeric: lining-nums tabular-nums; }
+          .hn-pre .hn-pre-may b { font-size: 21px; color: #f1f4e3; }
+          .hn-pre em { display: block; margin-top: 4px; font-style: normal; font-size: 12px; color: #b4c5ba; }
 
-          .hx-spec { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; font-size: 13px; }
-          .hx-spec div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.14); }
-          .hx-spec dt { color: #b4c2ba; white-space: nowrap; }
-          .hx-spec dd { margin: 0; text-align: right; color: #f0f4f1; overflow-wrap: anywhere; }
+          .hn-spec { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; font-size: 13px; }
+          .hn-spec div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.14); }
+          .hn-spec dt { color: #b4c2ba; white-space: nowrap; }
+          .hn-spec dd { margin: 0; text-align: right; color: #f0f4f1; overflow-wrap: anywhere; }
 
-          .hx-acc { display: grid; gap: 10px; }
-          .hx-acc .hh-b.big { min-height: 54px; }
-          .hx-acc2 { display: flex; gap: 10px; }
-          .hx-acc2 .hh-b { flex: 1 1 0; }
-          .hx-acc2 .hh-ico { flex: 0 0 48px; padding: 0; }
-          .hx-foco-vacio { text-align: center; }
+          .hn-acc { display: grid; gap: 10px; }
+          .hn-acc .hh-b.big { min-height: 54px; }
+          .hn-acc2 { display: flex; gap: 10px; }
+          .hn-acc2 .hh-b { flex: 1 1 0; }
+          .hn-acc2 .hh-ico { flex: 0 0 48px; padding: 0; }
+          .hn-foco-vacio { text-align: center; }
 
           /* ══ RUEDA DE HANS (disco a la derecha) ══ */
           .hw { position: relative; width: 100%; color: #f1ecd9; }
           .hw-escena { position: relative; width: 100%; overflow: hidden; container-type: inline-size; border-radius: 24px; border: 1px solid rgba(243,215,122,.4);
-            background: radial-gradient(ellipse 50% 75% at 85% 50%, rgba(20,120,76,.32), transparent 75%), rgba(6,26,17,.34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+            background: radial-gradient(ellipse 50% 75% at 85% 50%, rgba(20,120,76,.32), transparent 75%), rgba(6,26,17,.34);
             box-shadow: 0 30px 70px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,236,170,.22); }
           .hw-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; outline: none; }
           .hw-svg:active { cursor: grabbing; }
@@ -768,7 +790,7 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
 
           /* ===== Botones, galería, pastillas (compartidos) ===== */
           .hh-gal { position: relative; aspect-ratio: 1; background: #07241a; overflow: hidden; }
-          .hh-gal img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 1.4s ease; user-select: none; }
+          .hh-gal img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .3s ease; user-select: none; }
           .hh-nofoto { position: absolute; inset: 0; display: grid; place-items: center; color: #b08d3c; font-size: 13px; }
           .hh-arr { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 34px; height: 34px; padding: 0 0 3px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
             border: 1px solid rgba(255,255,255,.35); background: rgba(6,16,11,.6); color: #fff; font-size: 22px; line-height: 1; }
@@ -797,7 +819,7 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
           .hh-vacio { text-align: center; color: #c3d0c7; font-size: 14px; padding: 20px 0; }
 
           /* ===== Detalle (popup) ===== */
-          .hh-modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(3,12,8,.7); backdrop-filter: blur(4px); }
+          .hh-modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(3,12,8,.7); }
           .hh-hoja { position: relative; width: 100%; max-width: 920px; max-height: 92vh; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-radius: 18px; color: #f4efdc;
             border: 1px solid rgba(224,183,63,.4); background: linear-gradient(175deg, #0c3322, #07140e 60%, #030806); animation: hh-up .3s cubic-bezier(.2,.7,.2,1) both; }
           @keyframes hh-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
@@ -827,7 +849,7 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
           .hc-aviso::before { content: "✓ "; color: var(--o3); }
 
           /* ===== Carrito de Hans ===== */
-          .hc-fondo { position: fixed; inset: 0; z-index: 110; display: flex; justify-content: flex-end; background: rgba(3,12,8,.72); backdrop-filter: blur(4px); }
+          .hc-fondo { position: fixed; inset: 0; z-index: 110; display: flex; justify-content: flex-end; background: rgba(3,12,8,.72); }
           .hc-hoja { width: min(100%, 460px); height: 100%; display: flex; flex-direction: column; color: #f4efdc; border-left: 1px solid rgba(224,183,63,.4); background: linear-gradient(175deg, #0c3322, #07140e 55%, #030806); animation: hc-in .3s cubic-bezier(.2,.7,.2,1) both; }
           @keyframes hc-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
           .hc-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid rgba(224,183,63,.25); }
@@ -877,23 +899,23 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
 
           /* Tablet y móvil: marca arriba, rueda a todo el ancho, ficha debajo */
           @media (max-width: 1000px) {
-            .hx { padding: 44px 16px 56px; }
-            .hx-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 26px; }
-            .hx-txt { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; row-gap: 10px; }
-            .hx-logo { grid-row: auto; width: 80px; height: 80px; }
-            .hx-tag, .hx-h { align-self: auto; }
-            .hx-p { max-width: 38ch; }
-            .hx-cta { justify-content: center; }
+            .hn { padding: 44px 16px 56px; }
+            .hn-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 26px; }
+            .hn-txt { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; row-gap: 10px; }
+            .hn-logo { grid-row: auto; width: 80px; height: 80px; }
+            .hn-tag, .hn-h { align-self: auto; }
+            .hn-p { max-width: 38ch; }
+            .hn-cta { justify-content: center; }
             .hw { grid-column: 1; grid-row: 2; max-width: 620px; justify-self: center; }
-            .hx-foco, .hx-foco-vacio { grid-column: 1; grid-row: 3; margin-top: 0; max-width: 620px; justify-self: center; width: 100%; }
+            .hn-foco, .hn-foco-vacio { grid-column: 1; grid-row: 3; margin-top: 0; max-width: 620px; justify-self: center; width: 100%; }
           }
           @media (max-width: 760px) {
             .hw-escena { width: calc(100% + 16px); margin: 0 -8px; border-radius: 18px; }
-            .hx-foco { padding: 20px 18px 22px; gap: 16px; }
-            .hx-foco::before { left: 18px; right: 18px; }
-            .hx-foco h4 { font-size: 28px; }
-            .hx-pre b { font-size: 24px; }
-            .hx-spec { grid-template-columns: 1fr; }
+            .hn-foco { padding: 20px 18px 22px; gap: 16px; }
+            .hn-foco::before { left: 18px; right: 18px; }
+            .hn-foco h4 { font-size: 28px; }
+            .hn-pre b { font-size: 24px; }
+            .hn-spec { grid-template-columns: 1fr; }
             .hh-modal { padding: 0; align-items: end; }
             .hh-hoja { grid-template-columns: 1fr; max-height: 92vh; border-radius: 20px 20px 0 0; animation-name: hh-sheet; }
             @keyframes hh-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -907,19 +929,50 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             .hc-g { grid-template-columns: 1fr; }
           }
           @media (prefers-reduced-motion: reduce) {
-            .hh-hoja, .hc-hoja, .hc-fab, .hc-aviso, .hx-cuerpo, .hx::before { animation: none; }
+            .hh-hoja, .hc-hoja, .hc-fab, .hc-aviso, .hn-cuerpo { animation: none; }
             .hw-img { transition: none; }
+          }
+
+          .hn-mini { display: none; }
+          /* ══ CELULAR: solo rueda + resumen; los detalles van en la ventana ══ */
+          @media (max-width: 760px) {
+            .hn { padding: 16px 12px 26px; content-visibility: auto; contain-intrinsic-size: auto 700px; }
+            .hn-in { row-gap: 10px; }
+            .hn-txt, .hn-foco, .hw-pista { display: none; }
+            /* la rueda se ajusta al alto de la pantalla para que el resumen se vea sin bajar */
+            .hw { grid-row: 1; width: min(100%, max(280px, calc((100svh - 330px) * .769))); }
+            .hw-escena { width: 100%; margin: 0; box-shadow: none; }
+            .hw-img { transition: none; }
+            .hn-mini { display: grid; gap: 10px; grid-column: 1; grid-row: 2; width: 100%; padding: 12px; border-radius: 18px; text-align: center; border: 1px solid rgba(243,215,122,.45); background: rgba(4,22,14,.92); }
+            .hn-mini-fila { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; gap: 8px; }
+            .hn-mini-txt { display: grid; gap: 3px; justify-items: center; min-width: 0; }
+            .hn-mini small { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--o2); }
+            .hn-mini h4 { margin: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 20px; line-height: 1.25; color: #fff; }
+            .hn-mini b { font: 700 19px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--o3); }
+            .hn-mini em { font-style: normal; font-weight: 400; font-size: 12px; color: #b4c5ba; }
+            .hn-mini .hh-b.big { min-height: 46px; }
+
+            /* Ventana: la joya queda FIJA arriba y solo se desplaza el texto */
+            .hh-hoja { display: flex; flex-direction: column; height: 92vh; height: 92dvh; overflow: hidden; }
+            .hh-hoja .hh-gal { flex: 0 0 42%; aspect-ratio: auto; height: auto; }
+            .hh-hoja .hh-gal img { object-fit: contain; }
+            .hh-det { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+            .hh-det > * { flex-shrink: 0; }
+            .hh-det .hh-btns { position: sticky; bottom: 0; z-index: 3; margin: auto -16px 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: #07140e; border-top: 1px solid rgba(224,183,63,.3); gap: 6px; }
+            .hh-det .hh-b { min-height: 40px; }
+            .hh-sec { flex-wrap: nowrap; }
+            .hh-det .hh-sec .hh-b { flex: 1 1 0; height: 40px; padding: 0 8px; }
           }
         `}</style>
 
-        <div className="hx-in">
-          <div className="hx-txt">
+        <div className="hn-in">
+          <div className="hn-txt">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="hx-logo" src={LOGO_HANS} alt="Joyería Hans" />
-            <span className="hx-tag">Mayor y menudeo</span>
-            <h2 className="hx-h">Joyería Hans</h2>
-            <p className="hx-p">Pulseras y joyas para llevar una pieza o surtir tu negocio. Compra al detal o al por mayor.</p>
-            <div className="hx-cta">
+            <img className="hn-logo" src={LOGO_HANS} alt="Joyería Hans" />
+            <span className="hn-tag">Mayor y menudeo</span>
+            <h2 className="hn-h">Joyería Hans</h2>
+            <p className="hn-p">Pulseras y joyas para llevar una pieza o surtir tu negocio. Compra al detal o al por mayor.</p>
+            <div className="hn-cta">
               {wa !== '#' && (
                 <a className="hh-b" href={enlace(wa, 'Hola, quiero información de Joyería Hans.')} target="_blank" rel="noopener noreferrer">WhatsApp</a>
               )}
@@ -929,7 +982,7 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             </div>
           </div>
 
-          <div className="hx-vis">
+          <div className="hn-vis">
             {items.length === 0 ? (
               <p className="hh-vacio">Muy pronto: nuestro catálogo de Hans.</p>
             ) : (

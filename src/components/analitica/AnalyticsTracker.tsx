@@ -1,4 +1,4 @@
-// 📁 RUTA: src/components/analitica/AnalyticsTracker.tsx   (ARCHIVO NUEVO)
+// 📁 RUTA: src/components/analitica/AnalyticsTracker.tsx   (REEMPLAZA TODO EL ARCHIVO)
 'use client';
 
 import { useEffect } from 'react';
@@ -83,9 +83,13 @@ const dondeEstoy = (el: Element) => (el.closest('section[id], footer[id], header
 
 export default function AnalyticsTracker() {
   useEffect(() => {
+    const limpiar: (() => void)[] = [];
+    let propio = false;
+
+    const arrancar = () => {
     if (montado || !iniciar()) return;
     montado = true;
-    const limpiar: (() => void)[] = [];
+    propio = true;
 
     /* Visita */
     const q = new URLSearchParams(location.search);
@@ -114,14 +118,17 @@ export default function AnalyticsTracker() {
 
     /* Profundidad de scroll */
     const hechas = new Set<number>();
-    const onScroll = () => {
+    let espera: ReturnType<typeof setTimeout> | null = null;
+    const medir = () => {
+      espera = null;
       const max = document.documentElement.scrollHeight - window.innerHeight;
       if (max <= 0) return;
       const p = (window.scrollY / max) * 100;
       [25, 50, 75, 100].forEach((m) => { if (p >= m - 1 && !hechas.has(m)) { hechas.add(m); track('scroll', { p: m }); } });
     };
+    const onScroll = () => { if (!espera) espera = setTimeout(medir, 250); };
     window.addEventListener('scroll', onScroll, { passive: true });
-    limpiar.push(() => window.removeEventListener('scroll', onScroll));
+    limpiar.push(() => { window.removeEventListener('scroll', onScroll); if (espera) clearTimeout(espera); });
 
     /* Tiempo activo (solo cuenta con la pestaña visible) */
     let seg = 0;
@@ -129,9 +136,7 @@ export default function AnalyticsTracker() {
     limpiar.push(() => clearInterval(reloj));
 
     /* Clics */
-    const onClick = (ev: MouseEvent) => {
-      const t = ev.target as Element | null;
-      if (!t || !t.closest) return;
+    const anotar = (t: Element) => {
       const marcado = t.closest<HTMLElement>('[data-track]');
       if (marcado) {
         const { track: nombre, ...resto } = marcado.dataset;
@@ -145,6 +150,12 @@ export default function AnalyticsTracker() {
         if (/wa\.me|api\.whatsapp\.com|whatsapp\.com/.test(a.href)) track('wa', { donde: dondeEstoy(a) });
         else if (/instagram\.com/.test(a.href)) track('ig', { donde: dondeEstoy(a) });
       }
+    };
+    const onClick = (ev: MouseEvent) => {
+      const t = ev.target as Element | null;
+      if (!t || !t.closest) return;
+      // los enlaces se anotan al instante (la página puede salir); lo demás, después de responder al toque
+      if (t.closest('a[href]')) anotar(t); else setTimeout(() => anotar(t), 0);
     };
     document.addEventListener('click', onClick, true);
     limpiar.push(() => document.removeEventListener('click', onClick, true));
@@ -200,7 +211,17 @@ export default function AnalyticsTracker() {
       window.removeEventListener('pagehide', cerrar);
     });
 
-    return () => { montado = false; limpiar.forEach((f) => f()); };
+    };
+
+    /* Arranca cuando el navegador está libre, para no competir con la carga ni con los primeros toques */
+    const conIdle = typeof window.requestIdleCallback === 'function';
+    const turno = conIdle ? window.requestIdleCallback(arrancar, { timeout: 2000 }) : window.setTimeout(arrancar, 800);
+
+    return () => {
+      if (conIdle) window.cancelIdleCallback(turno); else window.clearTimeout(turno);
+      if (propio) montado = false;
+      limpiar.forEach((f) => f());
+    };
   }, []);
 
   return null;
