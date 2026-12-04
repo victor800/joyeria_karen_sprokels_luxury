@@ -81,7 +81,47 @@ type Conexion = { effectiveType?: string };
 
 const dondeEstoy = (el: Element) => (el.closest('section[id], footer[id], header')?.id || 'flotante').slice(0, 30);
 
+/** Medidor en pantalla: solo con ?medir=1 en la dirección. Muestra cuánto tardó cada toque y en qué elemento. */
+function useMedidor() {
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('medir') !== '1') return;
+    const caja = document.createElement('div');
+    caja.style.cssText = 'position:fixed;left:6px;right:6px;top:70px;z-index:100000;pointer-events:none;background:rgba(0,0,0,.85);color:#fff;font:12px/1.5 monospace;padding:8px;border-radius:8px;white-space:pre-wrap';
+    caja.textContent = 'Medidor activo: toca la tienda';
+    document.body.appendChild(caja);
+
+    const nombrar = (n: Node | null) => {
+      const el = n instanceof Element ? n : n?.parentElement;
+      if (!el) return 'elemento que ya no está';
+      const clase = (el.getAttribute('class') || '').split(' ')[0];
+      const texto = (el.textContent || '').trim().slice(0, 22);
+      return `${el.tagName.toLowerCase()}${clase ? '.' + clase : ''} "${texto}" en ${dondeEstoy(el)}`;
+    };
+    const filas = new Map<number, { ms: number; codigo: number; txt: string }>();
+    let po: PerformanceObserver | null = null;
+    try {
+      po = new PerformanceObserver((l) => {
+        (l.getEntries() as (PerformanceEventTiming & { interactionId: number })[]).forEach((e) => {
+          if (!e.interactionId) return;
+          const espera = Math.round(e.processingStart - e.startTime);
+          const codigo = Math.round(e.processingEnd - e.processingStart);
+          // un toque trae varios eventos: se muestra el más largo y, si empatan, el que ejecutó más código
+          const previa = filas.get(e.interactionId);
+          if (previa && (previa.ms > e.duration || (previa.ms === e.duration && previa.codigo >= codigo))) return;
+          const pintar = Math.max(0, Math.round(e.duration) - espera - codigo);
+          filas.set(e.interactionId, { ms: e.duration, codigo, txt: `${Math.round(e.duration)} ms (espera ${espera}, código ${codigo}, pintar ${pintar}) ${nombrar(e.target)}` });
+        });
+        const peores = [...filas.values()].sort((x, y) => y.ms - x.ms).slice(0, 5);
+        if (peores.length) caja.textContent = 'Toques más lentos:\n' + peores.map((f) => f.txt).join('\n');
+      });
+      po.observe({ type: 'event', buffered: true, durationThreshold: 40 } as PerformanceObserverInit);
+    } catch { caja.textContent = 'Este navegador no permite medir. Prueba en Chrome de Android.'; }
+    return () => { po?.disconnect(); caja.remove(); };
+  }, []);
+}
+
 export default function AnalyticsTracker() {
+  useMedidor();
   useEffect(() => {
     const limpiar: (() => void)[] = [];
     let propio = false;

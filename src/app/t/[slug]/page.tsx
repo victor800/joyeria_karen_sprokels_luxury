@@ -617,7 +617,6 @@ body { margin: 0; background: #030c08; }
 .mw-pol:popover-open { display: flex; flex-direction: column; animation: mw-up .35s ease both; }
 .mw-pol::backdrop { background: rgba(0,0,0,.78); }
 @supports not selector(:popover-open) { .mw-pol { display: none; } }
-html:has(.mw-pol:popover-open) { overflow: hidden; }
 .mw-pol-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 22px 16px; border-bottom: 1px solid rgba(224,183,63,.28); }
 .mw-pol-h h2 { font-size: clamp(19px, 3vw, 25px); line-height: 1.25; color: #fbf6e6; }
 .mw-pol-h small { display: block; margin-top: 4px; font-size: 12px; color: #8fa397; }
@@ -1138,6 +1137,16 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
 .mw-como summary:focus-visible { outline: 2px solid var(--o2); outline-offset: 3px; }
 .mw-como[open] summary svg { transform: rotate(180deg); }
 .mw-como .mw-pasos { margin: 18px 0 0; }
+
+/* ───────── 17. MENOS TRABAJO EN CADA TOQUE (celular) ───────── */
+@media (max-width: 860px) {
+  .mw { text-rendering: auto; }
+  /* Lo que está plegado no se calcula ni se pinta hasta abrirlo */
+  .gt-chk:not(:checked) ~ .gt-b .gt-in { content-visibility: hidden; }
+  .mw-ben, .mw-marq { content-visibility: auto; }
+  .mw-ben { contain-intrinsic-size: auto 300px; }
+  .mw-marq { contain-intrinsic-size: auto 40px; }
+}
 `;
 
 /* ═══════════════════════════════════════════════
