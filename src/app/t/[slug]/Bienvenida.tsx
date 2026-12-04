@@ -1,7 +1,8 @@
 // 📁 RUTA: src/app/t/[slug]/Bienvenida.tsx   (REEMPLAZA TODO EL ARCHIVO)
-// Una sola foto de la joya, sin marco (computador: a la derecha del texto; celular: entre el nombre y el mensaje).
-// CAMBIOS: (1) Solo queda el primer párrafo ("Aquí no solo encuentras joyas… momentos inolvidables.").
-//          (2) El nombre ahora es GIGANTE: "Karen / Sprockel’s / Luxury", adaptado a celular y computador.
+// Video de la joya (busto dorado girando) en lugar de la foto, sin marco (computador: a la derecha del texto; celular: entre el nombre y el mensaje).
+// Requiere en /public: bienvenida-joya.mp4 y bienvenida-joya-poster.webp (la foto vieja queda de respaldo).
+// CAMBIOS: (1) La foto se reemplaza por un video liviano (550 KB, sin audio, en bucle suave adelante-atrás).
+//          (2) Si el usuario prefiere menos movimiento o el video falla, se muestra la imagen fija.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type Logo = { src: string; alt: string };
 type Props = {
   logos: Logo[];      // se muestran de a uno en el mismo lugar, turnándose (ej. JKS y luego Hans)
-  foto?: string;      // foto de la joya (en /public)
+  foto?: string;      // imagen de respaldo (movimiento reducido o si el video falla)
   video?: string;     // ya no se usa; se acepta para no cambiar la página que lo envía
   poster?: string;    // ya no se usa
   ms?: number;        // cuánto dura la bienvenida antes de entrar sola (por defecto 11 s)
@@ -17,6 +18,10 @@ type Props = {
 
 const LS = 'mw-bienvenida';   // se muestra una vez por sesión del navegador
 const SALIDA_MS = 900;
+
+/** Video de la joya y su imagen de carga (en /public) */
+const JOYA_VIDEO = '/bienvenida-joya.mp4';
+const JOYA_POSTER = '/bienvenida-joya-poster.webp';
 
 /** Nombre gigante: una línea cada uno. Para quitar "Luxury" déjalo en ''. */
 const NOMBRE_1 = 'Karen';
@@ -34,6 +39,7 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
   const [abierto, setAbierto] = useState(true);
   const [salir, setSalir] = useState(false);
   const [logo, setLogo] = useState(0);
+  const [sinVideo, setSinVideo] = useState(false); // movimiento reducido o error al cargar: se usa la imagen
   const cerrando = useRef(false);
   const btn = useRef<HTMLButtonElement>(null);
 
@@ -42,6 +48,11 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
     let visto = false;
     try { visto = sessionStorage.getItem(LS) === '1'; } catch { /* modo privado */ }
     if (visto) setAbierto(false);
+  }, []);
+
+  // Quien pide menos movimiento ve la imagen fija
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setSinVideo(true);
   }, []);
 
   const cerrar = useCallback(() => {
@@ -87,14 +98,13 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
           transition: opacity ${SALIDA_MS}ms ease, visibility ${SALIDA_MS}ms; }
         .bv.salir { opacity: 0; visibility: hidden; pointer-events: none; }
 
-        /* La joya: sin marco, los bordes se funden con el fondo */
+        /* La joya (video): sin marco, los bordes se funden con el fondo.
+           El video es vertical (484×848): ocupa todo el alto de la caja y se centra, sin recortarse. */
         .bv-joya { position: relative; flex: 1 1 0; width: 100%; min-height: 150px; margin: 4px 0 10px; pointer-events: none; animation: bv-aparece 1.6s ease .15s both; }
-        .bv-joya img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 60%; filter: brightness(1.18) contrast(1.06);
-          -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 52%, transparent 100%);
-          mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 52%, transparent 100%);
-          animation: bv-acerca ${ms + SALIDA_MS}ms ease-out both; }
+        .bv-joya video, .bv-joya img { position: absolute; top: 0; bottom: 0; left: 50%; height: 100%; width: auto; aspect-ratio: 484 / 848; max-width: none; transform: translateX(-50%); display: block; object-fit: cover; filter: brightness(1.06) contrast(1.04);
+          -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%);
+          mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%); }
         @keyframes bv-aparece { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes bv-acerca { from { transform: scale(1); } to { transform: scale(1.07); } }
 
         .bv-in { position: relative; z-index: 2; height: 100%; margin: 0 auto; width: min(620px, 100%);
           overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
@@ -158,7 +168,6 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
             padding: 48px clamp(48px, 7vw, 120px); }
           .bv-col { width: min(900px, 62vw); display: flex; flex-direction: column; margin: auto 0; }
           .bv-joya { position: absolute; z-index: 1; top: 0; bottom: 0; right: max(0px, calc(22vw - min(26vw, 44vh))); width: min(52vw, 88vh); margin: 0; min-height: 0; }
-          .bv-joya img { object-position: 50% 58%; }
           .bv-cab { align-items: flex-start; }
           .bv-logos { width: clamp(76px, 11vh, 112px); margin-bottom: 22px; }
           .bv-tag::before { display: none; }
@@ -192,7 +201,7 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
           .bv-pie { margin-top: 18px; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .bv-tag, .bv-nombre .k, .bv-nombre .s, .bv-nombre .l, .bv-txt p, .bv-logos, .bv-joya, .bv-joya img { animation: none; }
+          .bv-tag, .bv-nombre .k, .bv-nombre .s, .bv-nombre .l, .bv-txt p, .bv-logos, .bv-joya { animation: none; }
           .bv-logos img { transition: none; }
         }
       `}</style>
@@ -216,8 +225,22 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
 
           {/* En computador sale a la derecha; en celular queda entre el nombre y el mensaje */}
           <div className="bv-joya" aria-hidden="true">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={foto} alt="" fetchPriority="high" decoding="async" />
+            {sinVideo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={foto} alt="" fetchPriority="high" decoding="async" />
+            ) : (
+              <video
+                src={JOYA_VIDEO}
+                poster={JOYA_POSTER}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                disablePictureInPicture
+                onError={() => setSinVideo(true)}
+              />
+            )}
           </div>
 
           <div className="bv-txt">
