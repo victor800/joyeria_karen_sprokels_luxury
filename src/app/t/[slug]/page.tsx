@@ -1173,6 +1173,13 @@ body { margin: 0; background: #030c08; }
 .hx .hx-tit-lux { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 1.6vw, 26px); margin-top: clamp(8px, 1.2vw, 20px);
   font-family: ${sf}, system-ui, sans-serif; font-weight: 600; font-size: clamp(17px, 2.5vw, 46px); line-height: 1; letter-spacing: .6em; padding-left: .6em; text-transform: uppercase;
   color: #f6dd8e; text-shadow: 0 2px 16px rgba(0,0,0,.85), 0 0 24px rgba(240,214,128,.25); }
+/* Brillo sutil: un destello claro cruza las letras de vez en cuando (el texto es diminuto, casi no cuesta). La sombra va por filter porque text-shadow taparía el degradado */
+.hx .hx-tit-lux { filter: drop-shadow(0 2px 6px rgba(0,0,0,.9)) drop-shadow(0 0 14px rgba(240,214,128,.28)); }
+.hx .hx-tit-lux span { text-shadow: none;
+  background: linear-gradient(100deg, #f6dd8e 0%, #f6dd8e 40%, #fffbe8 50%, #f6dd8e 60%, #f6dd8e 100%); background-size: 250% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: hx-brillo 6s ease-in-out infinite; }
+@keyframes hx-brillo { 0%, 50% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+@media (prefers-reduced-motion: reduce) { .hx .hx-tit-lux span { animation: none; } }
 .hx .hx-tit-lux::before, .hx .hx-tit-lux::after { content: ""; flex: 0 0 auto; width: clamp(24px, 4vw, 80px); height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
 .hx .hx-tit-lux::after { background: linear-gradient(270deg, transparent, #f0d680); }
 
@@ -1331,7 +1338,7 @@ export default async function TiendaPublica({ params }: Params) {
         {/* Título + "Luxury" en un solo bloque: "Luxury" queda centrado justo debajo de "Sprockel's" */}
         <div className="hx-tit" aria-hidden>
           <div className="hx-tit-l">{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
-          {PALABRA_LUX && <div className="hx-tit-lux">{PALABRA_LUX}</div>}
+          {PALABRA_LUX && <div className="hx-tit-lux"><span>{PALABRA_LUX}</span></div>}
         </div>
         <div className="hx-luz" aria-hidden />
 
