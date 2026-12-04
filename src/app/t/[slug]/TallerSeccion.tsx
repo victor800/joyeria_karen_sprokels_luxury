@@ -1,5 +1,5 @@
 // 📁 RUTA: src/app/t/[slug]/TallerSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
-// Diseño: VIDEO de fondo a todo el ancho (web y celular) + imagen del anillo al frente, junto al título.
+// Diseño: texto a la izquierda + imagen del anillo a la derecha (2 columnas), y el VIDEO como tarjeta enmarcada debajo (sin zoom).
 // Requiere en public: taller-anillo.webp, taller-oro.mp4, taller-oro-poster.webp, terciopelo2.webp y logo-jks.webp.
 import VideoPerezoso from './VideoPerezoso';
 
@@ -29,15 +29,11 @@ export default function TallerSeccion({ wa, marca, horario }: Props) {
         .tl { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; background: url('${FONDO}') center / cover no-repeat, #0a2f20; }
         .tl::before, .tl::after { content: ""; position: absolute; left: 0; right: 0; z-index: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(243,215,122,.7), transparent); }
         .tl::before { top: 0; } .tl::after { bottom: 0; }
-
-        /* VIDEO DE FONDO: cubre toda la sección (se recorta con object-fit, igual en web y celular) */
-        .tl-bg { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: #05120c; pointer-events: none; }
-        .tl-bg > *, .tl-bg video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
-        /* Velo: oscuro a la izquierda (texto) y más claro a la derecha (se ve el oro) */
+        /* Velo suave sobre la tela para que el texto se lea */
         .tl-vel { position: absolute; inset: 0; z-index: -1; pointer-events: none;
           background:
-            linear-gradient(90deg, rgba(3,14,9,.90) 0%, rgba(3,14,9,.64) 42%, rgba(3,14,9,.32) 100%),
-            linear-gradient(180deg, rgba(3,14,9,.50) 0%, transparent 22%, transparent 74%, rgba(3,14,9,.72) 100%); }
+            linear-gradient(90deg, rgba(3,14,9,.86) 0%, rgba(3,14,9,.6) 45%, rgba(3,14,9,.35) 100%),
+            linear-gradient(180deg, rgba(3,14,9,.5) 0%, transparent 22%, transparent 74%, rgba(3,14,9,.72) 100%); }
 
         .tl-in { position: relative; max-width: 1320px; margin: 0 auto; padding: 64px 40px 56px; }
         .tl-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: clamp(32px, 5vw, 76px); align-items: center; }
@@ -49,7 +45,7 @@ export default function TallerSeccion({ wa, marca, horario }: Props) {
         #taller p.tl-txt { margin: 22px 0 0; max-width: 40ch; font-size: 15.5px; line-height: 1.75; color: #e3ebe5; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
         .tl-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 
-        /* IMAGEN AL FRENTE: tarjeta con filo de oro y un marco desfasado detrás */
+        /* IMAGEN: tarjeta con filo de oro y un marco desfasado detrás */
         .tl-anillo { position: relative; margin: 0; justify-self: end; width: min(100%, 400px, max(240px, calc((100svh - 220px) * .667))); transform: rotate(1.6deg); transition: transform .6s cubic-bezier(.2,.7,.2,1); }
         .tl-anillo::before { content: ""; position: absolute; inset: 14px -14px -14px 14px; border: 1px solid rgba(243,215,122,.6); border-radius: 8px; pointer-events: none; }
         .tl-foto { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #05120c; box-shadow: 0 40px 70px -16px rgba(0,0,0,.85); }
@@ -58,6 +54,11 @@ export default function TallerSeccion({ wa, marca, horario }: Props) {
         .tl-anillo figcaption { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-family: var(--serif), Georgia, serif; font-style: italic; font-size: 17px; color: #ece3c6; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
         .tl-anillo figcaption::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(224,183,63,.7), transparent); }
         @media (hover: hover) { .tl-anillo:hover { transform: rotate(0deg) translateY(-4px); } }
+
+        /* VIDEO: tarjeta propia, sin zoom y sin nada encima */
+        .tl-video { position: relative; margin-top: 48px; aspect-ratio: 16 / 9; max-height: 520px; border-radius: 10px; overflow: hidden; background: #05120c;
+          border: 1px solid rgba(243,215,122,.55); box-shadow: 0 30px 60px -16px rgba(0,0,0,.8); }
+        .tl-video > *, .tl-video video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
 
         /* ── Servicios (plegados) ── */
         .tl-mas { margin-top: 44px; border-top: 1px solid rgba(224,183,63,.3); border-bottom: 1px solid rgba(224,183,63,.3); }
@@ -81,30 +82,24 @@ export default function TallerSeccion({ wa, marca, horario }: Props) {
         .tl-lugar:hover { text-decoration-color: #f3d77a; }
 
         @media (max-width: 900px) {
-          .tl-vel { background: linear-gradient(180deg, rgba(3,14,9,.78) 0%, rgba(3,14,9,.55) 40%, rgba(3,14,9,.7) 100%); }
-          .tl-bg > *, .tl-bg video { object-position: 50% 50%; }
+          .tl-vel { background: linear-gradient(180deg, rgba(3,14,9,.82) 0%, rgba(3,14,9,.66) 45%, rgba(3,14,9,.8) 100%); }
           .tl-in { padding: 40px 18px 40px; }
           .tl-hero { grid-template-columns: minmax(0, 1fr); gap: 34px; }
           .tl-logo { width: 68px; height: 68px; margin-bottom: 18px; }
           .tl-cta .mw-btn { flex: 1 1 140px; min-height: 48px; padding-left: 14px; padding-right: 14px; }
           .tl-anillo { justify-self: center; width: min(78%, 320px); transform: none; }
           .tl-anillo::before { inset: 10px -10px -10px 10px; }
+          .tl-video { margin-top: 32px; aspect-ratio: 4 / 3; border-radius: 8px; }
           .tl-mas { margin-top: 30px; }
           .tl-serv { grid-template-columns: minmax(0, 1fr); gap: 18px; }
           .tl-fis .tl-cta, .tl-fis .mw-btn { width: 100%; flex: none; }
         }
-        /* Movimiento reducido: sin video, solo la imagen de portada */
+        /* Movimiento reducido */
         @media (prefers-reduced-motion: reduce) {
-          .tl { background: url('${POSTER}') center / cover no-repeat, #0a2f20; }
-          .tl-bg { display: none; }
           .tl-anillo { transition: none; }
         }
       `}</style>
 
-      {/* Video de fondo + velo */}
-      <div className="tl-bg" aria-hidden>
-        <VideoPerezoso src={VIDEO} poster={POSTER} label="Del oro fundido a la cadena terminada" />
-      </div>
       <div className="tl-vel" aria-hidden />
 
       <div className="tl-in">
@@ -128,6 +123,11 @@ export default function TallerSeccion({ wa, marca, horario }: Props) {
             </div>
             <figcaption>Hecho a mano</figcaption>
           </figure>
+        </div>
+
+        {/* Video como tarjeta propia (sin zoom, sin imagen encima) */}
+        <div className="tl-video">
+          <VideoPerezoso src={VIDEO} poster={POSTER} label="Del oro fundido a la cadena terminada" />
         </div>
 
         <details className="tl-mas">
