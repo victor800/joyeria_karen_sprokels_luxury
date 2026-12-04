@@ -101,9 +101,10 @@ export default function Bienvenida({ logos, foto = '/bienvenida-joya.webp', ms =
         /* La joya (video): sin marco, los bordes se funden con el fondo.
            El video es vertical (484×848): ocupa todo el alto de la caja y se centra, sin recortarse. */
         .bv-joya { position: relative; flex: 1 1 0; width: 100%; min-height: 150px; margin: 4px 0 10px; pointer-events: none; animation: bv-aparece 1.6s ease .15s both; }
-        .bv-joya video, .bv-joya img { position: absolute; top: 0; bottom: 0; left: 50%; height: 100%; width: auto; aspect-ratio: 484 / 848; max-width: none; transform: translateX(-50%); display: block; object-fit: cover; filter: brightness(1.06) contrast(1.04);
-          -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%);
-          mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%); }
+        .bv-joya video, .bv-joya img { position: absolute; top: 0; bottom: 0; left: 50%; height: 100%; width: auto; aspect-ratio: 484 / 848; max-width: none; transform: translateX(-50%); display: block; object-fit: cover; filter: brightness(1.05) contrast(1.03);
+          -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 7%, #000 88%, transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 7%, #000 88%, transparent 100%);
+          -webkit-mask-composite: source-in; mask-composite: intersect; }
         @keyframes bv-aparece { from { opacity: 0; } to { opacity: 1; } }
 
         .bv-in { position: relative; z-index: 2; height: 100%; margin: 0 auto; width: min(620px, 100%);
