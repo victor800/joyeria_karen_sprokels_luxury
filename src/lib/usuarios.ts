@@ -150,12 +150,33 @@ export async function correoAutorizado(correo: string): Promise<{ ok: boolean; r
   return { ok: false };
 }
 
-/** Guarda la fecha del último acceso (no rompe el login si falla) */
+/**
+ * Guarda la fecha del último acceso (columna I).
+ * Si el correo es de Vercel y aún no tiene fila en la hoja, la crea.
+ * No rompe el login si falla (el error queda en los logs).
+ */
 export async function registrarAcceso(correo: string) {
+  const c = norm(correo);
+  if (!c) return;
+  const ahora = new Date().toISOString();
   try {
-    await poner(`I${await filaDe(correo)}`, new Date().toISOString());
+    const filas = await leerCruda();
+    const i = filas.findIndex((f, k) => k > 0 && norm(f?.[0]) === c);
+    if (i !== -1) {
+      await poner(`I${i + 1}`, ahora);
+    } else {
+      const hueco = filas.findIndex((f, k) => k > 0 && !norm(f?.[0]));
+      const fila = (hueco === -1 ? filas.length : hueco) + 1;
+      const rol = correosDeVercel().includes(c) ? 'Administrador' : 'Vendedor';
+      await hojas().spreadsheets.values.update({
+        spreadsheetId: SHEET_ID(),
+        range: `${HOJA_CONFIG}!D${fila}:I${fila}`,
+        valueInputOption: 'RAW',
+        requestBody: { values: [[c, 'TRUE', rol, '', ahora, ahora]] },
+      });
+    }
     invalidar();
-  } catch {
-    /* si la hoja no responde, el login sigue */
+  } catch (e) {
+    console.error('registrarAcceso', e);
   }
 }

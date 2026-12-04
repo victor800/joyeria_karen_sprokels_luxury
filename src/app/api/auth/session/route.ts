@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
 
     const cookie = await adminAuth.createSessionCookie(idToken, { expiresIn: CATORCE_DIAS * 1000 });
 
-    // Guarda la fecha del último acceso (no falla el login si la hoja no responde)
-    if (acceso.origen === 'hoja') await registrarAcceso(email);
+    // Guarda la fecha del último acceso para TODOS (hoja y Vercel). No falla el login si la hoja no responde
+    await registrarAcceso(email);
 
     const res = NextResponse.json({ ok: true, redirect: '/dashboard' });
     res.cookies.set(SESSION_COOKIE, cookie, {
