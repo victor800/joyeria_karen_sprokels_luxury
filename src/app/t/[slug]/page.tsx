@@ -1129,6 +1129,15 @@ html:has(.mw-pol:popover-open) { overflow: hidden; }
   .gt-in, .pl-in { transition-delay: 0s; }
   .gt-chk:not(:checked) ~ .gt-b .mw-moneda { animation: none; }
 }
+
+/* ───────── 16. TALLER: pasos plegables ───────── */
+.mw-como { margin-top: 24px; text-align: center; }
+.mw-como summary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 22px; border-radius: 999px; cursor: pointer; list-style: none;
+  font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--o3); border: 1px solid rgba(224,183,63,.5); background: rgba(3,12,8,.55); }
+.mw-como summary::-webkit-details-marker { display: none; }
+.mw-como summary:focus-visible { outline: 2px solid var(--o2); outline-offset: 3px; }
+.mw-como[open] summary svg { transform: rotate(180deg); }
+.mw-como .mw-pasos { margin: 18px 0 0; }
 `;
 
 /* ═══════════════════════════════════════════════
@@ -1331,15 +1340,22 @@ export default async function TiendaPublica({ params }: Params) {
             <i />
             <p>Creamos tu joya desde cero o devolvemos la vida a esa pieza que tanto quieres. Todo en un mismo taller, con acabado de alta joyería.</p>
           </div>
-          <ol className="mw-pasos">
-            {PASOS.map((p) => (
-              <li className="mw-paso" key={p.t}>
-                <span><Ic n={p.i} s={24} /></span>
-                <b>{p.t}</b>
-                <small>{p.d}</small>
-              </li>
-            ))}
-          </ol>
+          {/* Los pasos van plegados: la sección se ve limpia. <details> es del navegador, sin JavaScript */}
+          <details className="mw-como">
+            <summary>
+              <span>¿Cómo trabajamos?</span>
+              <ChevronDown size={18} aria-hidden />
+            </summary>
+            <ol className="mw-pasos">
+              {PASOS.map((p) => (
+                <li className="mw-paso" key={p.t}>
+                  <span><Ic n={p.i} s={24} /></span>
+                  <b>{p.t}</b>
+                  <small>{p.d}</small>
+                </li>
+              ))}
+            </ol>
+          </details>
           <div className="mw-cta" style={{ justifyContent: 'center', marginTop: 26 }}>
             <button type="button" className="mw-btn solid" data-cotizar="personalizado">Cotizar joya a medida</button>
             <button type="button" className="mw-btn" data-cotizar="reparacion">Cotizar reparación</button>

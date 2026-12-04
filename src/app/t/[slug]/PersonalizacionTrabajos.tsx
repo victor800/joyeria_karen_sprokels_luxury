@@ -1,7 +1,8 @@
 // 📁 RUTA: src/app/t/[slug]/PersonalizacionTrabajos.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// La sección empieza PLEGADA: se ven el título y el botón; dentro van los pasos, los servicios y el formulario.
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PasosPersonalizado, { type Paso } from './PasosPersonalizado';
 
 const ic = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -58,6 +59,17 @@ export default function PersonalizacionTrabajos({ slug }: { slug: string; wa?: s
   const [folio, setFolio] = useState('');
   const [paso, setPaso] = useState(0);
   const inputFoto = useRef<HTMLInputElement>(null);
+  const [abierto, setAbierto] = useState(false); // la sección empieza plegada
+
+  /* Si llegan por el menú ("Personalizar") o con #personalizado en la dirección, se despliega sola */
+  useEffect(() => {
+    if (window.location.hash === '#personalizado') setAbierto(true);
+    const clic = (e: MouseEvent) => {
+      if ((e.target as Element | null)?.closest?.('a[href="#personalizado"]')) setAbierto(true);
+    };
+    document.addEventListener('click', clic);
+    return () => document.removeEventListener('click', clic);
+  }, []);
 
   const nombreOk = f.nombre.trim().length >= 2;
   const telOk = f.telefono.replace(/\D/g, '').length >= 10;
@@ -159,10 +171,19 @@ export default function PersonalizacionTrabajos({ slug }: { slug: string; wa?: s
   return (
     <section className="pz" id="personalizado">
       <style>{CSS}</style>
-      <div className="pz-in">
+      <div className="pz-cab">
+        <span className="pz-ey">Hecho a tu medida</span>
+        <h3>De tu idea a una joya única</h3>
+        <button type="button" className="pz-abrir" aria-expanded={abierto} aria-controls="pz-contenido" onClick={() => setAbierto((v) => !v)}>
+          {abierto ? 'Ocultar' : 'Cuéntanos tu idea'}
+          <svg {...ic} width={18} height={18}><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+      </div>
+
+      {/* El contenido solo se crea al desplegar (menos trabajo al abrir la tienda). Lo escrito no se pierde al cerrar */}
+      {abierto && (
+      <div className="pz-in" id="pz-contenido">
         <div className="pz-izq">
-          <span className="pz-ey">Hecho a tu medida</span>
-          <h3>De tu idea a una joya única</h3>
           <p>Diseñamos y elaboramos piezas personalizadas en oro certificado: un regalo con significado, una alianza propia o la réplica de esa joya que no encuentras.</p>
 
           <div className="pz-pasos-w">
@@ -306,13 +327,14 @@ export default function PersonalizacionTrabajos({ slug }: { slug: string; wa?: s
           )}
         </form>
       </div>
+      )}
     </section>
   );
 }
 
 const CSS = `
   /* Fondo: mismo verde esmeralda + dorado, pero con más luz */
-  .pz { position: relative; padding: 76px 0; color: #f7f2df; overflow: hidden; scroll-margin-top: 68px;
+  .pz { position: relative; padding: 48px 0; color: #f7f2df; overflow: hidden; scroll-margin-top: 68px;
     background:
       radial-gradient(ellipse 60% 70% at 100% 0%, rgba(240,214,128,.30), transparent 65%),
       radial-gradient(ellipse 65% 80% at 0% 100%, rgba(38,160,102,.55), transparent 70%),
@@ -322,9 +344,17 @@ const CSS = `
 
   .pz-ey { display: inline-flex; align-items: center; gap: 12px; font-size: 10.5px; letter-spacing: .3em; text-transform: uppercase; color: #f0d680; }
   .pz-ey::before { content: ""; width: 28px; height: 1px; background: #f0d680; }
-  .pz-izq h3 { margin: 16px 0 16px; font-family: var(--serif, Georgia, serif); font-weight: 500; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.12; letter-spacing: .05em; text-transform: uppercase; color: #fbf5df; }
+  .pz-cab h3 { margin: 16px 0 16px; font-family: var(--serif, Georgia, serif); font-weight: 500; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.12; letter-spacing: .05em; text-transform: uppercase; color: #fbf5df; }
   .pz-izq > p { margin: 0 0 30px; max-width: 520px; font-size: 14.5px; line-height: 1.65; color: #d3e0d7; }
   .pz-pasos-w { margin: 0 0 26px; }
+
+  /* Cabecera siempre visible + botón para desplegar */
+  .pz-cab { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 16px; }
+  .pz-abrir { display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 26px; border: 0; border-radius: 99px; cursor: pointer; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #1c1608;
+    background: linear-gradient(135deg, #f0d680, #c9a548 55%, #b08d3c); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .pz-abrir[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .pz-abrir:focus-visible { outline: 2px solid #f0d680; outline-offset: 3px; }
+  .pz-cab + .pz-in { margin-top: 32px; }
 
   /* Tarjetas de pasos (de PasosPersonalizado) un poco más claras para el fondo nuevo */
   .pz .pp-card { background: linear-gradient(160deg, rgba(40,150,98,.45), rgba(8,44,30,.78) 72%); border-color: rgba(240,214,128,.4); }
@@ -413,7 +443,7 @@ const CSS = `
     .pz-cuerpo { min-height: 0; }
   }
   @media (max-width: 600px) {
-    .pz { padding: 44px 0; }
+    .pz { padding: 32px 0; }
     .pz-in { padding: 0 16px; }
     .pz-izq > p { margin-bottom: 18px; font-size: 13.5px; line-height: 1.55; }
     .pz-pasos-w { margin-bottom: 18px; }
