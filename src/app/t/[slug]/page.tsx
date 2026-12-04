@@ -4,7 +4,8 @@
 // El TALLER (vinotinto) y la VITRINA usan la misma FOTO /terciopelo2.webp (componente FondoTela) con resplandor, haz de luz y viñeta.
 // NUEVO en esta versión (HERO AJUSTADO, ver sección 19 de los estilos):
 //   · Hero más bajo y con menos zoom: el video ya no se ve recortado/gigante, se ve el busto completo.
-//   · WEB: el video va alineado a la DERECHA; "Karen Sprockel's" y "Luxury" van grandes, alineados a la IZQUIERDA, con relleno más sólido y
+//   · v2: hero más grande; "Alta joyería" vuelve al centro; "Luxury" (dorado sólido) va centrado justo debajo de "Sprockel's" en web y móvil.
+//   · WEB: el video va alineado a la DERECHA; "Karen Sprockel's" va grande, alineado a la IZQUIERDA, con relleno más sólido y
 //     contorno dorado más fino (se ven nítidos, ya no borrosos). Corona, botón y precio del oro también alineados a la izquierda.
 //   · MÓVIL: el título queda arriba centrado, y el video más pequeño va justo debajo (sin taparlo).
 //   · Se arregló un bloque duplicado al final de la sección 17 que rompía el CSS.
@@ -1154,59 +1155,52 @@ body { margin: 0; background: #030c08; }
   -webkit-mask-image: none; mask-image: none;
 }
 
-/* ───────── 19. HERO AJUSTADO: menos zoom, video a la derecha y título grande a la izquierda (web) ─────────
-   Va al final para ganar a las secciones 11c, 14, 15 y 18.
-   Si quieres moverlo tú: --fs = tamaño del título, --hx-pad = margen izquierdo, y "height" / "right" del video. */
-.hx { --fs: clamp(72px, 11vw, 200px); --hx-pad: clamp(24px, 6vw, 96px); }
+/* ───────── 19. HERO AJUSTADO: más grande, "Alta joyería" al centro, título grande y "Luxury" centrado debajo de "Sprockel's" ─────────
+   Va al final para ganar a las secciones anteriores.
+   Si quieres moverlo tú: --fs = tamaño del título, --hx-pad = margen izquierdo (web), y "height" / "right" del video. */
+.hx { --fs: clamp(76px, 11.5vw, 210px); --hx-pad: clamp(24px, 6vw, 96px); }
 
-/* ── WEB / TABLET (861px+) ── */
+/* Bloque del título: ancho = el de "Sprockel's", así "Luxury" queda centrado debajo de esa palabra */
+.hx .hx-tit { position: absolute; z-index: 3; left: var(--hx-pad); top: 50%; transform: translateY(-50%); width: max-content; max-width: 100%;
+  display: flex; flex-direction: column; align-items: stretch; pointer-events: none; user-select: none; }
+.hx .hx-tit-l { display: flex; flex-direction: column; align-items: flex-start; font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: var(--fs); line-height: .9; letter-spacing: -.02em;
+  filter: drop-shadow(0 6px 22px rgba(0,0,0,.5)); }
+.hx .hx-tit-l span { display: block; white-space: nowrap; padding-right: .04em;
+  background: linear-gradient(180deg, rgba(226,252,236,.96) 0%, rgba(150,216,178,.74) 100%); -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px rgba(240,214,128,.85); }
+.hx .hx-tit-l span:first-child { font-style: italic; font-weight: 400; }
+/* "Luxury": dorado sólido (más visible), centrado, con líneas a los lados */
+.hx .hx-tit-lux { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 1.6vw, 26px); margin-top: clamp(8px, 1.2vw, 20px);
+  font-family: ${sf}, system-ui, sans-serif; font-weight: 600; font-size: clamp(17px, 2.5vw, 46px); line-height: 1; letter-spacing: .6em; padding-left: .6em; text-transform: uppercase;
+  color: #f6dd8e; text-shadow: 0 2px 16px rgba(0,0,0,.85), 0 0 24px rgba(240,214,128,.25); }
+.hx .hx-tit-lux::before, .hx .hx-tit-lux::after { content: ""; flex: 0 0 auto; width: clamp(24px, 4vw, 80px); height: 1px; background: linear-gradient(90deg, transparent, #f0d680); }
+.hx .hx-tit-lux::after { background: linear-gradient(270deg, transparent, #f0d680); }
+
+/* ── WEB / TABLET (861px en adelante) ── */
 @media (min-width: 861px) {
-  .hx { min-height: min(84vh, 760px); }
-
-  /* Título: grande, a la izquierda y nítido (relleno más sólido + contorno dorado fino) */
-  .hx .hx-giant { left: var(--hx-pad); top: 48%; width: auto; text-align: left; transform: translateY(-50%);
-    font-size: var(--fs); line-height: .86; letter-spacing: -.02em; filter: drop-shadow(0 6px 22px rgba(0,0,0,.45)); }
-  .hx .hx-giant span { padding-right: .04em;
-    background: linear-gradient(180deg, rgba(214,250,228,.80) 0%, rgba(120,200,155,.48) 100%); -webkit-background-clip: text; background-clip: text;
-    color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px rgba(240,214,128,.72); }
-
-  /* "Luxury": justo debajo del título, alineado a la izquierda */
-  .hx .hx-lux { left: var(--hx-pad); right: auto; top: calc(48% + .86 * var(--fs) + clamp(10px, 1.4vw, 24px));
-    justify-content: flex-start; padding-left: 0; gap: clamp(14px, 1.6vw, 26px);
-    font-size: clamp(14px, 1.9vw, 34px); letter-spacing: .7em; }
-  .hx .hx-lux::before { display: none; }
-  .hx .hx-lux::after { width: clamp(40px, 6vw, 110px); }
-
-  /* Corona y leyenda también a la izquierda */
-  .hx .hx-corona { left: var(--hx-pad); right: auto; align-items: flex-start; }
-  .hx .hx-corona span { padding-left: 0; }
-  .hx .hx-corona span::before { display: none; }
-
-  /* Video: a la derecha, completo (sin recorte ni zoom) y apoyado abajo */
-  .hx .hx-video { top: auto; bottom: 0; left: auto; right: clamp(16px, 7vw, 130px);
-    width: auto; height: 92%; aspect-ratio: 484 / 848; transform: none;
+  .hx { min-height: max(620px, min(92vh, 860px)); }
+  /* Video: a la derecha, completo y apoyado abajo */
+  .hx .hx-video { top: auto; bottom: 0; left: auto; right: clamp(16px, 6vw, 120px);
+    width: auto; height: 94%; aspect-ratio: 484 / 848; transform: none;
     object-fit: contain; object-position: 50% 100%; -webkit-mask-image: none; mask-image: none; }
-
   /* Botón y precio del oro a la izquierda, debajo del título */
   .hx .hx-pill { left: var(--hx-pad); bottom: 44px; }
   .hx .hx-oro { left: calc(var(--hx-pad) + 236px); right: auto; bottom: 36px; }
 }
 @media (min-width: 861px) and (max-width: 1060px) {
-  .hx .hx-video { height: 80%; right: 3vw; }
+  .hx .hx-video { height: 82%; right: 3vw; }
 }
 
-/* ── CELULAR (hasta 860px): título arriba, centrado; video más pequeño justo debajo ── */
+/* ── CELULAR (hasta 860px): todo centrado; título arriba y video debajo ── */
 @media (max-width: 860px) {
-  .hx { --fs: clamp(50px, 16vw, 110px); min-height: max(800px, 88svh); }
-  .hx .hx-corona { top: 20px; }
-  .hx .hx-giant { left: 50%; top: 74px; width: 100%; text-align: center; transform: translateX(-50%); font-size: var(--fs); line-height: .86; filter: none; }
-  .hx .hx-giant span { padding-right: .03em;
-    background: linear-gradient(180deg, rgba(214,250,228,.80) 0%, rgba(120,200,155,.50) 100%); -webkit-background-clip: text; background-clip: text;
-    color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1px rgba(240,214,128,.72); }
-  .hx .hx-lux { left: 0; right: 0; top: calc(74px + 1.72 * var(--fs) + 12px); justify-content: center; padding-left: .6em; }
-  /* Video más pequeño: empieza debajo de "Luxury" para no taparlo */
-  .hx .hx-video { top: calc(74px + 1.72 * var(--fs) + 54px); bottom: auto; left: 50%; right: auto;
-    width: min(68vw, 300px); height: auto; aspect-ratio: 484 / 848; transform: translate3d(-50%, 0, 0); object-fit: contain;
+  .hx { --fs: clamp(52px, 16.5vw, 112px); min-height: max(880px, 96svh); }
+  .hx .hx-tit { left: 50%; top: 74px; transform: translateX(-50%); }
+  .hx .hx-tit-l { align-items: center; filter: none; }
+  .hx .hx-tit-l span { -webkit-text-stroke: 1px rgba(240,214,128,.85); }
+  .hx .hx-tit-lux { font-size: clamp(15px, 4.4vw, 24px); }
+  /* Video un poco más grande que antes; empieza debajo de "Luxury" para no taparlo */
+  .hx .hx-video { top: calc(74px + 1.8 * var(--fs) + 64px); bottom: auto; left: 50%; right: auto;
+    width: min(74vw, 330px); height: auto; aspect-ratio: 484 / 848; transform: translate3d(-50%, 0, 0); object-fit: contain;
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); }
 }
 
@@ -1330,8 +1324,11 @@ export default async function TiendaPublica({ params }: Params) {
             <span>{LEYENDA_CORONA}</span>
           </div>
         )}
-        <div className="hx-giant" aria-hidden>{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
-        {PALABRA_LUX && <div className="hx-lux mw-oroTxt" aria-hidden>{PALABRA_LUX}</div>}
+        {/* Título + "Luxury" en un solo bloque: "Luxury" queda centrado justo debajo de "Sprockel's" */}
+        <div className="hx-tit" aria-hidden>
+          <div className="hx-tit-l">{PALABRA_HERO.map((l) => <span key={l}>{l}</span>)}</div>
+          {PALABRA_LUX && <div className="hx-tit-lux">{PALABRA_LUX}</div>}
+        </div>
         <div className="hx-luz" aria-hidden />
 
         {HERO_VIDEO ? (
