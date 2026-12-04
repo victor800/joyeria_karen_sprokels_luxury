@@ -5,7 +5,7 @@
 // 🖼️ IMAGEN: coloca terciopelo2.webp en  /public/terciopelo2.webp  (si está en otra ruta, cambia FONDO_CATALOGO).
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ShoppingCart, Heart as HeartIcon, Check as CheckIcon, X, ChevronLeft, ChevronRight, Bookmark as BookmarkIcon } from 'lucide-react';
 import { rutaFoto } from '@/lib/foto-url';
 import dynamic from 'next/dynamic';
@@ -246,7 +246,7 @@ function Carta({ p, fotos }: { p: PrendaP; fotos: Fotos }) {
     <>
       {f
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={fotos.url(f, 640)} alt="" draggable={false} decoding="async" onError={() => fotos.falla(f)} />
+        ? <img src={fotos.url(f, 640)} alt="" draggable={false} loading="lazy" decoding="async" onError={() => fotos.falla(f)} />
         : <svg className="rd-gema" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.6" aria-hidden>
             <path d="M6 4h12l4 5-10 11L2 9zM2 9h20M9 4l-2 5 5 11 5-11-2-5" />
           </svg>}
@@ -334,7 +334,7 @@ function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLik
           const dif = meta.current - rot.current;
           if (reducido || Math.abs(dif) < 0.04) { rot.current = meta.current; meta.current = null; }
           else rot.current += dif * (1 - Math.exp(-dt / 110));
-        } else if (!reducido && !quietoRef.current && !encima.current && visibleRef.current && !document.hidden && Date.now() >= pausaHasta.current) {
+        } else if (!movil && !reducido && !quietoRef.current && !encima.current && visibleRef.current && !document.hidden && Date.now() >= pausaHasta.current) {
           rot.current -= (dt * PASO) / AUTO_MS;            // giro continuo, una tarjeta cada AUTO_MS
         }
       }
@@ -344,23 +344,37 @@ function Rueda({ lista, categoria, quieto, disco, likes, conteos, onAbrir, onLik
     pintar();
     raf = requestAnimationFrame(f);
     return () => cancelAnimationFrame(raf);
-  }, [anillo, pintar]);
+  }, [anillo, movil, pintar]);
+
+  /* En celular el anillo avanza una tarjeta cada AUTO_MS y descansa (girar sin parar ocupa el teléfono y atrasa los toques) */
+  useEffect(() => {
+    if (!anillo || !movil || sinMovimiento()) return;
+    const t = window.setInterval(() => {
+      if (quietoRef.current || arrastre.current || !visibleRef.current || document.hidden || Date.now() < pausaHasta.current) return;
+      meta.current = -(Math.round(-rot.current / PASO) + 1) * PASO;
+    }, AUTO_MS);
+    return () => window.clearInterval(t);
+  }, [anillo, movil]);
 
   /* Precarga y decodifica las fotos del anillo apenas aparece, para que no se vean huecos al girar */
   const idsLista = lista.map((x) => x.id).join('|');
   useEffect(() => {
-    const vistos = new Set<string>();
-    lista.slice(0, 24).forEach((x) => {
-      const f = portada(x);
-      if (!f) return;
-      const u = fotos.url(f);
-      if (!u || vistos.has(u)) return;
-      vistos.add(u);
-      const im = new Image();
-      im.decoding = 'async';
-      im.src = u;
-      im.decode?.().catch(() => { /* si falla, el <img> lo reintenta */ });
-    });
+    const el = caja.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([en]) => {
+      if (!en.isIntersecting) return;
+      io.disconnect();
+      // la del frente y sus vecinas de ambos lados; las demás se bajan al girar
+      [0, 1, 2, 3, -1, -2, -3].forEach((k) => {
+        const f = portada(lista[mod(k, lista.length)]);
+        if (!f) return;
+        const im = new Image();
+        im.decoding = 'async';
+        im.src = fotos.url(f);
+      });
+    }, { rootMargin: '400px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsLista]);
 
@@ -910,6 +924,8 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
   const [errEnvio, setErrEnvio] = useState('');
   const [listo, setListo] = useState<{ codigo: string; total: number; link: string } | null>(null);
   const enVuelo = useRef<Set<string>>(new Set());
+  /** Deja que la pantalla responda al toque y abre la ficha justo después */
+  const abrirFicha = useCallback((id: string) => { requestAnimationFrame(() => window.setTimeout(() => setFicha(id), 0)); }, []);
 
   useEffect(() => {
     setItems(leer<Item[]>(LS_CARRITO, []));
@@ -1601,6 +1617,21 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
         @media (prefers-reduced-motion: reduce) {
           .rd-carta[data-f="1"], .rd-carta[data-f="1"]::after { animation: none; }
         }
+
+        /* ══ CELULAR FLUIDO: sin desenfoques, filtros ni brillos que repintan (va al final) ══ */
+        @media (max-width: 860px) {
+          .rd-cats button { -webkit-backdrop-filter: none; backdrop-filter: none; }
+          .rd-info { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10,22,16,.86); }
+          .rd-carta { box-shadow: 0 12px 24px rgba(0,0,0,.4); transition: none; }
+          .rd-carta img { filter: none; transition: none; }
+          .rd-carta::before { mix-blend-mode: normal; opacity: .6; }
+          .rd-carta[data-f="1"] { animation: none; box-shadow: 0 14px 28px rgba(0,0,0,.5), 0 0 18px rgba(240,214,128,.35); }
+          .rd-carta::after, .rd-carta[data-f="1"]::after { display: none; }
+          .rd-escena { background:
+            linear-gradient(180deg, #050a08 0, transparent 130px, transparent calc(100% - 130px), #050a08 100%),
+            url('/_next/image?url=${encodeURIComponent(FONDO_CATALOGO)}&w=828&q=75') center / cover no-repeat,
+            #08110d; }
+        }
       `}</style>
 
 
@@ -1618,7 +1649,7 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
       {vista === 'catalogo' && visibles.length > 0 && (
         <>
           <Rueda key={cat} lista={visibles} categoria={etiquetaActual} quieto={!!ficha || !!separando || abierto}
-            likes={likes} conteos={conteos} onAbrir={(p) => setFicha(p.id)} onLike={alternarLike}
+            likes={likes} conteos={conteos} onAbrir={(p) => abrirFicha(p.id)} onLike={alternarLike}
             onAdd={(p) => agregar(p, varianteInicial(p))}
             disco={(
               <>
@@ -1635,8 +1666,8 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
                     <li key={c.clave}>
                       <button type="button" aria-pressed={c.clave === cat}
                         onClick={() => {
-                          setCat(c.clave);
-                          setVerTodas(false);
+                          // el toque responde primero y el anillo se arma después
+                          startTransition(() => { setCat(c.clave); setVerTodas(false); });
                           if (c.clave !== 'todas') track('categoria', { nombre: c.etiqueta });   // ⟵ ANALÍTICA
                         }}>
                         {c.etiqueta}
@@ -1650,11 +1681,11 @@ export default function CatalogoPublico({ prendas, wa, logo, tienda = "Karen Spr
             )} />
 
           <div className="rd-todas">
-            <button type="button" aria-expanded={verTodas} onClick={() => setVerTodas((x) => !x)}>
+            <button type="button" aria-expanded={verTodas} onClick={() => startTransition(() => setVerTodas((x) => !x))}>
               {verTodas ? 'Ocultar lista' : `Ver todas (${visibles.length})`}
             </button>
           </div>
-          {verTodas && <Cuadricula lista={visibles} onAbrir={(p) => setFicha(p.id)} />}
+          {verTodas && <Cuadricula lista={visibles} onAbrir={(p) => abrirFicha(p.id)} />}
         </>
       )}
 
