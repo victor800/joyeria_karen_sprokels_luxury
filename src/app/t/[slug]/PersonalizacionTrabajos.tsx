@@ -8,7 +8,7 @@ import PasosPersonalizado, { type Paso } from './PasosPersonalizado';
 const ic = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
 
 const TIPOS = ['Anillo', 'Collar', 'Aretes', 'Pulsera', 'Dije', 'Otro'];
-const QUILATES = ['14K', '18K', '24K'];
+const QUILATES = ['18K', '24K'];
 
 const PASOS_DATOS = [
   { t: 'Cuéntanos tu idea', d: 'Describe la joya o envíanos una foto de referencia.', i: <path d="M4 5h16v11H8l-4 4z" /> },
