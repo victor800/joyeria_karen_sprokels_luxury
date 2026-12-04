@@ -75,7 +75,7 @@ const MARCA = "Karen Sprockel's";
 /** Foto de terciopelo que está en /public (hero, bento, taller, vitrina y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
 const FOTO_TERCIOPELO = '/terciopelo2.webp';
 /** HERO (web y celular): video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
-const HERO_VIDEO = '/hero-joya.mp4';
+const HERO_VIDEO = '/n30.mp4';
 /** Video SOLO para celular, con el terciopelo ya incluido dentro del video (sin mezcla en vivo = fluido).
     Déjalo '' mientras no exista el archivo en /public. */
 const HERO_VIDEO_MOVIL = '';
