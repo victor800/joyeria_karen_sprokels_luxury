@@ -1,7 +1,9 @@
 // 📁 RUTA: src/app/dashboard/layout.tsx   (REEMPLAZA TODO EL ARCHIVO)
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { Inter, Playfair_Display } from 'next/font/google';
 import { MARCA } from '@/lib/marca';
+import { sesionAutorizada } from '@/lib/sesion';
 import Sidebar from '@/components/dashboard/Sidebar';
 import Reloj from '@/components/dashboard/Reloj';
 import TablasMovil from '@/components/dashboard/TablasMovil';
@@ -21,7 +23,11 @@ const serif = Playfair_Display({
 
 export const metadata: Metadata = { title: `Panel · ${MARCA.nombre}` };
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // Sin sesión, o con el correo desactivado/eliminado → de vuelta al login
+  const sesion = await sesionAutorizada();
+  if (!sesion) redirect('/login');
+
   return (
     <div className={`dash ${sans.variable} ${serif.variable}`}>
       <Sidebar />

@@ -1,9 +1,11 @@
 // 📁 RUTA: src/app/api/auth/session/route.ts   (REEMPLAZA TODO EL ARCHIVO)
-// Recibe el token de Firebase (correo/clave, Google o Apple), verifica que el correo esté en ADMIN_EMAILS
-// y crea la cookie de sesión del panel. DELETE = cerrar sesión.
+// Recibe el token de Firebase (correo/clave, Google o Apple), verifica que el correo esté autorizado
+// (variable ADMIN_EMAILS de Vercel O correo con estado TRUE en la hoja Configuración) y crea la cookie de sesión.
+// DELETE = cerrar sesión.
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebase/admin';
-import { SESSION_COOKIE, esAdminEmail } from '@/lib/auth';
+import { SESSION_COOKIE } from '@/lib/auth';
+import { correoAutorizado, registrarAcceso } from '@/lib/usuarios';
 
 export const runtime = 'nodejs';
 
@@ -21,10 +23,18 @@ export async function POST(req: NextRequest) {
     if (Date.now() / 1000 - decoded.auth_time > 5 * 60)
       return NextResponse.json({ error: 'Vuelva a iniciar sesión.' }, { status: 401 });
 
-    if (!esAdminEmail(decoded.email))
-      return NextResponse.json({ error: 'Este correo no tiene acceso al panel.' }, { status: 403 });
+    const email = (decoded.email ?? '').toLowerCase();
+    const acceso = await correoAutorizado(email);
+
+    // Los correos de la hoja exigen correo verificado (con Google siempre lo está); los de Vercel funcionan como antes
+    if (!acceso.ok || (acceso.origen === 'hoja' && !decoded.email_verified))
+      return NextResponse.json({ error: 'Este correo no tiene acceso al panel. Pida al administrador que lo autorice.' }, { status: 403 });
 
     const cookie = await adminAuth.createSessionCookie(idToken, { expiresIn: CATORCE_DIAS * 1000 });
+
+    // Guarda la fecha del último acceso (no falla el login si la hoja no responde)
+    if (acceso.origen === 'hoja') await registrarAcceso(email);
+
     const res = NextResponse.json({ ok: true, redirect: '/dashboard' });
     res.cookies.set(SESSION_COOKIE, cookie, {
       httpOnly: true,

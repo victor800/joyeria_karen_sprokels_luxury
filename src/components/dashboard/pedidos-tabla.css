@@ -194,9 +194,12 @@
   .pt-tabla td > div, .pt-tabla td > span { text-align: right; }
   .pt-tabla td[data-label]::before { content: attr(data-label); color: var(--pt-sec); font-size: 12px; text-align: left; flex-shrink: 0; padding-top: 2px; }
   .pt-tabla td.pt-celda-acc { display: block; padding: 10px 14px 6px; border-top: 1px solid var(--pt-borde); margin-top: 6px; }
-  .pt-fila-acc { display: grid; grid-template-columns: 1fr 44px 44px 44px; gap: 8px; width: 100%; }
-  .pt-fila-acc .pt-ico { width: 100%; height: 44px; }
-  .pt-fila-acc .pt-ver { height: 44px; }
+
+  /* Ver y Ticket se reparten el espacio; los 3 iconos quedan de 44 px (sirve con o sin botón Ticket) */
+  .pt-fila-acc { display: flex; gap: 8px; width: 100%; }
+  .pt-fila-acc .pt-ico { flex: 0 0 44px; width: 44px; height: 44px; }
+  .pt-fila-acc .pt-ver { flex: 1 1 0; width: auto; height: 44px; }
+
   .pt-vacio { display: block !important; }
   .pt-vacio td, td.pt-vacio { display: block; text-align: center; }
 
@@ -215,3 +218,53 @@
 @keyframes pt-hoja { from { transform: translateY(100%); } }
 
 .pt-ver { width: auto; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; }
+
+/* ═════════════════════════════════════════════
+   TICKET DEL PEDIDO (recibo tipo rollo, solo en pedidos entregados)
+   ═════════════════════════════════════════════ */
+.tk-fondo { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 16px; background: rgba(8, 12, 10, .74); }
+.tk-caja { width: min(100%, 380px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: #1b1f1d; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
+.tk-barra { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 12px 18px; color: #f4efdc; font-size: 14px; }
+.tk-cerrar { width: 34px; height: 34px; padding: 0 0 3px; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; color: #fff; background: transparent; border: 1px solid rgba(255, 255, 255, .25); }
+.tk-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 18px 16px; }
+.tk-hoja { width: 100%; max-width: 320px; margin: 0 auto; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .45)); }
+
+/* Papel */
+.tk-papel { padding: 22px 20px 24px; border-radius: 2px; background: #fff; color: #111; font-family: 'Courier New', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5; }
+.tk-nom { margin: 0 0 4px; text-align: center; font: 700 15px/1.25 'Courier New', ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: #111; }
+.tk-c { margin: 0; text-align: center; }
+.tk-peq { font-size: 11px; color: #333; }
+.tk-url { overflow-wrap: anywhere; }
+.tk-barras { display: block; width: 100%; height: 38px; margin: 12px 0 2px; }
+.tk-ast { margin: 10px 0; overflow: hidden; white-space: nowrap; text-align: center; letter-spacing: .1em; color: #111; }
+.tk-ast::before { content: "************************************************"; }
+.tk-tit { margin: 4px 0; text-align: center; font-weight: 700; font-size: 14px; letter-spacing: .14em; }
+.tk-gui { margin: 10px 0 6px; border-top: 1px dashed #111; }
+.tk-sec { margin: 0 0 2px; font-weight: 700; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.tk-f { display: flex; justify-content: space-between; gap: 12px; }
+.tk-f span:last-child { text-align: right; overflow-wrap: anywhere; }
+.tk-art { margin: 0; padding: 0; list-style: none; }
+.tk-tot { display: flex; justify-content: space-between; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #111; font-weight: 700; font-size: 14px; }
+.tk-qr { display: block; width: 124px; height: 124px; margin: 8px auto 6px; image-rendering: pixelated; }
+.tk-gr { margin: 10px 0 0; text-align: center; font-weight: 700; letter-spacing: .12em; }
+
+/* Botones del ticket */
+.tk-acc { display: flex; gap: 8px; padding: 0 18px 16px; }
+.tk-btn { flex: 1; min-height: 44px; border-radius: 10px; cursor: pointer; font: inherit; font-weight: 600; font-size: 13px; color: #f0d680; background: transparent; border: 1px solid rgba(224, 183, 63, .7); }
+.tk-btn.solid { color: #1a1405; border-color: transparent; background: linear-gradient(135deg, #f3d77a, #e0b73f 55%, #b08d3c); }
+.tk-btn:focus-visible, .tk-cerrar:focus-visible { outline: 2px solid #f3d77a; outline-offset: 2px; }
+
+/* Impresión: solo sale el ticket, en rollo de 80 mm */
+@media print {
+  @page { size: 80mm auto; margin: 0; }
+  html, body { overflow: visible !important; height: auto !important; background: #fff !important; }
+  body * { visibility: hidden !important; }
+  .tk-hoja, .tk-hoja * { visibility: visible !important; }
+  .tk-fondo { position: absolute !important; inset: auto !important; left: 0; top: 0; display: block; padding: 0 !important; background: none !important; }
+  .tk-caja { display: block; width: 80mm; max-height: none; overflow: visible; background: none; box-shadow: none; }
+  .tk-scroll { overflow: visible !important; padding: 0 !important; }
+  .tk-hoja { max-width: none; margin: 0; filter: none; }
+  .tk-papel { padding: 4mm 5mm; }
+  .tk-barra, .tk-acc { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

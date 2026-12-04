@@ -1,6 +1,6 @@
 // 📁 RUTA: src/app/t/[slug]/TallerSeccion.tsx   (REEMPLAZA TODO EL ARCHIVO)
-// Diseño: foto de terciopelo de fondo + díptico (imagen del anillo y video del oro) sin marco grueso.
-// Requiere en la carpeta public: taller-anillo.webp, taller-oro.mp4, taller-oro-poster.webp, terciopelo2.webp y logo-jks.webp.
+// Diseño: VIDEO de fondo a todo el ancho (web y celular) + imagen del anillo al frente, junto al título.
+// Requiere en public: taller-anillo.webp, taller-oro.mp4, taller-oro-poster.webp, terciopelo2.webp y logo-jks.webp.
 import VideoPerezoso from './VideoPerezoso';
 
 const LOGO = '/logo-jks.webp';
@@ -8,6 +8,7 @@ const FONDO = '/terciopelo2.webp';
 const IMAGEN = '/taller-anillo.webp';
 const VIDEO = '/taller-oro.mp4';
 const POSTER = '/taller-oro-poster.webp';
+const LUGAR = 'San Andresito Principal · Local 310';
 
 /** Edita aquí los textos del taller */
 const SERVICIOS = [
@@ -19,45 +20,44 @@ const SERVICIOS = [
 
 type Props = { wa: string; marca: string; direccion?: string; horario?: string };
 
-export default function TallerSeccion({ wa, marca, direccion, horario }: Props) {
-  const mapa = direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}` : '';
+export default function TallerSeccion({ wa, marca, horario }: Props) {
   const msg = (t: string) => (wa === '#' ? '#' : `${wa}${wa.includes('?') ? '&' : '?'}text=${encodeURIComponent(t)}`);
 
   return (
     <section id="taller" className="tl" aria-label="Taller de joyería">
       <style>{`
-        .tl { position: relative; overflow: hidden; color: #f4efdc;
-          background:
-            linear-gradient(90deg, rgba(3,14,9,.88) 0%, rgba(3,14,9,.62) 46%, rgba(3,14,9,.30) 100%),
-            url('${FONDO}') center / cover no-repeat, #0a2f20; }
-        .tl::before, .tl::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(243,215,122,.7), transparent); }
+        .tl { position: relative; isolation: isolate; overflow: hidden; color: #f4efdc; background: url('${FONDO}') center / cover no-repeat, #0a2f20; }
+        .tl::before, .tl::after { content: ""; position: absolute; left: 0; right: 0; z-index: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(243,215,122,.7), transparent); }
         .tl::before { top: 0; } .tl::after { bottom: 0; }
-        .tl-in { max-width: 1320px; margin: 0 auto; padding: 56px 40px; }
 
-        .tl-hero { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: clamp(32px, 5vw, 76px); align-items: center; }
+        /* VIDEO DE FONDO: cubre toda la sección (se recorta con object-fit, igual en web y celular) */
+        .tl-bg { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: #05120c; pointer-events: none; }
+        .tl-bg > *, .tl-bg video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+        /* Velo: oscuro a la izquierda (texto) y más claro a la derecha (se ve el oro) */
+        .tl-vel { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+          background:
+            linear-gradient(90deg, rgba(3,14,9,.90) 0%, rgba(3,14,9,.64) 42%, rgba(3,14,9,.32) 100%),
+            linear-gradient(180deg, rgba(3,14,9,.50) 0%, transparent 22%, transparent 74%, rgba(3,14,9,.72) 100%); }
+
+        .tl-in { position: relative; max-width: 1320px; margin: 0 auto; padding: 64px 40px 56px; }
+        .tl-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: clamp(32px, 5vw, 76px); align-items: center; }
         .tl-logo { display: block; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; margin-bottom: 26px; box-shadow: 0 14px 30px rgba(0,0,0,.5); }
         .tl-tag { display: flex; align-items: center; gap: 12px; font-size: 11px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; color: #e0b73f; }
         .tl-tag::before { content: ""; width: 34px; height: 1px; background: currentColor; }
-        #taller h2.tl-h { margin: 18px 0 0; font-family: var(--serif), Georgia, serif; font-weight: 400; font-size: clamp(34px, 4vw, 58px); line-height: 1.06; letter-spacing: .01em; color: #fbf6e6; }
+        #taller h2.tl-h { margin: 18px 0 0; font-family: var(--serif), Georgia, serif; font-weight: 400; font-size: clamp(34px, 4vw, 58px); line-height: 1.06; letter-spacing: .01em; color: #fbf6e6; text-shadow: 0 4px 24px rgba(0,0,0,.6); }
         .tl-h em { display: block; font-style: italic; color: #f0d680; }
-        #taller p.tl-txt { margin: 22px 0 0; max-width: 40ch; font-size: 15.5px; line-height: 1.75; color: #d6dfd9; }
+        #taller p.tl-txt { margin: 22px 0 0; max-width: 40ch; font-size: 15.5px; line-height: 1.75; color: #e3ebe5; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
         .tl-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 
-        /* ── Díptico: dos piezas escalonadas, solo un filo de oro ── */
-        .tl-media { display: grid; grid-template-columns: minmax(0, 1.185fr) minmax(0, 1fr); gap: clamp(12px, 1.6vw, 22px); align-items: start;
-          width: min(100%, max(460px, calc((100svh - 170px) * 1.22))); justify-self: end; }
-        .tl-pz { margin: 0; min-width: 0; }
-        .tl-pz:nth-child(2) { margin-top: 48px; }
-        .tl-foto { position: relative; overflow: hidden; border-radius: 6px; background: #05120c; box-shadow: 0 34px 60px -18px rgba(0,0,0,.75); }
-        .tl-foto::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(243,215,122,.38); }
-        .tl-foto img, .tl-foto video { display: block; width: 100%; height: 100%; object-fit: cover; }
-        .tl-foto > * { width: 100%; height: 100%; }
-        .tl-img { aspect-ratio: 2 / 3; }
-        .tl-img img { transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
-        .tl-vid { aspect-ratio: 9 / 16; }
-        .tl-pz figcaption { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-family: var(--serif), Georgia, serif; font-style: italic; font-size: 17px; color: #ece3c6; }
-        .tl-pz figcaption::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(224,183,63,.6), transparent); }
-        @media (hover: hover) { .tl-img:hover img { transform: scale(1.05); } }
+        /* IMAGEN AL FRENTE: tarjeta con filo de oro y un marco desfasado detrás */
+        .tl-anillo { position: relative; margin: 0; justify-self: end; width: min(100%, 400px, max(240px, calc((100svh - 220px) * .667))); transform: rotate(1.6deg); transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+        .tl-anillo::before { content: ""; position: absolute; inset: 14px -14px -14px 14px; border: 1px solid rgba(243,215,122,.6); border-radius: 8px; pointer-events: none; }
+        .tl-foto { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #05120c; box-shadow: 0 40px 70px -16px rgba(0,0,0,.85); }
+        .tl-foto::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(243,215,122,.55); }
+        .tl-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .tl-anillo figcaption { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-family: var(--serif), Georgia, serif; font-style: italic; font-size: 17px; color: #ece3c6; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+        .tl-anillo figcaption::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(224,183,63,.7), transparent); }
+        @media (hover: hover) { .tl-anillo:hover { transform: rotate(0deg) translateY(-4px); } }
 
         /* ── Servicios (plegados) ── */
         .tl-mas { margin-top: 44px; border-top: 1px solid rgba(224,183,63,.3); border-bottom: 1px solid rgba(224,183,63,.3); }
@@ -69,29 +69,43 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
         .tl-serv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding: 22px 0 30px; }
         .tl-s { padding-left: 16px; border-left: 1px solid rgba(224,183,63,.55); }
         .tl-s h4 { margin: 0 0 8px; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 21px; color: #f0d680; }
-        #taller .tl-s p { margin: 0; font-size: 14px; line-height: 1.65; color: #cdd8d1; }
+        #taller .tl-s p { margin: 0; font-size: 14px; line-height: 1.65; color: #d6dfd9; }
 
         /* ── Ventas físicas ── */
         .tl-fis { display: flex; gap: 22px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 30px; }
         .tl-fis h4 { margin: 0 0 4px; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 26px; color: #fbf6e6; }
-        #taller .tl-fis p { margin: 2px 0; font-size: 14px; color: #cdd8d1; }
+        #taller .tl-fis p { margin: 2px 0; font-size: 14px; color: #d6dfd9; }
         .tl-fis .tl-cta { margin-top: 0; }
+        /* Dirección: enlace al mapa de más abajo (no se repite el texto de la dirección) */
+        .tl-lugar { display: inline-block; margin: 2px 0; font-size: 14px; font-weight: 600; color: #f3d77a !important; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(243,215,122,.55); }
+        .tl-lugar:hover { text-decoration-color: #f3d77a; }
 
         @media (max-width: 900px) {
-          .tl { background: linear-gradient(180deg, rgba(3,14,9,.82), rgba(3,14,9,.55)), url('${FONDO}') center / cover no-repeat, #0a2f20; }
-          .tl-in { padding: 36px 18px 40px; }
-          .tl-hero { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+          .tl-vel { background: linear-gradient(180deg, rgba(3,14,9,.78) 0%, rgba(3,14,9,.55) 40%, rgba(3,14,9,.7) 100%); }
+          .tl-bg > *, .tl-bg video { object-position: 50% 50%; }
+          .tl-in { padding: 40px 18px 40px; }
+          .tl-hero { grid-template-columns: minmax(0, 1fr); gap: 34px; }
           .tl-logo { width: 68px; height: 68px; margin-bottom: 18px; }
           .tl-cta .mw-btn { flex: 1 1 140px; min-height: 48px; padding-left: 14px; padding-right: 14px; }
-          .tl-media { width: 100%; max-width: 560px; justify-self: center; gap: 10px; }
-          .tl-pz:nth-child(2) { margin-top: 28px; }
-          .tl-pz figcaption { font-size: 14px; gap: 8px; margin-top: 10px; }
+          .tl-anillo { justify-self: center; width: min(78%, 320px); transform: none; }
+          .tl-anillo::before { inset: 10px -10px -10px 10px; }
           .tl-mas { margin-top: 30px; }
           .tl-serv { grid-template-columns: minmax(0, 1fr); gap: 18px; }
           .tl-fis .tl-cta, .tl-fis .mw-btn { width: 100%; flex: none; }
         }
-        @media (prefers-reduced-motion: reduce) { .tl-img img { transition: none; } }
+        /* Movimiento reducido: sin video, solo la imagen de portada */
+        @media (prefers-reduced-motion: reduce) {
+          .tl { background: url('${POSTER}') center / cover no-repeat, #0a2f20; }
+          .tl-bg { display: none; }
+          .tl-anillo { transition: none; }
+        }
       `}</style>
+
+      {/* Video de fondo + velo */}
+      <div className="tl-bg" aria-hidden>
+        <VideoPerezoso src={VIDEO} poster={POSTER} label="Del oro fundido a la cadena terminada" />
+      </div>
+      <div className="tl-vel" aria-hidden />
 
       <div className="tl-in">
         <div className="tl-hero">
@@ -107,21 +121,13 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
             </div>
           </div>
 
-          <div className="tl-media">
-            <figure className="tl-pz">
-              <div className="tl-foto tl-img">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={IMAGEN} alt="Joyeros en miniatura elaborando un anillo de oro con diamante" width={736} height={1104} loading="lazy" decoding="async" />
-              </div>
-              <figcaption>Hecho a mano</figcaption>
-            </figure>
-            <figure className="tl-pz">
-              <div className="tl-foto tl-vid">
-                <VideoPerezoso src={VIDEO} poster={POSTER} label="Del oro fundido a la cadena terminada" />
-              </div>
-              <figcaption>Del oro fundido</figcaption>
-            </figure>
-          </div>
+          <figure className="tl-anillo">
+            <div className="tl-foto">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={IMAGEN} alt="Joyeros en miniatura elaborando un anillo de oro con diamante" width={736} height={1104} loading="lazy" decoding="async" />
+            </div>
+            <figcaption>Hecho a mano</figcaption>
+          </figure>
         </div>
 
         <details className="tl-mas">
@@ -137,13 +143,13 @@ export default function TallerSeccion({ wa, marca, direccion, horario }: Props) 
           <div>
             <h4>Ventas físicas</h4>
             <p>Ven a ver las piezas en persona y te asesoramos en el momento.</p>
-            {direccion && <p>{direccion}</p>}
+            <a className="tl-lugar" href="#mapa-local">{LUGAR}</a>
             {horario && <p>{horario}</p>}
           </div>
           <div className="tl-cta">
-            {/* Estos botones abren CotizacionModal (escucha cualquier [data-cotizar]) */}
+            {/* Este botón abre CotizacionModal (escucha cualquier [data-cotizar]) */}
             <button type="button" className="mw-btn" data-cotizar="reparacion">Cotizar reparación</button>
-            {mapa && <a className="mw-btn" href={mapa} target="_blank" rel="noopener noreferrer">Cómo llegar</a>}
+            <a className="mw-btn" href="#mapa-local">Ver en el mapa</a>
           </div>
         </div>
       </div>

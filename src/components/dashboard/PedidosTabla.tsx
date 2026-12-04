@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Cel } from '@/lib/datos-dashboard';
 import type { Campo } from '@/lib/campos';
+import TicketPedido, { type DatosTienda, type DatosTicket } from './TicketPedido'; // ⟵ TICKET
 import './pedidos-tabla.css';
 
 type Resultado = { ok: boolean; error?: string };
@@ -18,6 +19,8 @@ type Props = {
   nombreJoyeria?: string;
   /** Teléfono de cada domiciliario, con el nombre normalizado (minúsculas, sin tildes) como clave */
   telefonosDomi?: Record<string, string>;
+  /** Datos de la tienda y QR para el ticket */  // ⟵ TICKET
+  tienda?: DatosTienda;
   aviso?: string;
 };
 
@@ -39,6 +42,9 @@ const cop = (n: number) => `$ ${n.toLocaleString('es-CO')}`;
 const esEfectivo = (pago: string) => /efectivo|contra ?entrega/.test(norm(pago));
 const esPagado = (pago: string) => /^pag/.test(norm(pago)) || /pagado|cancelado/.test(norm(pago));
 const sinValor = (s: string) => !s || s === '-' || s === '—';
+
+/** Pedido ya entregado: es cuando se puede sacar el ticket */  // ⟵ TICKET
+const esEntregado = (f: Cel[]) => /entregad|complet/.test(norm(texto(f[C.estado])));
 
 /** Valor del pedido + domicilio, siempre */
 function cobro(f: Cel[]) {
@@ -106,6 +112,27 @@ function telWA(s: string) {
   return '';
 }
 
+/** Datos del cliente y del pedido para el ticket */  // ⟵ TICKET
+function datosTicket(f: Cel[]): DatosTicket {
+  const cb = cobro(f);
+  const dom = texto(f[C.domi]);
+  const limpia = (s: string) => (sinValor(s) ? '' : s);
+  return {
+    numero: texto(f[C.num]),
+    cliente: texto(f[C.cliente]),
+    telefono: limpia(texto(f[C.tel])),
+    direccion: limpia(texto(f[C.destino])),
+    articulos: listaPrendas(texto(f[C.prenda])),
+    valorPedido: cb.total,
+    valorDomicilio: cb.dom,
+    total: cb.aCobrar,
+    pago: texto(f[C.pago]),
+    estado: texto(f[C.estado]),
+    entrega: limpia(texto(f[C.entrega])),
+    domiciliario: !sinValor(dom) && norm(dom) !== 'sin asignar' ? dom : '',
+  };
+}
+
 /* ───────── Iconos ───────── */
 const IcoWA = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -123,8 +150,13 @@ const IcoBorrar = () => (
     <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
   </svg>
 );
+const IcoTicket = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M5 3h14v18l-2.5-1.8L14 21l-2-1.8L10 21l-2.5-1.8L5 21zM9 8h6M9 12h6M9 16h3" />
+  </svg>
+);
 
-export default function PedidosTabla({ filas, campos, onCrear, onEditar, onEliminar, nombreJoyeria, telefonosDomi = {}, aviso }: Props) {
+export default function PedidosTabla({ filas, campos, onCrear, onEditar, onEliminar, nombreJoyeria, telefonosDomi = {}, tienda, aviso }: Props) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [estado, setEstado] = useState('todos');
@@ -139,17 +171,18 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
   const [hoy, setHoy] = useState(hoyBogota);
   const [verTodos, setVerTodos] = useState(false);
 
-  // Modales: detalle (por número de pedido), formulario (crear/editar) y confirmación de borrado
+  // Modales: detalle (por número de pedido), formulario (crear/editar), confirmación de borrado y ticket
   const [detalle, setDetalle] = useState<string | null>(null);
   const [form, setForm] = useState<{ modo: 'crear' } | { modo: 'editar'; num: string } | null>(null);
   const [borrar, setBorrar] = useState<string | null>(null);
+  const [ticket, setTicket] = useState<string | null>(null); // ⟵ TICKET
 
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const [ahora, setAhora] = useState<Date | null>(null);
   const [refrescando, setRefrescando] = useState(false);
 
-  const hayModal = !!(detalle || form || borrar);
+  const hayModal = !!(detalle || form || borrar || ticket); // ⟵ TICKET
   const buscar = (num: string | null) => (num ? filas.find((f) => texto(f[C.num]) === num) : undefined);
 
   useEffect(() => {
@@ -180,7 +213,8 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
     if (!hayModal) return;
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || guardando) return;
-      if (borrar) setBorrar(null);
+      if (ticket) setTicket(null);          // ⟵ TICKET: el ticket va encima de todo
+      else if (borrar) setBorrar(null);
       else if (form) setForm(null);
       else setDetalle(null);
     };
@@ -191,7 +225,7 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
       window.removeEventListener('keydown', esc);
       document.body.style.overflow = prev;
     };
-  }, [hayModal, borrar, form, guardando]);
+  }, [hayModal, ticket, borrar, form, guardando]);
 
   const telDomi = (nombre: string) => telefonosDomi[norm(nombre)] ?? '';
 
@@ -393,6 +427,7 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
   const filaDetalle = buscar(detalle);
   const filaEditar = form?.modo === 'editar' ? buscar(form.num) : undefined;
   const filaBorrar = buscar(borrar);
+  const filaTicket = buscar(ticket); // ⟵ TICKET
   const valores = filaEditar ? valoresForm(filaEditar) : {};
 
   function abrirCrear() {
@@ -584,6 +619,18 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
                         <button type="button" className="pt-ico pt-ver" onClick={() => setDetalle(texto(f[C.num]))}>
                           Ver
                         </button>
+                        {/* ⟵ TICKET: solo cuando el pedido ya fue entregado */}
+                        {esEntregado(f) && (
+                          <button
+                            type="button"
+                            className="pt-ico pt-ver"
+                            onClick={() => setTicket(texto(f[C.num]))}
+                            aria-label={`Ticket del pedido ${texto(f[C.num])}`}
+                            title="Ticket del pedido"
+                          >
+                            Ticket
+                          </button>
+                        )}
                         <a
                           className={`pt-ico wa${telWA(tel) ? '' : ' sin'}`}
                           href={linkWhatsApp(f)}
@@ -708,6 +755,10 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
               </div>
 
               <div className="pt-modal-pie">
+                {/* ⟵ TICKET: también desde el detalle, si ya está entregado */}
+                {esEntregado(f) && (
+                  <button type="button" className="pt-btn dorado" onClick={() => setTicket(texto(f[C.num]))}><IcoTicket /> Ticket</button>
+                )}
                 <a className="pt-btn verde" href={linkWhatsApp(f)} target="_blank" rel="noopener noreferrer">
                   <IcoWA /> Avisar por WhatsApp
                 </a>
@@ -808,6 +859,9 @@ export default function PedidosTabla({ filas, campos, onCrear, onEditar, onElimi
           </div>
         </div>
       )}
+
+      {/* ───────── Ticket del pedido (va al final para quedar encima de todo) ───────── */}
+      {filaTicket && <TicketPedido ticket={datosTicket(filaTicket)} tienda={tienda} onCerrar={() => setTicket(null)} />}
     </main>
   );
 }

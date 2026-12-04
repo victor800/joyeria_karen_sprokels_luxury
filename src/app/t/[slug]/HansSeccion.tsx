@@ -1020,6 +1020,19 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
           .hn .hn-txt .hn-tag, .hn .hn-txt .hn-h, .hn .hn-txt .hn-p, .hn .hn-firma span, .hn .hn-firma b { color: #0b4a30 !important; text-shadow: none; }
           .hn .hn-firma span { font-weight: 700; }
           @media (max-width: 760px) { .hn-firma { padding: 10px 14px; } }
+
+                    /* ══ Rueda: disco claro y letras VERDES (legibles en web y celular) ══ */
+          .hn .hw-disco-fondo { fill: #f1f6ee; fill-opacity: .97; }
+          .hn .hw-aro { stroke: rgba(176,141,60,.85); }
+          .hn .hw-aro.puntos { stroke: rgba(176,141,60,.95); }
+          .hn .hw-raya { background: linear-gradient(90deg, transparent, #b08d3c, transparent); }
+          .hn .hw-disco > small { color: #0b4a30; font-weight: 600; }
+          .hn .hw-cats { scrollbar-color: rgba(11,74,48,.4) transparent; }
+          .hn .hw-cats button { color: #0b4a30; font-weight: 500; }
+          .hn .hw-cats button sup { color: #3f7a5c; }
+          .hn .hw-cats button:hover { color: #052e1d; }
+          .hn .hw-cats button[aria-pressed="true"] { color: #0b4a30; font-weight: 700; }
+          .hn .hw-cats button[aria-pressed="true"]::after { height: 2px; background: #b08d3c; }
         `}</style>
 
         <div className="hn-in">
