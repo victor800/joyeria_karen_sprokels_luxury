@@ -1014,6 +1014,12 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             .hn-p, .hn-desc, .hw-pista { display: none; }
             .hw { width: min(100%, max(340px, calc((100svh - 50px) * .769))); }
           }
+
+          /* ══ Nombre junto al logo: letra VERDE sobre placa marfil, se lee sobre cualquier fondo ══ */
+          .hn-txt, .hn-firma { padding: 14px 18px; border-radius: 16px; background: #fbf8ec; border: 1px solid rgba(176,141,60,.65); box-shadow: 0 14px 30px rgba(0,0,0,.28); }
+          .hn .hn-txt .hn-tag, .hn .hn-txt .hn-h, .hn .hn-txt .hn-p, .hn .hn-firma span, .hn .hn-firma b { color: #0b4a30 !important; text-shadow: none; }
+          .hn .hn-firma span { font-weight: 700; }
+          @media (max-width: 760px) { .hn-firma { padding: 10px 14px; } }
         `}</style>
 
         <div className="hn-in">

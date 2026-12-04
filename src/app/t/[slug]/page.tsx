@@ -39,6 +39,7 @@ import MenuInferior from './MenuInferior';
 import MenuLogo from './MenuLogo';
 import WhatsAppFlotante from './WhatsAppFlotante';
 import HansSeccion from './HansSeccion';
+import UbicacionSeccion from './UbicacionSeccion';
 import { estadoPromo, type Promocion } from '@/types/promocion';
 import { rutaFoto } from '@/lib/foto-url';
 import ColeccionesRueda, { type CatRueda } from './ColeccionesRueda';
@@ -1413,6 +1414,9 @@ export default async function TiendaPublica({ params }: Params) {
           </div>
         </section>
       </Colapsa>
+
+      {/* ───── Mapa con la gema ───── */}
+      <UbicacionSeccion nombre={nombre} direccion={f.direccion} horario={f.horario} wa={wa} />
 
       {/* ───── Pie (FOTO terciopelo de /public como fondo) ───── */}
       <footer className="mw-pie" id="contacto">
