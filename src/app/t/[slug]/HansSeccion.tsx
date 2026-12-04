@@ -372,7 +372,7 @@ function Disco({ lista, cats, cat, setCat, conteo, quieto, liked, onLike, onVer,
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="hw-logo" src={LOGO_HANS} alt="Hans" />
             <span className="hw-raya" aria-hidden />
-            <small>Joyería</small>
+            <small>Manillas</small>
             <span className="hw-raya" aria-hidden />
             <ul className="hw-cats" aria-label="Tipos de pieza">
               {etiquetas.map((c) => (
@@ -933,17 +933,24 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
             .hw-img { transition: none; }
           }
 
-          .hn-mini { display: none; }
+          .hn-mini, .hn-firma { display: none; }
           /* ══ CELULAR: solo rueda + resumen; los detalles van en la ventana ══ */
           @media (max-width: 760px) {
             .hn { padding: 16px 12px 26px; content-visibility: auto; contain-intrinsic-size: auto 700px; }
             .hn-in { row-gap: 10px; }
             .hn-txt, .hn-foco, .hw-pista { display: none; }
-            /* la rueda se ajusta al alto de la pantalla para que el resumen se vea sin bajar */
-            .hw { grid-row: 1; width: min(100%, max(280px, calc((100svh - 330px) * .769))); }
-            .hw-escena { width: 100%; margin: 0; box-shadow: none; }
+            .hn-firma { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(243,215,122,.35); }
+            .hn-firma img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+            .hn-firma span { display: block; font-size: 10px; letter-spacing: .24em; text-transform: uppercase; color: var(--o2); }
+            .hn-firma b { display: block; font-family: var(--serif), Georgia, serif; font-weight: 500; font-size: 25px; line-height: 1.15; color: #fff4c7; }
+            /* la rueda va sin cuadro y pegada al borde derecho: las piezas se ven más grandes */
+            .hw { grid-column: 1; grid-row: 2; justify-self: end; max-width: none; width: calc(100% + 12px); margin-right: -12px; }
+            .hw-escena { width: 100%; margin: 0; border: 0; border-radius: 22px 0 0 22px; background: none; box-shadow: none; }
+            .hw-disco-fondo { fill: rgba(4,22,14,.9); }
+            .hw-aro { stroke: rgba(243,215,122,.75); }
+            .hw-sombra { fill-opacity: .6; }
             .hw-img { transition: none; }
-            .hn-mini { display: grid; gap: 10px; grid-column: 1; grid-row: 2; width: 100%; padding: 12px; border-radius: 18px; text-align: center; border: 1px solid rgba(243,215,122,.45); background: rgba(4,22,14,.92); }
+            .hn-mini { display: grid; gap: 10px; grid-column: 1; grid-row: 3; width: 100%; padding: 12px; border-radius: 18px; text-align: center; border: 1px solid rgba(243,215,122,.45); background: rgba(4,22,14,.92); }
             .hn-mini-fila { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; gap: 8px; }
             .hn-mini-txt { display: grid; gap: 3px; justify-items: center; min-width: 0; }
             .hn-mini small { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--o2); }
@@ -1010,12 +1017,18 @@ export default function HansSeccion({ items, wa, zonas = [], domicilio = 0 }: { 
         `}</style>
 
         <div className="hn-in">
+          {/* Celular: firma que une las dos marcas en una sola casa */}
+          <div className="hn-firma">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-jks.webp" alt="" width={44} height={44} loading="lazy" decoding="async" />
+            <div><span>Karen Sprockel&apos;s presenta</span><b>Manillas Hans</b></div>
+          </div>
           <div className="hn-txt">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="hn-logo" src={LOGO_HANS} alt="Joyería Hans" />
-            <span className="hn-tag">Mayor y menudeo</span>
-            <h2 className="hn-h">Joyería Hans</h2>
-            <p className="hn-p">Pulseras y joyas para llevar una pieza o surtir tu negocio. Compra al detal o al por mayor.</p>
+            <span className="hn-tag">Karen Sprockel&apos;s presenta</span>
+            <h2 className="hn-h">Manillas Hans</h2>
+            <p className="hn-p">La línea de manillas de nuestra casa, con detalles que brillan. Llévalas por unidad o al por mayor.</p>
             <div className="hn-cta">
               {wa !== '#' && (
                 <a className="hh-b" href={enlace(wa, 'Hola, quiero información de Joyería Hans.')} target="_blank" rel="noopener noreferrer">WhatsApp</a>

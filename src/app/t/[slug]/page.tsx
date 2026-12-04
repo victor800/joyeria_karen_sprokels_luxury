@@ -1440,17 +1440,16 @@ export default async function TiendaPublica({ params }: Params) {
           </Pl>
           <Pl id="contacto" titulo="Contacto">
             <ul>
-              {[
-                { de: "Karen Sprockel's", tel: WA_JKS },
-                { de: "Karen Sprockel's", tel: WA_JKS_2 },
-                { de: 'Joyería Hans', tel: WA_HANS },
-              ].map((c) => (
-                <li key={c.tel}>
-                  <a href={waLink(c.tel)} target="_blank" rel="noopener noreferrer">
-                    {c.de}: {c.tel.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3')}
-                  </a>
-                </li>
-              ))}
+              <li>
+                Karen Sprockel&apos;s:{' '}
+                <a href={waLink(WA_JKS)} target="_blank" rel="noopener noreferrer" style={{ whiteSpace: 'nowrap' }}>322 539 0512</a>
+                {' - '}
+                <a href={waLink(WA_JKS_2)} target="_blank" rel="noopener noreferrer" style={{ whiteSpace: 'nowrap' }}>321 540 0151</a>
+              </li>
+              <li>
+                Manillas Hans:{' '}
+                <a href={waLink(WA_HANS)} target="_blank" rel="noopener noreferrer" style={{ whiteSpace: 'nowrap' }}>304 629 8269</a>
+              </li>
               {ig && <li><a href={instagramUrl(f.instagram)} target="_blank" rel="noopener noreferrer">{ig}</a></li>}
               {f.direccion && <li><Ic n="pin" s={13} /> {f.direccion}</li>}
             </ul>
