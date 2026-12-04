@@ -75,7 +75,7 @@ const MARCA = "Karen Sprockel's";
 /** Foto de terciopelo que está en /public (hero, bento, taller, vitrina y pie). OJO: el nombre debe coincidir EXACTO con el archivo. */
 const FOTO_TERCIOPELO = '/terciopelo2.webp';
 /** HERO (web y celular): video con fondo negro (mix-blend screen). Para usar la foto en su lugar, deja HERO_VIDEO = ''. */
-const HERO_VIDEO = '/exhibicion40-web.mp4';
+const HERO_VIDEO = '/hero-joya.mp4';
 /** Video SOLO para celular, con el terciopelo ya incluido dentro del video (sin mezcla en vivo = fluido).
     Déjalo '' mientras no exista el archivo en /public. */
 const HERO_VIDEO_MOVIL = '';
@@ -1148,6 +1148,33 @@ body { margin: 0; background: #030c08; }
   .mw-ben { contain-intrinsic-size: auto 300px; }
   .mw-marq { contain-intrinsic-size: auto 40px; }
 }
+
+  .mw-marq { contain-intrinsic-size: auto 40px; }
+}
+
+/* ───────── 18. HERO: busto dorado (hero-joya.mp4, fondo negro + mezcla screen) ───────── */
+/* Escritorio: apoyado abajo y centrado, delante de la palabra gigante y debajo de "Luxury" */
+.hx .hx-video {
+  top: auto; bottom: 0; left: 50%;
+  width: auto; height: 88%; aspect-ratio: 484 / 848;
+  transform: translateX(-50%);
+  object-fit: contain; object-position: 50% 100%;
+  -webkit-mask-image: none; mask-image: none;
+}
+/* Celular: más abajo del título, con la base difuminada para que no choque con el botón */
+@media (max-width: 860px) {
+  .hx { min-height: max(860px, 96svh); }
+  .hx .hx-video {
+    top: 140px; bottom: auto;
+    width: min(84vw, 380px); height: auto;
+    transform: translate3d(-50%, 0, 0);
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
+  }
+}
+
+
+
 `;
 
 /* ═══════════════════════════════════════════════
