@@ -2,21 +2,16 @@
 // Rápida: datos desde la caché (src/lib/tienda-datos.ts) en paralelo; página estática que se refresca cada 60 s.
 // DISEÑO: FOTO /terciopelo2.webp (carpeta public) como fondo del hero, de las colecciones (bento), de las promociones y del pie de página.
 // El TALLER (vinotinto) y la VITRINA usan la misma FOTO /terciopelo2.webp (componente FondoTela) con resplandor, haz de luz y viñeta.
-// NUEVO en esta versión:
-//   · Palabra gigante del hero y "Luxury" CENTRADAS (se quitó el desplazamiento a la derecha).
+// NUEVO en esta versión (HERO AJUSTADO, ver sección 19 de los estilos):
+//   · Hero más bajo y con menos zoom: el video ya no se ve recortado/gigante, se ve el busto completo.
+//   · WEB: el video va alineado a la DERECHA; "Karen Sprockel's" y "Luxury" van grandes, alineados a la IZQUIERDA, con relleno más sólido y
+//     contorno dorado más fino (se ven nítidos, ya no borrosos). Corona, botón y precio del oro también alineados a la izquierda.
+//   · MÓVIL: el título queda arriba centrado, y el video más pequeño va justo debajo (sin taparlo).
+//   · Se arregló un bloque duplicado al final de la sección 17 que rompía el CSS.
+// Lo anterior se mantiene:
 //   · DESTELLOS de diamante (componente <Destellos/>, lucide Gem + estrellitas CSS) en todas las secciones oscuras.
-//     Solo animan opacity/transform (no repintan) y en móvil se muestran la mitad.
-//   · RENDIMIENTO (INP): se quitaron los blur de fondo (backdrop-filter), los brillos animados con mix-blend + background-position,
-//     el brillo animado del texto dorado, el pulso de sombras y las animaciones que mueven `left`. Todo lo que queda anima transform/opacity.
-//     Además touch-action: manipulation en botones y enlaces (el toque responde sin esperar).
-//   · MONEDA de logos más pequeña (se ve más nítida) y sin el halo blanco (máscara más ajustada + halo con opacity suave).
-//   · La VITRINA ("Joyas que cuentan tu historia") es COLAPSABLE en móvil (componente Colapsa). En escritorio se ve igual.
-//   · Cabeceras colapsables del móvil (Guía de tallas, Vitrina): fondo esmeralda sutil, sin el grano blanco. Iconos con lucide.
-// OPTIMIZACIÓN MÓVIL + VITRINA:
-//   · Vitrina: logos más pequeños, sin aro blanco, y fondo sin sobre-brillo (se veía pixelado).
-//   · Video del hero sin filtros ni doble máscara; carga después del contenido (ver HeroVideo.tsx).
-//   · Fotos de terciopelo más livianas y sin destellos animados en celular.
-// MÓVIL FLUIDO: video a velocidad normal, texto del hero más arriba y menos efectos (sección 15 de los estilos).
+//   · RENDIMIENTO (INP): sin blur de fondo, sin brillos animados con mix-blend, todo anima transform/opacity. touch-action: manipulation.
+//   · MONEDA de logos y VITRINA colapsable en móvil (componente Colapsa).
 // Tipografía premium (Playfair Display para títulos, Jost para texto).
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -1149,11 +1144,8 @@ body { margin: 0; background: #030c08; }
   .mw-marq { contain-intrinsic-size: auto 40px; }
 }
 
-  .mw-marq { contain-intrinsic-size: auto 40px; }
-}
-
 /* ───────── 18. HERO: busto dorado (hero-joya.mp4, fondo negro + mezcla screen) ───────── */
-/* Escritorio: apoyado abajo y centrado, delante de la palabra gigante y debajo de "Luxury" */
+/* Base (se afina en la sección 19) */
 .hx .hx-video {
   top: auto; bottom: 0; left: 50%;
   width: auto; height: 88%; aspect-ratio: 484 / 848;
@@ -1161,19 +1153,62 @@ body { margin: 0; background: #030c08; }
   object-fit: contain; object-position: 50% 100%;
   -webkit-mask-image: none; mask-image: none;
 }
-/* Celular: más abajo del título, con la base difuminada para que no choque con el botón */
-@media (max-width: 860px) {
-  .hx { min-height: max(860px, 96svh); }
-  .hx .hx-video {
-    top: 140px; bottom: auto;
-    width: min(84vw, 380px); height: auto;
-    transform: translate3d(-50%, 0, 0);
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
-  }
+
+/* ───────── 19. HERO AJUSTADO: menos zoom, video a la derecha y título grande a la izquierda (web) ─────────
+   Va al final para ganar a las secciones 11c, 14, 15 y 18.
+   Si quieres moverlo tú: --fs = tamaño del título, --hx-pad = margen izquierdo, y "height" / "right" del video. */
+.hx { --fs: clamp(72px, 11vw, 200px); --hx-pad: clamp(24px, 6vw, 96px); }
+
+/* ── WEB / TABLET (861px+) ── */
+@media (min-width: 861px) {
+  .hx { min-height: min(84vh, 760px); }
+
+  /* Título: grande, a la izquierda y nítido (relleno más sólido + contorno dorado fino) */
+  .hx .hx-giant { left: var(--hx-pad); top: 48%; width: auto; text-align: left; transform: translateY(-50%);
+    font-size: var(--fs); line-height: .86; letter-spacing: -.02em; filter: drop-shadow(0 6px 22px rgba(0,0,0,.45)); }
+  .hx .hx-giant span { padding-right: .04em;
+    background: linear-gradient(180deg, rgba(214,250,228,.80) 0%, rgba(120,200,155,.48) 100%); -webkit-background-clip: text; background-clip: text;
+    color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px rgba(240,214,128,.72); }
+
+  /* "Luxury": justo debajo del título, alineado a la izquierda */
+  .hx .hx-lux { left: var(--hx-pad); right: auto; top: calc(48% + .86 * var(--fs) + clamp(10px, 1.4vw, 24px));
+    justify-content: flex-start; padding-left: 0; gap: clamp(14px, 1.6vw, 26px);
+    font-size: clamp(14px, 1.9vw, 34px); letter-spacing: .7em; }
+  .hx .hx-lux::before { display: none; }
+  .hx .hx-lux::after { width: clamp(40px, 6vw, 110px); }
+
+  /* Corona y leyenda también a la izquierda */
+  .hx .hx-corona { left: var(--hx-pad); right: auto; align-items: flex-start; }
+  .hx .hx-corona span { padding-left: 0; }
+  .hx .hx-corona span::before { display: none; }
+
+  /* Video: a la derecha, completo (sin recorte ni zoom) y apoyado abajo */
+  .hx .hx-video { top: auto; bottom: 0; left: auto; right: clamp(16px, 7vw, 130px);
+    width: auto; height: 92%; aspect-ratio: 484 / 848; transform: none;
+    object-fit: contain; object-position: 50% 100%; -webkit-mask-image: none; mask-image: none; }
+
+  /* Botón y precio del oro a la izquierda, debajo del título */
+  .hx .hx-pill { left: var(--hx-pad); bottom: 44px; }
+  .hx .hx-oro { left: calc(var(--hx-pad) + 236px); right: auto; bottom: 36px; }
+}
+@media (min-width: 861px) and (max-width: 1060px) {
+  .hx .hx-video { height: 80%; right: 3vw; }
 }
 
-
+/* ── CELULAR (hasta 860px): título arriba, centrado; video más pequeño justo debajo ── */
+@media (max-width: 860px) {
+  .hx { --fs: clamp(50px, 16vw, 110px); min-height: max(800px, 88svh); }
+  .hx .hx-corona { top: 20px; }
+  .hx .hx-giant { left: 50%; top: 74px; width: 100%; text-align: center; transform: translateX(-50%); font-size: var(--fs); line-height: .86; filter: none; }
+  .hx .hx-giant span { padding-right: .03em;
+    background: linear-gradient(180deg, rgba(214,250,228,.80) 0%, rgba(120,200,155,.50) 100%); -webkit-background-clip: text; background-clip: text;
+    color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1px rgba(240,214,128,.72); }
+  .hx .hx-lux { left: 0; right: 0; top: calc(74px + 1.72 * var(--fs) + 12px); justify-content: center; padding-left: .6em; }
+  /* Video más pequeño: empieza debajo de "Luxury" para no taparlo */
+  .hx .hx-video { top: calc(74px + 1.72 * var(--fs) + 54px); bottom: auto; left: 50%; right: auto;
+    width: min(68vw, 300px); height: auto; aspect-ratio: 484 / 848; transform: translate3d(-50%, 0, 0); object-fit: contain;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); }
+}
 
 `;
 
@@ -1284,7 +1319,7 @@ export default async function TiendaPublica({ params }: Params) {
       {/* ───── Logo dentro de la cabecera + menú en arco (se abre solo cada cierto tiempo) ───── */}
       <MenuLogo logo={LOGO_JKS} nombre={nombre} promos={PROMOS.length > 0} colecciones={cats.length > 0} />
 
-      {/* ───── Hero: foto de terciopelo + palabra gigante CENTRADA + joya + precio del oro ───── */}
+      {/* ───── Hero: foto de terciopelo + título grande a la izquierda (web) + video a la derecha + precio del oro ───── */}
       <section className="hx" id="inicio">
         <Image className="hx-fondo" src={FOTO_TERCIOPELO} alt="" fill priority sizes="(max-width: 860px) 60vw, 100vw" quality={70} aria-hidden />
         <div className="hx-vel" aria-hidden />
