@@ -1267,6 +1267,23 @@ body { margin: 0; background: #030c08; }
 @media (prefers-reduced-motion: reduce) {
   .hx .hx-tit-l span, .hx .hx-tit-l span:nth-child(2) { animation: none; }
 }
+
+/* ───────── 22. MÓVIL: botón pegado debajo de la joya y hero más corto ───────── */
+@media (max-width: 860px) {
+  .hx {
+    /* ancho del video (igual que antes, con un mínimo para pantallas bajas) */
+    --vw: max(150px, min(70vw, 300px, calc((100svh - 340px) * .571)));
+    /* dónde empieza el video y cuánto mide de alto */
+    --vtop: calc(62px + 1.8 * var(--fs) + 22px);
+    --vh: calc(var(--vw) * 1.752);
+    /* el hero termina justo después del botón y la franja del precio del oro */
+    min-height: calc(var(--vtop) + var(--vh) + 160px);
+  }
+  .hx .hx-video { width: var(--vw); top: var(--vtop); }
+  /* botón justo debajo de la joya (ya no pegado al fondo) */
+  .hx .hx-pill { top: calc(var(--vtop) + var(--vh) + 12px); bottom: auto; }
+  .hx .hx-oro { bottom: 16px; }
+}
 `;
 
 /* ═══════════════════════════════════════════════
