@@ -1228,6 +1228,45 @@ body { margin: 0; background: #030c08; }
   .hx .hx-tit-l { filter: none; }
   .hx .hx-tit-l span { -webkit-text-stroke: .7px rgba(255,236,170,.6); }
 }
+
+/* ───────── 21. TÍTULO: 2ª línea adelantada, "Luxury" centrado, brillo que recorre las letras y movimiento suave ───────── */
+.hx { --hx-sangria: calc(var(--fs) * .5); --mv: 12px; }
+
+/* "Sprockel's" va más adelante que "Karen", y "Luxury" queda centrado justo debajo de "Sprockel's" */
+.hx .hx-tit-lux { margin-left: var(--hx-sangria); }
+
+/* Dorado + franja de luz que cruza las letras (la franja es la primera capa del fondo) */
+.hx .hx-tit-l span {
+  background:
+    linear-gradient(105deg, transparent 38%, rgba(255,252,236,.95) 50%, transparent 62%) 120% 0 / 260% 100% no-repeat,
+    linear-gradient(180deg, rgba(255,246,214,.95) 0%, rgba(240,214,128,.88) 42%, rgba(205,165,70,.80) 70%, rgba(244,224,160,.90) 100%);
+  -webkit-background-clip: text; background-clip: text;
+  will-change: transform;
+  animation: hx-barrido-txt 7s ease-in-out infinite, hx-mueve-a 9s ease-in-out infinite;
+}
+/* La 2ª línea recibe el brillo un instante después y se mueve en sentido contrario */
+.hx .hx-tit-l span:nth-child(2) {
+  margin-left: var(--hx-sangria);
+  animation: hx-barrido-txt 7s ease-in-out .45s infinite, hx-mueve-b 10s ease-in-out infinite;
+}
+
+/* Brillo: cruza en ~1,5 s y descansa el resto del ciclo (así casi no cuesta al navegador) */
+@keyframes hx-barrido-txt {
+  0%   { background-position: 120% 0, 0 0; }
+  24%  { background-position: -20% 0, 0 0; }
+  100% { background-position: -20% 0, 0 0; }
+}
+/* Movimiento: solo transform, muy suave */
+@keyframes hx-mueve-a { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(var(--mv), calc(var(--mv) * -.65), 0); } }
+@keyframes hx-mueve-b { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(calc(var(--mv) * -1), calc(var(--mv) * .6), 0); } }
+
+/* Celular: todo centrado, sin sangría, y movimiento más pequeño */
+@media (max-width: 860px) {
+  .hx { --hx-sangria: 0px; --mv: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hx .hx-tit-l span, .hx .hx-tit-l span:nth-child(2) { animation: none; }
+}
 `;
 
 /* ═══════════════════════════════════════════════
