@@ -1158,14 +1158,11 @@ body { margin: 0; background: #030c08; }
   object-fit: contain; object-position: 50% 100%;
   -webkit-mask-image: none; mask-image: none;
 }
-
-/* ───────── 19. HERO AJUSTADO: más grande, "Alta joyería" al centro, título grande y "Luxury" centrado debajo de "Sprockel's" ─────────
-   Va al final para ganar a las secciones anteriores.
-   Si quieres moverlo tú: --fs = tamaño del título, --hx-pad = margen izquierdo (web), y "height" / "right" del video. */
+/* ───────── 19. HERO AJUSTADO: título más alto, pieza por ENCIMA del nombre y video más arriba ───────── */
 .hx { --fs: clamp(76px, 11.5vw, 210px); --hx-pad: clamp(24px, 6vw, 96px); }
 
 /* Bloque del título: ancho = el de "Sprockel's", así "Luxury" queda centrado debajo de esa palabra */
-.hx .hx-tit { position: absolute; z-index: 3; left: var(--hx-pad); top: 50%; transform: translateY(-50%); width: max-content; max-width: 100%;
+.hx .hx-tit { position: absolute; z-index: 3; left: var(--hx-pad); top: 44%; transform: translateY(-50%); width: max-content; max-width: 100%;
   display: flex; flex-direction: column; align-items: stretch; pointer-events: none; user-select: none; }
 .hx .hx-tit-l { display: flex; flex-direction: column; align-items: flex-start; font-family: ${ff}, Georgia, serif; font-weight: 500; font-size: var(--fs); line-height: .9; letter-spacing: -.02em;
   filter: drop-shadow(0 6px 22px rgba(0,0,0,.5)); }
@@ -1173,11 +1170,10 @@ body { margin: 0; background: #030c08; }
   background: linear-gradient(180deg, rgba(226,252,236,.96) 0%, rgba(150,216,178,.74) 100%); -webkit-background-clip: text; background-clip: text;
   color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px rgba(240,214,128,.85); }
 .hx .hx-tit-l span:first-child { font-style: italic; font-weight: 400; }
-/* "Luxury": dorado sólido (más visible), centrado, con líneas a los lados */
-.hx .hx-tit-lux { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 1.6vw, 26px); margin-top: clamp(8px, 1.2vw, 20px);
+/* "Luxury": dorado sólido, centrado, con más aire para que la cola de la "p" no lo toque */
+.hx .hx-tit-lux { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 1.6vw, 26px); margin-top: calc(var(--fs) * .17);
   font-family: ${sf}, system-ui, sans-serif; font-weight: 600; font-size: clamp(17px, 2.5vw, 46px); line-height: 1; letter-spacing: .6em; padding-left: .6em; text-transform: uppercase;
   color: #f6dd8e; text-shadow: 0 2px 16px rgba(0,0,0,.85), 0 0 24px rgba(240,214,128,.25); }
-/* Brillo sutil: un destello claro cruza las letras de vez en cuando (el texto es diminuto, casi no cuesta). La sombra va por filter porque text-shadow taparía el degradado */
 .hx .hx-tit-lux { filter: drop-shadow(0 1px 3px rgba(0,0,0,.45)) drop-shadow(0 0 12px rgba(255,226,140,.45)); }
 .hx .hx-tit-lux span { text-shadow: none;
   background: linear-gradient(100deg, #ffe9a6 0%, #ffe9a6 40%, #ffffff 50%, #ffe9a6 60%, #ffe9a6 100%); background-size: 250% 100%; background-position: 100% 0;
@@ -1190,35 +1186,31 @@ body { margin: 0; background: #030c08; }
 /* ── WEB / TABLET (861px en adelante) ── */
 @media (min-width: 861px) {
   .hx { min-height: max(620px, min(92vh, 860px)); }
-  /* Video: a la derecha, completo y apoyado abajo */
-  .hx .hx-video { top: auto; bottom: 0; left: auto; right: clamp(16px, 6vw, 120px);
-    width: auto; height: 94%; aspect-ratio: 484 / 848; transform: none;
+  /* Video a la derecha, más arriba (se ve la base completa) y ENCIMA del título (z-index 4 > 3) */
+  .hx .hx-video { z-index: 4; top: auto; bottom: clamp(28px, 6vh, 64px); left: auto; right: clamp(16px, 6vw, 120px);
+    width: auto; height: 86%; aspect-ratio: 484 / 848; transform: none;
     object-fit: contain; object-position: 50% 100%; -webkit-mask-image: none; mask-image: none; }
-  /* Botón y precio del oro a la izquierda, debajo del título */
   .hx .hx-pill { left: var(--hx-pad); bottom: 44px; }
   .hx .hx-oro { left: calc(var(--hx-pad) + 236px); right: auto; bottom: 36px; }
 }
 @media (min-width: 861px) and (max-width: 1060px) {
-  .hx .hx-video { height: 82%; right: 3vw; }
+  .hx .hx-video { height: 78%; right: 3vw; }
 }
 
 /* ── CELULAR (hasta 860px): todo centrado; título arriba y video debajo ── */
 @media (max-width: 860px) {
   .hx { --fs: clamp(52px, 16.5vw, 112px); min-height: max(860px, 94svh); }
-  .hx .hx-tit { left: 50%; top: 74px; transform: translateX(-50%); }
+  .hx .hx-tit { left: 50%; top: 62px; transform: translateX(-50%); }
   .hx .hx-tit-l { align-items: center; filter: none; }
   .hx .hx-tit-l span { -webkit-text-stroke: 1px rgba(240,214,128,.85); }
-  /* "Luxury" más grande, más separado de la "p" de Sprockel's (su cola se le montaba encima) y con sombra más fuerte */
   .hx .hx-tit-lux { margin-top: calc(var(--fs) * .24); font-size: clamp(22px, 7vw, 34px); font-weight: 700; letter-spacing: .4em; padding-left: .4em; gap: 12px;
     color: #ffe9a3; text-shadow: 0 2px 6px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.8), 0 0 26px rgba(240,214,128,.35); }
   .hx .hx-tit-lux::before, .hx .hx-tit-lux::after { width: clamp(20px, 7vw, 44px); height: 1.5px; }
-  /* Video más arriba y más pequeño: la pieza se ve COMPLETA en la primera pantalla y "Luxury" queda a la altura de la cabeza.
-     El ancho también se limita por la altura de la pantalla (100svh) para que no se corte con el menú de abajo. */
-  .hx .hx-video { top: calc(74px + 1.8 * var(--fs) + 22px); bottom: auto; left: 50%; right: auto;
+  /* Video debajo del título, completo en la primera pantalla y por encima del texto */
+  .hx .hx-video { z-index: 4; top: calc(62px + 1.8 * var(--fs) + 22px); bottom: auto; left: 50%; right: auto;
     width: min(70vw, 300px, calc((100svh - 340px) * .571)); height: auto; aspect-ratio: 484 / 848; transform: translate3d(-50%, 0, 0); object-fit: contain;
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); }
 }
-
 `;
 
 /* ═══════════════════════════════════════════════
