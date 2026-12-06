@@ -1211,6 +1211,23 @@ body { margin: 0; background: #030c08; }
     width: min(70vw, 300px, calc((100svh - 340px) * .571)); height: auto; aspect-ratio: 484 / 848; transform: translate3d(-50%, 0, 0); object-fit: contain;
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 80%, transparent 100%); }
 }
+
+/* ───────── 20. LETRAS GIGANTES: dorado champán suave (ligero) ───────── */
+.hx .hx-tit-l { filter: drop-shadow(0 4px 16px rgba(0,0,0,.4)) drop-shadow(0 0 18px rgba(240,214,128,.14)); }
+.hx .hx-tit-l span {
+  background: linear-gradient(180deg,
+    rgba(255,246,214,.95) 0%,
+    rgba(240,214,128,.88) 42%,
+    rgba(205,165,70,.80) 70%,
+    rgba(244,224,160,.90) 100%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: .8px rgba(255,236,170,.55);
+}
+@media (max-width: 860px) {
+  .hx .hx-tit-l { filter: none; }
+  .hx .hx-tit-l span { -webkit-text-stroke: .7px rgba(255,236,170,.6); }
+}
 `;
 
 /* ═══════════════════════════════════════════════
