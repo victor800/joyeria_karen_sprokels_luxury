@@ -1,4 +1,7 @@
-// 📁 RUTA: src/app/t/[slug]/SeccionesTaller.tsx
+// 📁 RUTA: src/app/t/[slug]/SeccionesTaller.tsx   (REEMPLAZA TODO EL ARCHIVO)
+// NUEVO: "Arma tu manilla" ahora tiene la lista desplegable de TEJIDOS (constante TEJIDOS, abajo).
+// NUEVO 2: el visor 3D dibuja cada tejido (macramé sencillo/doble, zigzag, rolex, romano, guayas, camándulas, serpiente).
+//        El valor del tejido reemplaza al antiguo "macramé base" y se suma al total que va al carrito (el domicilio lo suma el carrito como siempre).
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
@@ -8,9 +11,24 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
    ═══════════════════════════════════════════════════════════ */
 const MANO_OBRA_BASE = 25000;   // armado fijo
 const MANO_OBRA_BALIN = 400;    // armado por cada balín
-const HILO_BASE = 12000;        // macramé base
 const TERMINALES = 8000;        // 2 balines de punta en las colas
 const FACTOR_DIAMANTADO = 1.15; // el balín diamantado cuesta 15% más que el liso
+
+/** Tejidos disponibles. El precio del tejido va en el total (antes era un "macramé base" fijo de $12.000).
+    El primero es el tejido por defecto. Para agregar o cambiar uno, edita esta lista. */
+type Tejido = { id: string; nombre: string; precio: number };
+const TEJIDOS: Tejido[] = [
+  { id: 'macrame-sencillo', nombre: 'Macramé sencillo', precio: 15000 },
+  { id: 'macrame-doble', nombre: 'Macramé doble', precio: 20000 },
+  { id: 'zigzag', nombre: 'Zigzag', precio: 20000 },
+  { id: 'rolex', nombre: 'Rolex', precio: 20000 },
+  { id: 'romano-triple', nombre: 'Romano triple carril', precio: 25000 },
+  { id: 'romano-doble', nombre: 'Romano doble', precio: 20000 },
+  { id: 'guayas-pulsera', nombre: 'Guayas pulsera', precio: 30000 },
+  { id: 'guayas-collar', nombre: 'Guayas collar', precio: 50000 },
+  { id: 'camandulas', nombre: 'Camándulas', precio: 40000 },
+  { id: 'serpiente', nombre: 'Serpiente', precio: 40000 },
+];
 
 type Metal = { id: string; nombre: string; c1: string; c2: string; c3: string; mult: number };
 const METALES: Metal[] = [
@@ -54,6 +72,9 @@ const DIJES = [
 const MUNECAS = [15, 16, 17, 18, 19, 20, 21]; // cm de muñeca
 const COLAS = [6, 9, 12];                     // cm de colas
 const LETRAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const LARGOS_COLLAR = [40, 45, 50, 55];       // cm del collar (tejido Guayas collar)
+/** La guaya es cable de acero: no usa hilo de color */
+const HILO_ACERO: Hilo = { id: 'acero', nombre: 'Acero', color: '#b8bec5', extra: 0 };
 
 const TAU = Math.PI * 2;
 const RD = 7;          // radio del dije (mm)
@@ -129,7 +150,7 @@ const maxBalines = (tam: number, muneca: number, tieneDije: boolean) => {
 type Cfg = {
   metal: Metal; dijeMetal: Metal; tam: number; n: number; diamante: boolean;
   dije: string; letra: string; hilo: Hilo; muneca: number; cola: number;
-  puesta: boolean; zoom: number;
+  puesta: boolean; zoom: number; tejido: string;
 };
 
 /** Balín: liso (esfera brillante) o diamantado (facetas + destellos) */
@@ -304,9 +325,10 @@ function dibujar(ctx: CanvasRenderingContext2D, W: number, H: number, c: Cfg, ya
   const tieneDije = c.dije !== 'ninguno';
   const g = geom(c.tam, c.n, c.muneca, tieneDije);
   const { R, Rw, Lc } = g;
-  const L = c.cola * 10;
+  const L = c.tejido.startsWith('guayas') ? 0 : c.cola * 10;
 
-  const escala = ((Math.min(W, H) * 0.46) / (R * 1.15 + L * 0.45)) * c.zoom;
+  const Lesc = c.tejido.startsWith('guayas') ? 90 : L;   // la guaya no tiene colas, pero el encuadre se mantiene
+  const escala = ((Math.min(W, H) * 0.46) / (R * 1.15 + Lesc * 0.45)) * c.zoom;
   const f = Math.max(0, Math.min(1, (c.zoom - 1) / 1.5)); // al acercar, el visor se centra en el dije
   const o = { x: 0, y: -L * 0.45 * (1 - f) + R * f, z: 0 };
 
@@ -359,49 +381,153 @@ function dibujar(ctx: CanvasRenderingContext2D, W: number, H: number, c: Cfg, ya
     }
   }
 
-  /* ── Macramé: un nudo cuadrado ── */
-  const nudo = (s: number, escW: number, paso: number, par: number) => {
+  /* ── Tejido: cada pieza se dibuja en un plano local (tangente × eje de la muñeca), en mm ── */
+  const huella = (s: number) => {
     const th = s / R, cs = Math.cos(th), sn = Math.sin(th);
     const C = p(0, R * cs, R * sn);
     const Pt = p(0, R * cs - sn, R * sn + cs);
     const Px = p(1, R * cs, R * sn);
     const lz = luz(0, cs, sn) * (nz(0, cs, sn) < 0 ? 0.62 : 1);
-    const a = Pt.x - C.x, b = Pt.y - C.y, cc = Px.x - C.x, d = Px.y - C.y;
-    it.push({ z: C.z, d: () => {
-      const w = ANCHO * escW, st = paso * 1.18;
+    return { C, a: Pt.x - C.x, b: Pt.y - C.y, cc: Px.x - C.x, d: Px.y - C.y, lz };
+  };
+  const pieza = (s: number, fn: (lz: number) => void) => {
+    const h = huella(s);
+    it.push({ z: h.C.z, d: () => {
       ctx.save();
-      ctx.translate(C.x, C.y);
-      ctx.transform(a, b, cc, d, 0, 0);
-      ctx.fillStyle = tono(c.hilo.color, lz * 0.62);
-      ctx.fillRect(-st / 2, -w / 2, st, w);
-      for (const sg of [-1, 1]) {
-        ctx.save();
-        ctx.translate(0, sg * w * 0.23);
-        ctx.rotate(sg * (par ? 0.5 : -0.5));
-        ctx.beginPath(); ctx.ellipse(0, 0, st * 0.6, w * 0.28, 0, 0, TAU);
-        ctx.fillStyle = tono(c.hilo.color, lz); ctx.fill();
-        ctx.lineWidth = 0.22; ctx.strokeStyle = tono(c.hilo.color, lz * 0.5); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(-st * 0.08, -w * 0.05, st * 0.34, w * 0.13, 0, 0, TAU);
-        ctx.fillStyle = tono(c.hilo.color, lz * 1.3); ctx.fill();
-        ctx.restore();
-      }
+      ctx.translate(h.C.x, h.C.y);
+      ctx.transform(h.a, h.b, h.cc, h.d, 0, 0);
+      fn(h.lz);
       ctx.restore();
     } });
   };
+  const col = c.hilo.color;
+  const paleta: Metal = { id: 'hilo', nombre: 'Hilo', c1: tono(col, 1.4), c2: tono(col, 1), c3: tono(col, 0.45), mult: 1 };
+  const ovalo = (x: number, y: number, rx: number, ry: number, rot: number, lz: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    ctx.fillStyle = tono(col, lz); ctx.fill();
+    ctx.lineWidth = 0.22; ctx.strokeStyle = tono(col, lz * 0.5); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-rx * 0.12, -ry * 0.2, rx * 0.55, ry * 0.4, 0, 0, TAU);
+    ctx.fillStyle = tono(col, lz * 1.3); ctx.fill();
+    ctx.restore();
+  };
 
-  const lim = Lc / 2 - KH - 1;
+  /* Macramé: nudo cuadrado. `off` lo corre a lo ancho (macramé doble) */
+  const nudo = (s: number, escW: number, paso: number, par: number, off = 0) =>
+    pieza(s, (lz) => {
+      const w = ANCHO * escW, st = paso * 1.18;
+      ctx.translate(0, off);
+      ctx.fillStyle = tono(col, lz * 0.62);
+      ctx.fillRect(-st / 2, -w / 2, st, w);
+      for (const sg of [-1, 1]) ovalo(0, sg * w * 0.23, st * 0.6, w * 0.28, sg * (par ? 0.5 : -0.5), lz);
+    });
+
+  const tej = c.tejido;
+  const guaya = tej.startsWith('guayas');
+
+  /** Un tramo de la banda, según el tejido elegido (k = número de tramo desde el dije) */
+  const tramo = (s: number, escW: number, k: number) => {
+    const par = k & 1;
+    const w = ANCHO * escW, st = PASO * 1.18;
+    switch (tej) {
+      case 'macrame-doble':
+        nudo(s, escW * 0.5, PASO, par, -w * 0.27);
+        nudo(s, escW * 0.5, PASO, (par + 1) & 1, w * 0.27);
+        break;
+      case 'zigzag':
+        pieza(s, (lz) => {
+          const u = (((s / PASO) % 12) + 12) % 12;
+          const y = (Math.abs(u - 6) / 6 - 0.5) * w * 0.62;
+          ctx.fillStyle = tono(col, lz * 0.5);
+          ctx.fillRect(-st / 2, -w / 2, st, w);
+          ctx.fillStyle = tono(col, lz * 1.2);
+          ctx.fillRect(-st / 2, y - w * 0.14, st, w * 0.28);
+          ctx.fillStyle = tono(col, lz * 0.8);
+          ctx.fillRect(-st / 2, -y - w * 0.14, st, w * 0.28);
+        });
+        break;
+      case 'rolex':
+        pieza(s, (lz) => {
+          ctx.fillStyle = tono(col, lz * 0.5);
+          ctx.fillRect(-st / 2, -w / 2, st, w);
+          for (const j of [-1, 0, 1]) ovalo(0, j * w * 0.32, st * 0.62, w * 0.15, ((par + j) & 1 ? 1 : -1) * 0.9, lz);
+        });
+        break;
+      case 'romano-triple':
+        pieza(s, (lz) => {
+          ctx.fillStyle = tono(col, lz * 0.4);
+          ctx.fillRect(-st / 2, -w / 2, st, w);
+          for (const j of [-1, 0, 1]) ovalo(0, j * w * 0.34, st * 0.62, w * 0.14, 0, j === 0 ? lz * 1.12 : lz);
+        });
+        break;
+      case 'romano-doble':
+        pieza(s, (lz) => {
+          ctx.fillStyle = tono(col, lz * 0.4);
+          ctx.fillRect(-st / 2, -w / 2, st, w);
+          for (const j of [-1, 1]) ovalo(0, j * w * 0.26, st * 0.64, w * 0.2, ((par + (j > 0 ? 1 : 0)) & 1 ? 1 : -1) * 0.3, lz);
+        });
+        break;
+      case 'serpiente':
+        pieza(s, (lz) => {
+          ctx.fillStyle = tono(col, lz * 0.45);
+          ctx.fillRect(-st / 2, -w / 2, st, w);
+          const o = (par ? 1 : -1) * w * 0.2;
+          ovalo(0, -o, st * 0.95, w * 0.3, 0, lz * 0.85);
+          ovalo(0, o, st * 0.95, w * 0.3, 0, lz);
+        });
+        break;
+      case 'camandulas': {
+        const q = pos(s), P = p(q.x, q.y, q.z);
+        const rr = 1.55 * escala * P.k;
+        it.push({ z: P.z, d: () => bola(ctx, P.x, P.y, rr, paleta, 0, 0, false) });
+        break;
+      }
+      case 'guayas-pulsera':
+      case 'guayas-collar': {
+        const A = pos(s - PASO / 2), B = pos(s + PASO / 2);
+        const Pa = p(A.x, A.y, A.z), Pb = p(B.x, B.y, B.z);
+        const cs = Math.cos(s / R), sn = Math.sin(s / R);
+        const lz = luz(0, cs, sn) * (nz(0, cs, sn) < 0 ? 0.62 : 1);
+        it.push({ z: (Pa.z + Pb.z) / 2, d: () => {
+          const kk = (Pa.k + Pb.k) / 2;
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = tono(col, lz * 0.5); ctx.lineWidth = 2.6 * escala * kk;
+          ctx.beginPath(); ctx.moveTo(Pa.x, Pa.y); ctx.lineTo(Pb.x, Pb.y); ctx.stroke();
+          ctx.strokeStyle = tono(col, lz * 1.2); ctx.lineWidth = 1.2 * escala * kk;
+          ctx.beginPath(); ctx.moveTo(Pa.x, Pa.y); ctx.lineTo(Pb.x, Pb.y); ctx.stroke();
+          /* trenzado del cable: una marca oblicua en cada tramo */
+          const mx = (Pa.x + Pb.x) / 2, my = (Pa.y + Pb.y) / 2, dx = Pb.x - Pa.x, dy = Pb.y - Pa.y, ln = Math.hypot(dx, dy) || 1;
+          const nx = -dy / ln, ny = dx / ln, h = 1.3 * escala * kk;
+          ctx.strokeStyle = tono(col, lz * 0.35); ctx.lineWidth = Math.max(0.5, 0.3 * escala * kk);
+          ctx.beginPath(); ctx.moveTo(mx - nx * h + dx * 0.15, my - ny * h + dy * 0.15); ctx.lineTo(mx + nx * h - dx * 0.15, my + ny * h - dy * 0.15); ctx.stroke();
+        } });
+        break;
+      }
+      default:
+        nudo(s, escW, PASO, par);
+    }
+  };
+
+  const lim = guaya ? Lc / 2 - 2 : Lc / 2 - KH - 1;
   for (const side of [-1, 1]) {
     const edge = Math.abs(side < 0 ? g.eL : g.eR);
     const nk = Math.max(0, Math.floor((lim - edge) / PASO));
     for (let k = 0; k < nk; k++) {
-      nudo(side * (edge + 0.6 + (k + 0.5) * PASO), k < 3 ? 0.6 + 0.13 * k : 1, PASO, k & 1);
+      tramo(side * (edge + 0.6 + (k + 0.5) * PASO), k < 3 && !guaya ? 0.6 + 0.13 * k : 1, k);
     }
   }
-  /* Nudo corredizo (parte de atrás) */
-  for (let i = -3; i <= 3; i++) nudo(Lc / 2 + i * 2.2, 1.3, 2.2, i & 1);
+  /* Parte de atrás: nudo corredizo (hilo) o cierre metálico (guaya) */
+  if (guaya) {
+    const q = pos(Lc / 2), P = p(q.x, q.y, q.z);
+    it.push({ z: P.z, d: () => bola(ctx, P.x, P.y, 2.6 * escala * P.k, c.metal, 0.5, 0, false) });
+  } else {
+    for (let i = -3; i <= 3; i++) nudo(Lc / 2 + i * 2.2, 1.3, 2.2, i & 1);
+  }
 
-  /* ── Colas ── */
-  for (const side of [1, -1]) {
+  /* ── Colas (la guaya no lleva) ── */
+  for (const side of guaya ? [] : [1, -1]) {
     const th0 = Math.PI + (side * KH) / R;
     const ax = 0, ay = R * Math.cos(th0), az = R * Math.sin(th0);
     const dirz = -side;
@@ -554,6 +680,7 @@ const CSS_ACC = `
    ARMA TU MANILLA
    ═══════════════════════════════════════════════════════════ */
 export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: DatosMalla) => void; wa?: string; tienda?: string }) {
+  const [tejidoId, setTejidoId] = useState(TEJIDOS[0].id);
   const [metalId, setMetalId] = useState('amarillo');
   const [dijeMetalId, setDijeMetalId] = useState('amarillo');
   const [acabado, setAcabado] = useState<'diamantado' | 'liso'>('diamantado');
@@ -563,14 +690,19 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
   const [letra, setLetra] = useState('A');
   const [hiloId, setHiloId] = useState('champagne');
   const [muneca, setMuneca] = useState(17);
+  const [largo, setLargo] = useState(45);   // largo del collar (solo Guayas collar)
   const [cola, setCola] = useState(9);
   const [puesta, setPuesta] = useState(true);
   const [zoom, setZoom] = useState(1);
-  const [abierta, setAbierta] = useState<string | null>('dije');
+  const [abierta, setAbierta] = useState<string | null>('tejido');
   const [desglose, setDesglose] = useState(false);
 
   const alternar = (id: string) => setAbierta((a) => (a === id ? null : id));
 
+  const tejido = TEJIDOS.find((t) => t.id === tejidoId) ?? TEJIDOS[0];
+  const esGuaya = tejido.id.startsWith('guayas');       // cable de acero: sin hilo ni colas
+  const esCollar = tejido.id === 'guayas-collar';       // en vez de la muñeca se elige el largo del collar
+  const mEf = esCollar ? largo : muneca;                 // medida del aro que usa el visor
   const metal = METALES.find((m) => m.id === metalId) ?? METALES[0];
   const dijeMetal = METALES.find((m) => m.id === dijeMetalId) ?? METALES[0];
   const hilo = HILOS.find((h) => h.id === hiloId) ?? HILOS[0];
@@ -579,10 +711,10 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
   const tieneDije = dijeId !== 'ninguno';
   const diamante = acabado === 'diamantado';
 
-  const max = useMemo(() => maxBalines(tam, muneca, tieneDije), [tam, muneca, tieneDije]);
+  const max = useMemo(() => maxBalines(tam, mEf, tieneDije), [tam, mEf, tieneDije]);
   const n = Math.min(cant, max);
 
-  const cfg: Cfg = { metal, dijeMetal, tam, n, diamante, dije: dijeId, letra, hilo, muneca, cola, puesta, zoom };
+  const cfg: Cfg = { metal, dijeMetal, tam, n, diamante, dije: dijeId, letra, hilo: esGuaya ? HILO_ACERO : hilo, muneca: mEf, cola, puesta, zoom, tejido: tejido.id };
   const cfgRef = useRef(cfg);
   cfgRef.current = cfg;
 
@@ -661,21 +793,22 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
     const pb = tamInfo.precio * (diamante ? FACTOR_DIAMANTADO : 1) * metal.mult;
     const balines = n * pb;
     const dije = dijeInfo.precio * dijeMetal.mult;
-    const hiloP = HILO_BASE + hilo.extra;
+    const hiloP = tejido.precio + hilo.extra;   // valor del tejido elegido (+ extra del hilo, hoy $0)
     const term = TERMINALES * metal.mult;
     const mano = MANO_OBRA_BASE + n * MANO_OBRA_BALIN;
     const bruto = balines + dije + hiloP + term + mano;
     return { pb, balines, dije, hiloP, term, mano, total: Math.round(bruto / 100) * 100 };
-  }, [n, tamInfo.precio, diamante, metal.mult, dijeInfo.precio, dijeMetal.mult, hilo.extra]);
+  }, [n, tamInfo.precio, diamante, metal.mult, dijeInfo.precio, dijeMetal.mult, hilo.extra, tejido.precio]);
 
   const descripcion = [
+    `tejido ${tejido.nombre}`,
     `${n} balines ${diamante ? 'diamantados' : 'lisos'} ${tam} mm`,
     metal.nombre,
     tieneDije ? `dije ${dijeInfo.nombre.toLowerCase()}${dijeId === 'inicial' ? ` ${letra}` : ''} (${dijeMetal.nombre.toLowerCase()})` : 'sin dije',
-    `hilo ${hilo.nombre.toLowerCase()}`,
-    `muñeca ${muneca} cm`,
-    `colas ${cola} cm`,
-  ].join(' · ');
+    esGuaya ? 'cable de acero' : `hilo ${hilo.nombre.toLowerCase()}`,
+    esCollar ? `largo del collar ${largo} cm` : `muñeca ${muneca} cm`,
+    !esGuaya && `colas ${cola} cm`,
+  ].filter(Boolean).join(' · ');
 
   const agregar = () => {
     let foto = '';
@@ -692,8 +825,9 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
         }
       } catch { /* sin foto */ }
     }
-    const key = ['manilla', metalId, acabado, tam, n, dijeId, dijeId === 'inicial' ? letra : '-', tieneDije ? dijeMetalId : '-', hiloId, muneca, cola].join('|');
-    onAdd({ key, nombre: 'Manilla personalizada', tamano: descripcion, precio: calc.total, foto });
+    // el tejido va en la clave: dos manillas con tejidos distintos no se juntan en una misma línea del carrito
+    const key = ['manilla', tejidoId, metalId, acabado, tam, n, dijeId, dijeId === 'inicial' ? letra : '-', tieneDije ? dijeMetalId : '-', esGuaya ? '-' : hiloId, mEf, esGuaya ? '-' : cola].join('|');
+    onAdd({ key, nombre: `Manilla personalizada · ${tejido.nombre}`, tamano: descripcion, precio: calc.total, foto });
   };
 
   /** Cotización completa lista para enviar por WhatsApp */
@@ -703,16 +837,17 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
       'Quiero cotizar una *manilla personalizada*:',
       '',
       '✨ *Mi diseño*',
+      `• Tejido: ${tejido.nombre}`,
       `• Balines: ${n} ${diamante ? 'diamantados' : 'lisos'} de ${tam} mm · ${metal.nombre}`,
       tieneDije ? `• Dije: ${dijeInfo.nombre}${dijeId === 'inicial' ? ` "${letra}"` : ''} · ${dijeMetal.nombre}` : '• Sin dije',
-      `• Hilo macramé: ${hilo.nombre}`,
-      `• Muñeca: ${muneca} cm`,
-      `• Colas: ${cola} cm`,
+      esGuaya ? '• Cable de acero' : `• Hilo: ${hilo.nombre}`,
+      esCollar ? `• Largo del collar: ${largo} cm` : `• Muñeca: ${muneca} cm`,
+      !esGuaya && `• Colas: ${cola} cm`,
       '',
       '💰 *Cotización estimada*',
       `• Balines (${n} × ${cop(calc.pb)}): ${cop(calc.balines)}`,
       tieneDije && `• Dije: ${cop(calc.dije)}`,
-      `• Macramé: ${cop(calc.hiloP)}`,
+      `• Tejido ${tejido.nombre}: ${cop(calc.hiloP)}`,
       `• Terminales dorados: ${cop(calc.term)}`,
       `• Armado a mano: ${cop(calc.mano)}`,
       `*Total: ${cop(calc.total)}*`,
@@ -752,10 +887,26 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
         <div className="mm-panel">
           <div>
             <h3 className="mm-tit">Arma tu manilla</h3>
-            <p className="mm-sub">Macramé ajustable con balines de oro y dije. Elige cada detalle y míralo en 3D.</p>
+            <p className="mm-sub">Elige el tejido, los balines de oro y el dije. Míralo en 3D y mira el valor al instante.</p>
           </div>
 
           <div className="mm-acs">
+            {/* ── Tejido: lista desplegable; el valor del tejido se suma al total ── */}
+            <Seccion id="tejido" titulo="Tejido" resumen={`${tejido.nombre} · ${cop(tejido.precio)}`} abierta={abierta === 'tejido'} onToggle={alternar}>
+              <label className="mm-sel-w" htmlFor="mm-tejido">
+                <span>Elige el tejido de tu manilla</span>
+                <select id="mm-tejido" className="mm-sel" value={tejidoId} onChange={(e) => setTejidoId(e.target.value)}>
+                  {TEJIDOS.map((t) => (
+                    <option key={t.id} value={t.id}>{t.nombre} — {cop(t.precio)}</option>
+                  ))}
+                </select>
+              </label>
+              <p className="mm-mini">
+                El valor del tejido se suma al total. La vista 3D es una representación aproximada del tejido.
+                {esGuaya && ' La guaya es cable de acero: no lleva hilo de color ni colas.'}
+              </p>
+            </Seccion>
+
             <Seccion id="dije" titulo="Dije" resumen={dijeInfo.nombre + (dijeId === 'inicial' ? ` ${letra}` : '')} abierta={abierta === 'dije'} onToggle={alternar}>
               <div className="mm-chips">
                 {DIJES.map((d) => (
@@ -821,33 +972,37 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
               </div>
             </Seccion>
 
-            <Seccion id="hilo" titulo="Hilo macramé" resumen={<><i className="mm-pt" style={{ background: hilo.color }} />{hilo.nombre}</>} abierta={abierta === 'hilo'} onToggle={alternar}>
+            {!esGuaya && (
+              <Seccion id="hilo" titulo="Color del hilo" resumen={<><i className="mm-pt" style={{ background: hilo.color }} />{hilo.nombre}</>} abierta={abierta === 'hilo'} onToggle={alternar}>
+                <div className="mm-chips">
+                  {HILOS.map((h) => (
+                    <button key={h.id} type="button" className="mm-hilo" data-on={h.id === hiloId} aria-label={h.nombre} title={h.nombre}
+                      onClick={() => setHiloId(h.id)}>
+                      <i style={{ background: h.color }} />
+                    </button>
+                  ))}
+                </div>
+              </Seccion>
+            )}
+
+            <Seccion id="muneca" titulo={esCollar ? 'Largo del collar' : 'Tu muñeca'} resumen={`${esCollar ? largo : muneca} cm`} abierta={abierta === 'muneca'} onToggle={alternar}>
               <div className="mm-chips">
-                {HILOS.map((h) => (
-                  <button key={h.id} type="button" className="mm-hilo" data-on={h.id === hiloId} aria-label={h.nombre} title={h.nombre}
-                    onClick={() => setHiloId(h.id)}>
-                    <i style={{ background: h.color }} />
-                  </button>
+                {(esCollar ? LARGOS_COLLAR : MUNECAS).map((l) => (
+                  <button key={l} type="button" className="mm-chip" data-on={l === (esCollar ? largo : muneca)} onClick={() => (esCollar ? setLargo(l) : setMuneca(l))}>{l} cm</button>
                 ))}
               </div>
             </Seccion>
 
-            <Seccion id="muneca" titulo="Tu muñeca" resumen={`${muneca} cm`} abierta={abierta === 'muneca'} onToggle={alternar}>
-              <div className="mm-chips">
-                {MUNECAS.map((l) => (
-                  <button key={l} type="button" className="mm-chip" data-on={l === muneca} onClick={() => setMuneca(l)}>{l} cm</button>
-                ))}
-              </div>
-            </Seccion>
-
-            <Seccion id="colas" titulo="Largo de las colas" resumen={`${cola} cm`} abierta={abierta === 'colas'} onToggle={alternar}>
-              <div className="mm-chips">
-                {COLAS.map((l) => (
-                  <button key={l} type="button" className="mm-chip" data-on={l === cola} onClick={() => setCola(l)}>{l} cm</button>
-                ))}
-              </div>
-              <p className="mm-mini">El nudo corredizo permite abrir o cerrar la manilla. Las colas terminan con un balín dorado.</p>
-            </Seccion>
+            {!esGuaya && (
+              <Seccion id="colas" titulo="Largo de las colas" resumen={`${cola} cm`} abierta={abierta === 'colas'} onToggle={alternar}>
+                <div className="mm-chips">
+                  {COLAS.map((l) => (
+                    <button key={l} type="button" className="mm-chip" data-on={l === cola} onClick={() => setCola(l)}>{l} cm</button>
+                  ))}
+                </div>
+                <p className="mm-mini">El nudo corredizo permite abrir o cerrar la manilla. Las colas terminan con un balín dorado.</p>
+              </Seccion>
+            )}
           </div>
 
           <div className="mm-resumen">
@@ -869,7 +1024,7 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
                     <b>{cop(calc.balines)}</b>
                   </div>
                   {tieneDije && <div className="mm-rl"><span>Dije · {dijeInfo.nombre}{dijeId === 'inicial' ? ` ${letra}` : ''}</span><b>{cop(calc.dije)}</b></div>}
-                  <div className="mm-rl"><span>Macramé · {hilo.nombre}</span><b>{cop(calc.hiloP)}</b></div>
+                  <div className="mm-rl"><span>Tejido · {tejido.nombre}</span><b>{cop(calc.hiloP)}</b></div>
                   <div className="mm-rl"><span>Terminales dorados</span><b>{cop(calc.term)}</b></div>
                   <div className="mm-rl"><span>Armado a mano</span><b>{cop(calc.mano)}</b></div>
                 </div>
@@ -877,7 +1032,7 @@ export function ArmaMalla({ onAdd, wa = '#', tienda = TIENDA }: { onAdd: (d: Dat
             </div>
             <button type="button" className="mm-add" onClick={agregar}>Agregar manilla al carrito</button>
             {wa !== '#' && <button type="button" className="mm-wa" onClick={cotizar}>Cotizar por WhatsApp</button>}
-            <p className="mm-nota">Precio estimado. Confirmamos el valor final y el tiempo de elaboración por WhatsApp.</p>
+            <p className="mm-nota">Precio estimado. Al pagar se suma el domicilio según tu zona. Confirmamos el valor final y el tiempo de elaboración por WhatsApp.</p>
           </div>
         </div>
       </div>
@@ -914,6 +1069,16 @@ const CSS_MALLA = `
 .mm-hilo { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .mm-hilo i { width: 20px; height: 20px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
 .mm-hilo[data-on="true"] { border-color: #e0b73f; box-shadow: 0 0 0 2px rgba(224,183,63,.35); }
+
+/* Lista desplegable de tejidos */
+.mm-sel-w { display: grid; gap: 8px; }
+.mm-sel-w > span { font-size: 12px; color: #b9b9aa; }
+.mm-sel { width: 100%; min-height: 48px; padding: 0 40px 0 14px; border-radius: 12px; border: 1px solid rgba(224,183,63,.5); color: #f4efdc; font: inherit; font-size: 16px; cursor: pointer; outline: none;
+  appearance: none; -webkit-appearance: none; background-color: #16231c;
+  background-image: linear-gradient(45deg, transparent 50%, #e0b73f 50%), linear-gradient(135deg, #e0b73f 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+.mm-sel:focus-visible { border-color: #e0b73f; box-shadow: 0 0 0 3px rgba(224,183,63,.25); }
+.mm-sel option { background: #16231c; color: #f4efdc; }
 
 .mm-letras { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
 .mm-letras button { padding: 7px 0; border: 1px solid rgba(255,255,255,.14); background: transparent; color: #d6d1bd; border-radius: 8px; font: 600 13px/1 Georgia, serif; cursor: pointer; }

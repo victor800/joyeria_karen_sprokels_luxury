@@ -9,6 +9,7 @@
 //     contorno dorado más fino (se ven nítidos, ya no borrosos). Corona, botón y precio del oro también alineados a la izquierda.
 //   · MÓVIL: el título queda arriba centrado, y el video más pequeño va justo debajo (sin taparlo).
 //   · Se arregló un bloque duplicado al final de la sección 17 que rompía el CSS.
+// NUEVO: sección "Compra de oro" (componente CompraOro.tsx + imagen /public/compra-oro.webp) entre Hans y la Guía de tallas. Enlace: #compra-oro
 // Lo anterior se mantiene:
 //   · DESTELLOS de diamante (componente <Destellos/>, lucide Gem + estrellitas CSS) en todas las secciones oscuras.
 //   · RENDIMIENTO (INP): sin blur de fondo, sin brillos animados con mix-blend, todo anima transform/opacity. touch-action: manipulation.
@@ -35,6 +36,7 @@ import MenuInferior from './MenuInferior';
 import MenuLogo from './MenuLogo';
 import WhatsAppFlotante from './WhatsAppFlotante';
 import HansSeccion from './HansSeccion';
+import CompraOro from './CompraOro';
 import UbicacionSeccion from './UbicacionSeccion';
 import { estadoPromo, type Promocion } from '@/types/promocion';
 import { rutaFoto } from '@/lib/foto-url';
@@ -101,6 +103,8 @@ const FECHA_POLITICA = '29 de noviembre de 2026';
 const WA_JKS = '3225390512';
 const WA_JKS_2 = '3215400151';
 const WA_HANS = '3046298269';
+/** Imagen de la sección "Compra de oro" (carpeta public) */
+const IMAGEN_COMPRA_ORO = '/compra-oro.webp';
 
 /* ═══════════════════════════════════════════════
    FONDO DE TERCIOPELO CON LA FOTO (Taller = vino, Vitrina = zafiro)
@@ -1403,6 +1407,9 @@ export default async function TiendaPublica({ params }: Params) {
 
       {/* ───── Hans ───── */}
       <HansSeccion items={HANS} wa={waHans} zonas={ZONAS} domicilio={DOMICILIO} />
+
+      {/* ───── Compra de oro: lingote interactivo + calculadora + botón de WhatsApp de Hans ───── */}
+      <CompraOro wa={waHans} imagen={IMAGEN_COMPRA_ORO} fondo={FOTO_TERCIOPELO} adorno={<Destellos n={6} seed={6} />} />
 
       {/* ───── Guía de tallas ───── */}
       <Colapsa id="tallas" sub="Guía de tallas" titulo="Encuentra tu medida ideal" icono={<Ruler size={18} />}>
