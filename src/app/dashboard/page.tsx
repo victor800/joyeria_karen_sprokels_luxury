@@ -17,6 +17,25 @@ const ACCIONES = [
   { t: 'Reporte mensual', href: '/dashboard/reporte' },
 ];
 
+// FIX: precio del oro legible (números en NEGRO sobre las cajas crema, en web y móvil)
+const CSS_PRECIOS = `
+.d-precios span em {
+  color: #5b6b62 !important;
+  -webkit-text-fill-color: #5b6b62 !important;
+}
+.d-precios span strong {
+  color: #14201a !important;
+  -webkit-text-fill-color: #14201a !important;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+`;
+
 const dinero = (n: number) => (n > 0 ? cop(n) : '$0');
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
@@ -69,6 +88,8 @@ export default async function Inicio() {
 
   return (
     <main>
+      <style>{CSS_PRECIOS}</style>
+
       <section className="d-hero">
         <div className="d-hero-txt">
           <small>PANEL DE ADMINISTRACIÓN · JOYERÍA JKS</small>
