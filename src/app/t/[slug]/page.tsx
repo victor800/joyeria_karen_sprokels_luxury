@@ -1284,6 +1284,42 @@ body { margin: 0; background: #030c08; }
   .hx .hx-pill { top: calc(var(--vtop) + var(--vh) + 12px); bottom: auto; }
   .hx .hx-oro { bottom: 16px; }
 }
+
+/* ───────── 23. MÓVIL: dorado SÓLIDO en el título (evita que se vea negro) ─────────
+   En celular el degradado con background-clip:text + animación + filter falla y pinta negro.
+   Aquí se usa color dorado normal, sin clip, sin animación y sin filter. */
+@media (max-width: 860px) {
+  .hx .hx-tit-l { filter: none; }
+  .hx .hx-tit-l span,
+  .hx .hx-tit-l span:nth-child(2) {
+    background: none;
+    -webkit-background-clip: border-box; background-clip: border-box;
+    color: #f0d680;
+    -webkit-text-fill-color: #f0d680;
+    -webkit-text-stroke: .7px rgba(255,236,170,.6);
+    text-shadow: 0 2px 10px rgba(0,0,0,.55);
+    animation: none;
+    will-change: auto;
+  }
+  .hx .hx-tit-lux { filter: none; color: #ffe9a3; }
+  .hx .hx-tit-lux span {
+    background: none;
+    -webkit-background-clip: border-box; background-clip: border-box;
+    color: #ffe9a3;
+    -webkit-text-fill-color: #ffe9a3;
+    animation: none;
+    text-shadow: 0 2px 6px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.8);
+  }
+  /* Títulos dorados de otras secciones ("colecciones", "a tu medida", "tu historia") */
+  .mw-oroTxt {
+    background: none;
+    -webkit-background-clip: border-box; background-clip: border-box;
+    color: #f0d680;
+    -webkit-text-fill-color: #f0d680;
+  }
+}
+
+
 `;
 
 /* ═══════════════════════════════════════════════
