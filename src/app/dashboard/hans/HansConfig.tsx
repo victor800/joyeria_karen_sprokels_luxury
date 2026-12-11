@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 /* ---------- Tipos compartidos con HansPanel ---------- */
 export type PF = {
-  pesos: { mm: string; g: string; v: string }[]; // v = valor fijo $ por unidad (opcional)
+  pesos: { mm: string; g: string; v: string; vi: string }[]; // precio manual opcional: v = Nacional, vi = Italiano
   tipos: { id: string; nombre: string; f: string }[];
   ini: { pequena: string; mediana: string; grande: string };
   dijes: { id: string; nombre: string; g: string }[];
@@ -266,7 +266,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
   const p18 = num(cfgForm.oro18);
   const p24 = num(cfgForm.oro24);
 
-  const setPeso = (i: number, k: 'mm' | 'g' | 'v', v: string) => setPf((p) => ({ ...p, pesos: p.pesos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
+  const setPeso = (i: number, k: 'mm' | 'g' | 'v' | 'vi', v: string) => setPf((p) => ({ ...p, pesos: p.pesos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
   const setTipo = (i: number, k: 'nombre' | 'f', v: string) => setPf((p) => ({ ...p, tipos: p.tipos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
   const setDije = (i: number, k: 'nombre' | 'g', v: string) => setPf((p) => ({ ...p, dijes: p.dijes.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
 
@@ -277,7 +277,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
     const ref = pf.pesos.map((r) => ({ mm: gr(r.mm), g: gr(r.g) })).filter((r) => r.mm > 0 && r.g > 0)
       .sort((a, b) => Math.abs(a.mm - mm) - Math.abs(b.mm - mm))[0];
     const est = ref ? Math.round(ref.g * Math.pow(mm / ref.mm, 3) * 1000) / 1000 : 0.1;
-    setPf((p) => ({ ...p, pesos: [...p.pesos, { mm: String(mm), g: String(est), v: '' }].sort((a, b) => gr(a.mm) - gr(b.mm)) }));
+    setPf((p) => ({ ...p, pesos: [...p.pesos, { mm: String(mm), g: String(est), v: '', vi: '' }].sort((a, b) => gr(a.mm) - gr(b.mm)) }));
     setNuevoMm('');
   }
   function addTipo() {
@@ -518,8 +518,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
       {/* ===== BALINES ===== */}
       <Sec icon="●" titulo="Balines" cuenta={pf.pesos.length} abierto={ab.balines} onToggle={() => tg('balines')}>
         <Ayuda>
-          Peso de un balín <b>liso en oro 18k</b> según su diámetro (igual para Nacional e Italiano). El <b>valor fijo $</b> es opcional:
-          si lo escribes, ese balín vale siempre ese precio por unidad; si lo dejas vacío, vale <b>peso × precio del gramo</b>.
+          Peso de un balín <b>liso en oro 18k</b> según su diámetro (igual para Nacional e Italiano). El <b>precio manual</b> es opcional y va aparte para Nacional e Italiano: si lo escribes, ese balín vale ese precio por unidad; si lo dejas vacío, vale <b>peso × precio del gramo</b>.
           Toca el peso de cada tarjeta para editarlo. Todo se guarda en la hoja y, al cambiar el oro, con <b>Guardar y aplicar</b> se recalculan todas las prendas.
         </Ayuda>
 
@@ -528,7 +527,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
 
         <div className="cf-bgrid">
           {pf.pesos.map((r, i) => {
-            const mm = gr(r.mm), g = gr(r.g), v = num(r.v);
+            const mm = gr(r.mm), g = gr(r.g), v = num(r.v), vi = num(r.vi);
             const dc = Math.max(10, Math.min(58, mm * 6));
             return (
               <article className="cf-b" key={i}>
@@ -540,14 +539,8 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
                   <summary>
                     <span className="cf-sm">
                       <b>{g > 0 ? `${g} g` : '— g'}</b>
-                      {v > 0 ? (
-                        <span><span className="fix">Fijo</span> <em>{copN(v)}</em></span>
-                      ) : (
-                        <>
-                          <span>Nacional <em>{p18 > 0 && g > 0 ? copN(g * p18) : '—'}</em></span>
-                          <span>Italiano <em>{p24 > 0 && g > 0 ? copN(g * DENS_24 * p24) : '—'}</em></span>
-                        </>
-                      )}
+                      <span>Nacional <em>{v > 0 ? copN(v) : p18 > 0 && g > 0 ? copN(g * p18) : '—'}</em>{v > 0 && <span className="fix"> · manual</span>}</span>
+                      <span>Italiano <em>{vi > 0 ? copN(vi) : p24 > 0 && g > 0 ? copN(g * DENS_24 * p24) : '—'}</em>{vi > 0 && <span className="fix"> · manual</span>}</span>
                     </span>
                     <span className="cf-chev" aria-hidden="true" />
                   </summary>
@@ -563,8 +556,12 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
                       </div>
                     </div>
                     <div>
-                      <span className="l">Valor fijo (opcional)</span>
-                      <label className="cf-fld money"><em>$</em><input aria-label="Valor fijo por unidad" inputMode="numeric" placeholder="automático" value={v ? v.toLocaleString('es-CO') : ''} onChange={(e) => setPeso(i, 'v', e.target.value.replace(/\D/g, ''))} /></label>
+                      <span className="l">Precio Nacional</span>
+                      <label className="cf-fld money"><em>$</em><input aria-label="Precio Nacional por unidad" inputMode="numeric" placeholder="automático" value={v ? v.toLocaleString('es-CO') : ''} onChange={(e) => setPeso(i, 'v', e.target.value.replace(/\D/g, ''))} /></label>
+                    </div>
+                    <div>
+                      <span className="l">Precio Italiano</span>
+                      <label className="cf-fld money"><em>$</em><input aria-label="Precio Italiano por unidad" inputMode="numeric" placeholder="automático" value={vi ? vi.toLocaleString('es-CO') : ''} onChange={(e) => setPeso(i, 'vi', e.target.value.replace(/\D/g, ''))} /></label>
                     </div>
                   </div>
                 </details>

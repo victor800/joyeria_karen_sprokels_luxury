@@ -32,6 +32,7 @@ type Piezas = {
   tipos: TipoB[];
   pesos: Record<string, number>; // mm -> gramos (oro 18k, balín liso)
   valores: Record<string, number>; // mm -> valor fijo $ por unidad (opcional)
+  valoresIta: Record<string, number>; // precio manual Italiano
   inicial: { pequena: number; mediana: number; grande: number };
   dijes: DijeCfg[];
 };
@@ -51,7 +52,7 @@ const DEF_PIEZAS: Piezas = {
     { id: 'estriado', nombre: 'Estriado (rayado)', factor: 0.94 },
   ],
   pesos: { '2': 0.03, '2.5': 0.05, '3': 0.07, '4': 0.15, '5': 0.28, '6': 0.48, '8': 1.1, '10': 2.1 },
-  valores: {},
+  valores: {}, valoresIta: {},
   inicial: { pequena: 0.3, mediana: 0.6, grande: 1.0 },
   dijes: [
     { id: 'corazon', nombre: 'Corazón', gramos: 0.5 },
@@ -106,10 +107,12 @@ function normPiezas(raw: unknown): Piezas {
   if (r.valores && typeof r.valores === 'object') {
     Object.entries(r.valores).forEach(([k, v]) => { const n = Number(v); if (n > 0) valores[k] = n; });
   }
+  const valoresIta: Record<string, number> = {};
+  Object.entries(r.valoresIta || {}).forEach(([k, v]) => { const n = Number(v); if (n > 0) valoresIta[k] = n; });
   return {
     tipos: r.tipos.length ? r.tipos : DEF_PIEZAS.tipos,
     pesos: Object.keys(r.pesos).length ? r.pesos : DEF_PIEZAS.pesos,
-    valores,
+    valores, valoresIta,
     inicial: { ...DEF_PIEZAS.inicial, ...(r.inicial || {}) },
     dijes: r.dijes.length ? r.dijes : DEF_PIEZAS.dijes,
   };
@@ -143,7 +146,7 @@ function totalGramos(d: Dis, p: Piezas, oro?: string) {
 function valorOro(d: Dis, p: Piezas, oro: string, c: Config) {
   const pg = precioGramo(oro, c);
   const bal = d.balines.reduce((s, b) => {
-    const fijo = p.valores[String(b.mm)];
+    const fijo = (oro === '24k' ? p.valoresIta : p.valores)?.[String(b.mm)];
     const f = p.tipos.find((t) => t.id === b.tipo)?.factor ?? 1;
     const unit = fijo && fijo > 0 ? fijo * f : pesoBalin(b, p, oro) * pg;
     return s + unit * b.cant;
@@ -614,7 +617,7 @@ function Desliza({ total, children }: { total: number; children: React.ReactNode
 
 /* ---------- Formulario de piezas (config) ---------- */
 const pfFrom = (p: Piezas): PF => ({
-  pesos: sizesOf(p).map((n) => ({ mm: String(n), g: String(p.pesos[String(n)]), v: p.valores[String(n)] ? String(p.valores[String(n)]) : '' })),
+  pesos: sizesOf(p).map((n) => ({ mm: String(n), g: String(p.pesos[String(n)]), v: p.valores[String(n)] ? String(p.valores[String(n)]) : '', vi: p.valoresIta?.[String(n)] ? String(p.valoresIta[String(n)]) : '' })),
   tipos: p.tipos.map((t) => ({ id: t.id, nombre: t.nombre, f: String(Math.round(t.factor * 1000) / 10) })),
   ini: { pequena: String(p.inicial.pequena), mediana: String(p.inicial.mediana), grande: String(p.inicial.grande) },
   dijes: p.dijes.map((d) => ({ id: d.id, nombre: d.nombre, g: String(d.gramos) })),
@@ -622,14 +625,15 @@ const pfFrom = (p: Piezas): PF => ({
 function pfTo(pf: PF): Piezas | null {
   const pesos: Record<string, number> = {};
   const valores: Record<string, number> = {};
+  const valoresIta: Record<string, number> = {};
   pf.pesos.forEach((r) => {
     const mm = gr(r.mm), g = gr(r.g), v = num(r.v);
-    if (mm > 0 && g > 0) { pesos[String(mm)] = g; if (v > 0) valores[String(mm)] = v; }
+    if (mm > 0 && g > 0) { pesos[String(mm)] = g; if (v > 0) valores[String(mm)] = v; if (num(r.vi) > 0) valoresIta[String(mm)] = num(r.vi); }
   });
   const tipos = pf.tipos.filter((t) => t.id).map((t) => ({ id: t.id, nombre: t.nombre.trim() || t.id, factor: (gr(t.f) || 100) / 100 }));
   if (!Object.keys(pesos).length || !tipos.length) return null;
   return {
-    pesos, valores, tipos,
+    pesos, valores, valoresIta, tipos,
     inicial: { pequena: gr(pf.ini.pequena), mediana: gr(pf.ini.mediana), grande: gr(pf.ini.grande) },
     dijes: pf.dijes.filter((d) => d.id).map((d) => ({ id: d.id, nombre: d.nombre.trim() || d.id, gramos: gr(d.g) })),
   };
