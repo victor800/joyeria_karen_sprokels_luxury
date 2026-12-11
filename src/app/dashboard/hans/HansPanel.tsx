@@ -36,7 +36,8 @@ type Piezas = {
   dijes: DijeCfg[];
 };
 
-const DENS_24 = 1.24; // el oro 24k pesa ~24 % más que el 18k para la misma pieza
+const DENS_24 = 1; // la clave '24k' ahora es 18k Italiano: pesa igual que el Nacional
+const ORO_TXT: Record<string, string> = { '18k': '18k Nacional', '24k': '18k Italiano' };
 const INI_MM = { pequena: 7, mediana: 9, grande: 12 };
 const INI_TXT = { pequena: 'Pequeña (7 mm)', mediana: 'Mediana (9 mm)', grande: 'Grande (12 mm)' };
 const METALES: Metal[] = ['dorado', 'plateado', 'rosado', 'negro'];
@@ -168,7 +169,7 @@ const SEP = '|';
 const MAX_FOTOS = 6;
 const MAX_VIDEO_MB = 50;
 const VERDE = '#0b4a2e';
-const FACTOR_18K = 0.75;
+
 
 const FORM_VACIO = {
   nombre: '', categoria: '', tipo: 'ambos' as Tipo, material: '', precio_menudeo: '', precio_mayorista: '',
@@ -944,11 +945,6 @@ export default function HansPanel() {
   }
 
   /* ---------- Configuración ---------- */
-  const calc18desde24 = () => {
-    const v24 = num(cfgForm.oro24);
-    if (!v24) return avisar('Primero escribe el precio del oro 24k.');
-    setCfgForm((f) => ({ ...f, oro18: String(Math.round((v24 * FACTOR_18K) / 100) * 100) }));
-  };
 
   async function guardarConfig() {
     const nuevo: Config = { oro18: num(cfgForm.oro18), oro24: num(cfgForm.oro24), actualizado: new Date().toISOString() };
@@ -1056,7 +1052,7 @@ export default function HansPanel() {
           <h3>{x.nombre}</h3>
           <div className="hn-pills">
             {!on && <span className="hn-pill rev">EN REVISIÓN</span>}
-            {x.oro && <span className="hn-pill oro">Oro {x.oro}{gr(xe.gramos) ? ` · ${gr(xe.gramos)} g` : ''}</span>}
+            {x.oro && <span className="hn-pill oro">Oro {ORO_TXT[x.oro]}{gr(xe.gramos) ? ` · ${gr(xe.gramos)} g` : ''}</span>}
             {x.video_url && <a className="hn-pill vid" href={x.video_url} target="_blank" rel="noreferrer">▶ Video</a>}
           </div>
 
@@ -1327,7 +1323,6 @@ export default function HansPanel() {
           nOro={nOro}
           pf={pf}
           setPf={setPf}
-          calc18desde24={calc18desde24}
           guardarConfig={guardarConfig}
           guardando={guardandoCfg}
           draw={{ metales: METAL, dije: drawDije, inicial: drawInicial }}
@@ -1603,7 +1598,7 @@ export default function HansPanel() {
                       <div><span>Balines ({dis.balines.reduce((s, b) => s + b.cant, 0)} u.)</span><span>{pesoDis.balines} g</span></div>
                       <div><span>Inicial</span><span>{pesoDis.inicial} g</span></div>
                       <div><span>Dije</span><span>{pesoDis.dije} g</span></div>
-                      <div className="t"><span>Peso total{form.oro ? ` en oro ${form.oro}` : ' (elige quilataje abajo)'}</span><span>{pesoDis.total} g</span></div>
+                      <div className="t"><span>Peso total{form.oro ? ` en oro ${ORO_TXT[form.oro]}` : ' (elige tipo de oro abajo)'}</span><span>{pesoDis.total} g</span></div>
                     </div>
                   )}
                 </>
@@ -1615,19 +1610,19 @@ export default function HansPanel() {
               <span>Si la prenda es de oro, el precio se calcula con el precio del gramo y los valores por balín de la pestaña Configuración.</span>
               <div className="hn-f" style={{ marginBottom: 0 }}>
                 <div>
-                  <label htmlFor="hn-o">Quilataje</label>
-                  <select id="hn-o" value={form.oro} onChange={set('oro')}>
-                    <option value="">Sin oro (precio manual)</option>
-                    <option value="18k">Oro 18 k</option>
-                    <option value="24k">Oro 24 k</option>
-                  </select>
+                  <label htmlFor="hn-o">Tipo de oro</label>
+<select id="hn-o" value={form.oro} onChange={set('oro')}>
+  <option value="">Sin oro (precio manual)</option>
+  <option value="18k">Oro 18k Nacional</option>
+  <option value="24k">Oro 18k Italiano</option>
+</select>
                 </div>
                 {form.oro && !disOn && <div><label htmlFor="hn-g">Gramos de oro</label><input id="hn-g" inputMode="decimal" value={form.gramos} onChange={set('gramos')} placeholder="Ej.: 3.5" /></div>}
                 {form.oro && disOn && <div><label>Gramos de oro (del diseño)</label><input readOnly value={`${formEf.gramos} g`} /></div>}
                 {form.oro && verMenudeo && <div><label htmlFor="hn-mo">Mano de obra menudeo ($)</label><input id="hn-mo" inputMode="numeric" value={form.mano_obra} onChange={set('mano_obra')} placeholder="Ej.: 40000" /></div>}
                 {form.oro && verMayor && <div><label htmlFor="hn-mw">Mano de obra mayorista ($)</label><input id="hn-mw" inputMode="numeric" value={form.mano_obra_mayor} onChange={set('mano_obra_mayor')} placeholder="Ej.: 25000" /></div>}
               </div>
-              {sinPrecioOro && <div className="hn-warn">Aún no hay precio de oro {form.oro} configurado. Ve a ⚙ Configuración.</div>}
+              {sinPrecioOro && <div className="hn-warn">Aún no hay precio de oro {ORO_TXT[form.oro]} configurado. Ve a ⚙ Configuración.</div>}
               {form.oro && !sinPrecioOro && prevM.auto && (
                 <div className="hn-calc">
                   {verMenudeo && <div>Menudeo: <b>{copN(prevM.valor)}</b></div>}

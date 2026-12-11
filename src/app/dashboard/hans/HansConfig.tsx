@@ -25,13 +25,12 @@ type Props = {
   nOro: number;
   pf: PF;
   setPf: React.Dispatch<React.SetStateAction<PF>>;
-  calc18desde24: () => void;
   guardarConfig: () => void;
   guardando: boolean;
   draw: Draw;
 };
 
-const DENS_24 = 1.24;
+const DENS_24 = 1;
 const INI_MM = { pequena: 7, mediana: 9, grande: 12 };
 const INI_TXT = { pequena: 'Pequeña', mediana: 'Mediana', grande: 'Grande' };
 const PRESET_DIJES = ['corazon', 'estrella', 'cruz', 'luna', 'mariposa', 'trebol', 'hamsa', 'infinito', 'ancla', 'medalla'];
@@ -248,7 +247,7 @@ function Carrusel({ total, children }: { total: number; children: React.ReactNod
   );
 }
 
-export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, calc18desde24, guardarConfig, guardando, draw }: Props) {
+export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, guardarConfig, guardando, draw }: Props) {
   const [nuevoMm, setNuevoMm] = useState('');
   const [nuevoTipo, setNuevoTipo] = useState('');
   const [nuevoDije, setNuevoDije] = useState('');
@@ -420,7 +419,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         @media (max-width: 700px) {
           .cf { gap: 12px; }
 
-          /* oro compacto: 24K y 18K lado a lado */
+          /* oro compacto: Nacional e Italiano lado a lado */
           .cf-oro { grid-template-columns: 1fr 1fr; gap: 10px; }
           .cf-gold { padding: 14px; border-radius: 18px; }
           .cf-gold small { font-size: 9.5px; letter-spacing: .14em; }
@@ -468,34 +467,33 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         }
       `}</style>
 
-      {/* ===== PRECIO DEL ORO ===== */}
+           {/* ===== PRECIO DEL ORO ===== */}
       <section className="cf-oro" aria-label="Precio del oro">
         <div className="cf-gold">
-          <small>Oro · pureza máxima</small>
-          <h3>24 K</h3>
+          <small>Oro 18k</small>
+          <h3>Nacional</h3>
           <label className="cf-gin">
             <span>$</span>
-            <input aria-label="Precio oro 24k por gramo" inputMode="numeric" placeholder="0"
+            <input aria-label="Precio oro 18k Nacional por gramo" inputMode="numeric" placeholder="0"
+              value={p18 ? p18.toLocaleString('es-CO') : ''} onChange={(e) => setCfgForm((f) => ({ ...f, oro18: e.target.value.replace(/\D/g, '') }))} />
+            <em>/ gramo</em>
+          </label>
+          <div className="cf-cap">por gramo</div>
+        </div>
+        <div className="cf-gold">
+          <small>Oro 18k</small>
+          <h3>Italiano</h3>
+          <label className="cf-gin">
+            <span>$</span>
+            <input aria-label="Precio oro 18k Italiano por gramo" inputMode="numeric" placeholder="0"
               value={p24 ? p24.toLocaleString('es-CO') : ''} onChange={(e) => setCfgForm((f) => ({ ...f, oro24: e.target.value.replace(/\D/g, '') }))} />
             <em>/ gramo</em>
           </label>
           <div className="cf-cap">por gramo</div>
         </div>
-        <div className="cf-gold">
-          <small>Oro · el más vendido</small>
-          <h3>18 K</h3>
-          <label className="cf-gin">
-            <span>$</span>
-            <input aria-label="Precio oro 18k por gramo" inputMode="numeric" placeholder="0"
-              value={p18 ? p18.toLocaleString('es-CO') : ''} onChange={(e) => setCfgForm((f) => ({ ...f, oro18: e.target.value.replace(/\D/g, '') }))} />
-            <em>/ gramo</em>
-          </label>
-          <div className="cf-cap">por gramo</div>
-          <button type="button" onClick={calc18desde24}>Calcular desde 24k (75 %)</button>
-        </div>
         <div className="cf-info">
-          <div><span>Vigente 24k</span><b>{copN(cfg.oro24)}</b></div>
-          <div><span>Vigente 18k</span><b>{copN(cfg.oro18)}</b></div>
+          <div><span>Vigente Nacional</span><b>{copN(cfg.oro18)}</b></div>
+          <div><span>Vigente Italiano</span><b>{copN(cfg.oro24)}</b></div>
           <div><span>Prendas con oro</span><b>{nOro}</b></div>
           <div><span>Actualizado</span><b style={{ fontSize: 13 }}>{fecha}</b></div>
         </div>
@@ -520,7 +518,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
       {/* ===== BALINES ===== */}
       <Sec icon="●" titulo="Balines" cuenta={pf.pesos.length} abierto={ab.balines} onToggle={() => tg('balines')}>
         <Ayuda>
-          Peso de un balín <b>liso en oro 18 k</b> según su diámetro (el 24 k se calcula ×{DENS_24}). El <b>valor fijo $</b> es opcional:
+          Peso de un balín <b>liso en oro 18k</b> según su diámetro (igual para Nacional e Italiano). El <b>valor fijo $</b> es opcional:
           si lo escribes, ese balín vale siempre ese precio por unidad; si lo dejas vacío, vale <b>peso × precio del gramo</b>.
           Toca el peso de cada tarjeta para editarlo. Todo se guarda en la hoja y, al cambiar el oro, con <b>Guardar y aplicar</b> se recalculan todas las prendas.
         </Ayuda>
@@ -546,8 +544,8 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
                         <span><span className="fix">Fijo</span> <em>{copN(v)}</em></span>
                       ) : (
                         <>
-                          <span>18k <em>{p18 > 0 && g > 0 ? copN(g * p18) : '—'}</em></span>
-                          <span>24k <em>{p24 > 0 && g > 0 ? copN(g * DENS_24 * p24) : '—'}</em></span>
+                          <span>Nacional <em>{p18 > 0 && g > 0 ? copN(g * p18) : '—'}</em></span>
+                          <span>Italiano <em>{p24 > 0 && g > 0 ? copN(g * DENS_24 * p24) : '—'}</em></span>
                         </>
                       )}
                     </span>
@@ -615,7 +613,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         </Sec>
 
         <Sec icon="A" titulo="Placa de inicial" cuenta={3} abierto={ab.inicial} onToggle={() => tg('inicial')}>
-          <Ayuda>Peso en gramos (oro 18 k) según el tamaño. Dibujadas a escala real.</Ayuda>
+          <Ayuda>Peso en gramos (oro 18k) según el tamaño. Dibujadas a escala real.</Ayuda>
           <div className="cf-igrid">
             {(['pequena', 'mediana', 'grande'] as const).map((k) => (
               <div className="cf-i" key={k}>
@@ -627,9 +625,9 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
                   <strong>{INI_TXT[k]}</strong>
                   <label className="cf-fld"><input aria-label={`Peso inicial ${INI_TXT[k]}`} inputMode="decimal" value={pf.ini[k]} onChange={(e) => setPf((p) => ({ ...p, ini: { ...p.ini, [k]: e.target.value } }))} /><em>g</em></label>
                   <div className="cf-val">
-                    {p18 > 0 && gr(pf.ini[k]) > 0 ? <>18k <b>{copN(gr(pf.ini[k]) * p18)}</b></> : <>&nbsp;</>}
+                    {p18 > 0 && gr(pf.ini[k]) > 0 ? <>Nacional <b>{copN(gr(pf.ini[k]) * p18)}</b></> : <>&nbsp;</>}
                     <br />
-                    {p24 > 0 && gr(pf.ini[k]) > 0 ? <>24k <b>{copN(gr(pf.ini[k]) * DENS_24 * p24)}</b></> : <>&nbsp;</>}
+                    {p24 > 0 && gr(pf.ini[k]) > 0 ? <>Italiano <b>{copN(gr(pf.ini[k]) * DENS_24 * p24)}</b></> : <>&nbsp;</>}
                   </div>
                 </div>
               </div>
@@ -640,7 +638,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
 
       {/* ===== DIJES (carrusel en móvil) ===== */}
       <Sec icon="♥" titulo="Dijes" cuenta={pf.dijes.length} abierto={ab.dijes} onToggle={() => tg('dijes')}>
-        <Ayuda>Peso en gramos (oro 18 k) de cada dije. Los que agregues se muestran como una placa genérica. En el celular, desliza o usa las flechas.</Ayuda>
+        <Ayuda>Peso en gramos (oro 18k) de cada dije. Los que agregues se muestran como una placa genérica. En el celular, desliza o usa las flechas.</Ayuda>
         <Carrusel total={pf.dijes.length + 1}>
           {pf.dijes.map((d, i) => (
             <div className="cf-dc" key={d.id}>
@@ -652,9 +650,9 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
                 <input aria-label="Nombre del dije" value={d.nombre} onChange={(e) => setDije(i, 'nombre', e.target.value)} />
                 <label className="cf-fld"><input aria-label="Peso del dije" inputMode="decimal" value={d.g} onChange={(e) => setDije(i, 'g', e.target.value)} /><em>g</em></label>
                 <div className="cf-val">
-                  {p18 > 0 && gr(d.g) > 0 ? <>18k <b>{copN(gr(d.g) * p18)}</b></> : <>&nbsp;</>}
+                  {p18 > 0 && gr(d.g) > 0 ? <>Nacional <b>{copN(gr(d.g) * p18)}</b></> : <>&nbsp;</>}
                   <br />
-                  {p24 > 0 && gr(d.g) > 0 ? <>24k <b>{copN(gr(d.g) * DENS_24 * p24)}</b></> : <>&nbsp;</>}
+                  {p24 > 0 && gr(d.g) > 0 ? <>Italiano <b>{copN(gr(d.g) * DENS_24 * p24)}</b></> : <>&nbsp;</>}
                 </div>
               </div>
             </div>
