@@ -26,28 +26,47 @@ const ICONOS: Record<string, string> = {
   inventario: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
   apartados: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
   personalizados: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
- 
   promos: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8zM7 7h.01',
   proveedores: 'M1 3h15v13H1zM16 8h4l3 3v5h-7zM5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   reportes: 'M3 3v18h18M7 15l4-4 3 3 5-6',
   usuarios: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   salir: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  // ── Caja ──
+  caja: 'M3 7h18v13H3zM7 7V4h10v3M12 11v6M14.5 12.5c-.5-.8-1.5-1-2.5-1-1.2 0-2 .6-2 1.4s.8 1.2 2 1.4 2 .6 2 1.4-.8 1.4-2 1.4c-1 0-2-.3-2.5-1',
+  cajaDia: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
+  venta: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8',
+  ventas: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  liquidacion: 'M9 14l2 2 4-4M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z',
 };
 
 // contador: clave del número que se muestra en el círculo (se define en src/lib/contadores.ts)
 // Pon la clave SOLO cuando ya exista en FUENTES; si no, el círculo no tiene de dónde leer.
-type Item = { href: string; t: string; i: string; contador?: string };
+// hijos: si el item los tiene, se dibuja como pestaña desplegable (ver bloque "Caja" más abajo).
+// exacto: el item solo se marca activo en esa ruta exacta (no en sus subrutas).
+type Item = { href: string; t: string; i: string; contador?: string; hijos?: Item[]; exacto?: boolean };
 type Grupo = { titulo: string; items: Item[] };
+
+/** Subpestañas de Caja (todas viven bajo /dashboard/caja). */
+const CAJA_HIJOS: Item[] = [
+  { href: '/dashboard/caja', t: 'Caja del día', i: 'cajaDia', exacto: true },
+  { href: '/dashboard/caja/nueva-venta', t: 'Registrar venta', i: 'venta' },
+  { href: '/dashboard/caja/ventas', t: 'Ventas y reportes', i: 'ventas' },
+  { href: '/dashboard/caja/liquidacion', t: 'Liquidación semanal', i: 'liquidacion' },
+  { href: '/dashboard/caja/equipo', t: 'Artesanos y comisiones', i: 'clientes' },
+  { href: '/dashboard/caja/cierres', t: 'Cierres de caja', i: 'boveda' },
+];
+
+const RUTA_CAJA = '/dashboard/caja';
 
 const GRUPOS: Grupo[] = [
   {
     titulo: 'Principal',
     items: [
       { href: '/dashboard', t: 'Inicio', i: 'inicio' },
+      { href: RUTA_CAJA, t: 'Caja', i: 'caja', hijos: CAJA_HIJOS },
       { href: '/dashboard/pedidos', t: 'Pedidos', i: 'pedidos', contador: 'pedidos' },
       { href: '/dashboard/domiciliarios', t: 'Domiciliarios', i: 'domi', contador: 'domiciliarios' },
       { href: '/dashboard/web-domiciliarios', t: 'Web domiciliarios', i: 'webdomi' },
-      
     ],
   },
   {
@@ -65,7 +84,6 @@ const GRUPOS: Grupo[] = [
       { href: '/dashboard/clientes', t: 'Clientes VIP', i: 'clientes', contador: 'clientes' },
       { href: '/dashboard/apartados', t: 'Apartados', i: 'apartados', contador: 'apartados' },
       { href: '/dashboard/personalizados', t: 'Personalizados', i: 'personalizados', contador: 'personalizados' },
-      
     ],
   },
   {
@@ -87,6 +105,7 @@ const GRUPOS: Grupo[] = [
 
 const CLAVE_GRUPOS = 'sb-compactos';
 const CLAVE_MINI = 'sb-mini';
+const CLAVE_CAJA = 'sb-caja';
 
 export default function Sidebar() {
   const ruta = usePathname() ?? '';
@@ -94,6 +113,7 @@ export default function Sidebar() {
   const [abierto, setAbierto] = useState(false); // móvil: menú deslizable
   const [mini, setMini] = useState(false); // escritorio: barra de íconos
   const [compactos, setCompactos] = useState<string[]>([]);
+  const [cajaAbierta, setCajaAbierta] = useState(false); // lista desplegable de Caja
   const [destino, setDestino] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState(false); // popup de cerrar sesión
   const contadores = useContadores(); // números de los círculos del menú
@@ -103,11 +123,17 @@ export default function Sidebar() {
       const g = localStorage.getItem(CLAVE_GRUPOS);
       if (g) setCompactos(JSON.parse(g));
       setMini(localStorage.getItem(CLAVE_MINI) === '1');
+      setCajaAbierta(localStorage.getItem(CLAVE_CAJA) === '1');
     } catch {}
   }, []);
 
   useEffect(() => {
     setDestino(null);
+  }, [ruta]);
+
+  // Si entras a cualquier página de Caja, la lista se abre sola
+  useEffect(() => {
+    if (ruta === RUTA_CAJA || ruta.startsWith(RUTA_CAJA + '/')) setCajaAbierta(true);
   }, [ruta]);
 
   // Marca el contenedor .dash para que el grid cambie el ancho del menú
@@ -151,6 +177,14 @@ export default function Sidebar() {
       return nuevo;
     });
 
+  const alternarCaja = () =>
+    setCajaAbierta((v) => {
+      try {
+        localStorage.setItem(CLAVE_CAJA, v ? '0' : '1');
+      } catch {}
+      return !v;
+    });
+
   const alternarMenu = () => {
     if (window.matchMedia('(max-width: 900px)').matches) {
       setAbierto((v) => !v);
@@ -165,8 +199,9 @@ export default function Sidebar() {
   };
 
   const actual = destino ?? ruta;
-  const esActivo = (href: string) =>
-    href === '/dashboard' ? actual === href : actual === href || actual.startsWith(href + '/');
+  const esActivo = (href: string, exacto?: boolean) =>
+    href === '/dashboard' || exacto ? actual === href : actual === href || actual.startsWith(href + '/');
+  const enCaja = actual === RUTA_CAJA || actual.startsWith(RUTA_CAJA + '/');
 
   const claseMenu = ['d-side', 'sb', abierto ? 'abierto' : '', actual === '/dashboard' ? 'en-inicio' : '']
     .filter(Boolean)
@@ -188,6 +223,29 @@ export default function Sidebar() {
         .dash-mini .sb-nav a { position: relative; }
         .dash-mini .sb-nav a .sb-ins { position: absolute !important; top: 3px; right: 4px; margin: 0 !important;
           min-width: 16px !important; height: 16px !important; padding: 0 4px !important; font-size: 9px !important; }
+
+        /* ───── Caja: pestaña desplegable ───── */
+        .sb-nav .sb-caja-btn { cursor: pointer; }
+        /* Cuando estás dentro de Caja, la pestaña madre se resalta en dorado (el hijo activo lleva la pastilla crema) */
+        .sb-nav a.sb-caja-btn.activo { color: var(--oro2, #f0d680); }
+        .sb-nav .sb-cj-chev { flex: 0 0 auto; width: 16px; height: 16px; margin-left: auto; margin-right: 20px; transition: transform .2s ease; }
+        .sb-nav .sb-caja-btn.abierta .sb-cj-chev { transform: rotate(180deg); }
+
+        /* Lista de subpestañas: sangría con línea dorada a la izquierda (la pastilla activa sigue llegando al borde derecho) */
+        .sb-nav .sb-sub { display: grid; gap: 2px; margin: 2px 0 8px 22px; padding-left: 10px; border-left: 1px solid rgba(201,162,74,.35); }
+        .sb-nav .sb-sub a { font-size: .92em; padding-top: 11px; padding-bottom: 11px; margin-bottom: 0; }
+        .sb-nav .sb-sub a svg { width: 17px; height: 17px; }
+
+        /* Menú reducido (solo íconos): contenedores centrados como el resto, sin flecha ni sangría */
+        .dash.dash-mini .sb-caja,
+        .dash.dash-mini .sb-sub { display: flex; flex-direction: column; align-items: center; }
+        .dash.dash-mini .sb-nav .sb-sub { margin: 2px 0 8px; padding-left: 0; border-left: 0; gap: 0; }
+        .dash.dash-mini .sb-nav .sb-cj-chev { display: none; }
+        .dash.dash-mini .sb-nav a.sb-caja-btn.activo {
+          background: linear-gradient(135deg, rgba(201,162,74,.3), rgba(201,162,74,.08));
+          border-color: rgba(201,162,74,.5); color: var(--oro2, #f0d680);
+        }
+        @media (prefers-reduced-motion: reduce) { .sb-nav .sb-cj-chev { transition: none; } }
       `}</style>
 
       {/* Suena cuando llega un pedido nuevo (el contador de pedidos sube) */}
@@ -235,6 +293,58 @@ export default function Sidebar() {
                   </svg>
                 </button>
                 {g.items.map((e) => {
+                  // ───── Pestaña con lista desplegable (Caja) ─────
+                  if (e.hijos) {
+                    return (
+                      <div key={e.href} className="sb-caja">
+                        <Link
+                          href={e.href}
+                          prefetch={false}
+                          title={e.t}
+                          className={`sb-caja-btn${enCaja ? ' activo' : ''}${cajaAbierta ? ' abierta' : ''}`}
+                          aria-expanded={cajaAbierta}
+                          aria-controls="sb-caja-sub"
+                          onClick={(ev) => {
+                            // No navega: solo abre/cierra la lista. Las páginas están en las subpestañas.
+                            ev.preventDefault();
+                            alternarCaja();
+                          }}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden>
+                            <path d={ICONOS[e.i]} />
+                          </svg>
+                          <span className="sb-t">{e.t}</span>
+                          <svg viewBox="0 0 24 24" aria-hidden className="sb-cj-chev">
+                            <path d="M6 9l6 6 6-6" />
+                          </svg>
+                        </Link>
+                        {cajaAbierta && (
+                          <div id="sb-caja-sub" className="sb-sub">
+                            {e.hijos.map((h) => (
+                              <Link
+                                key={h.href}
+                                href={h.href}
+                                title={h.t}
+                                prefetch
+                                onClick={() => {
+                                  setDestino(h.href);
+                                  setAbierto(false);
+                                }}
+                                aria-current={esActivo(h.href, h.exacto) ? 'page' : undefined}
+                              >
+                                <svg viewBox="0 0 24 24" aria-hidden>
+                                  <path d={ICONOS[h.i]} />
+                                </svg>
+                                <span className="sb-t">{h.t}</span>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  // ───── Pestaña normal ─────
                   const n = e.contador ? contadores[e.contador] ?? 0 : 0;
                   return (
                     <Link
@@ -247,7 +357,7 @@ export default function Sidebar() {
                         setDestino(e.href);
                         setAbierto(false);
                       }}
-                      aria-current={esActivo(e.href) ? 'page' : undefined}
+                      aria-current={esActivo(e.href, e.exacto) ? 'page' : undefined}
                     >
                       <svg viewBox="0 0 24 24" aria-hidden>
                         <path d={ICONOS[e.i]} />

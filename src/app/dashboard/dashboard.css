@@ -888,3 +888,17 @@
 .d-est.e-entregado { background: rgba(50, 180, 110, 0.18); border-color: rgba(80, 210, 140, 0.5); }
 .d-est.e-cancelado { background: rgba(200, 70, 60, 0.18); border-color: rgba(230, 100, 90, 0.5); }
 
+/* ═════════ FIX: precio del oro legible en MÓVIL ═════════
+   En móvil las cajas 24K/18K quedan crema (regla "BLANCO EN TODAS LAS PESTAÑAS"),
+   pero el texto seguía en colores claros del hero oscuro (crema sobre crema).
+   Aquí el número va en NEGRO verdoso y la etiqueta en gris oscuro. */
+@media (max-width: 900px) {
+  .dash .d-precios em { color: var(--tenue); }
+  .dash .d-precios strong {
+    color: #14231d;
+    -webkit-text-fill-color: #14231d;
+    font-weight: 700;
+  }
+  .dash .d-precios > small { color: #a9832e; }
+  .dash .d-precios a { color: var(--verde3); }
+}
