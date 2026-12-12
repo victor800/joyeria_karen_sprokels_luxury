@@ -25,9 +25,8 @@ const CAMPOS_UI: { id: string; label: string; tab: TabId }[] = [
   { id: 'correo', label: 'Correo', tab: 'joyeria' },
   { id: 'direccion', label: 'Dirección', tab: 'joyeria' },
   { id: 'instagram', label: 'Instagram', tab: 'joyeria' },
-  { id: 'p24', label: 'Oro 24K', tab: 'oro' },
-  { id: 'p18', label: 'Oro 18K', tab: 'oro' },
-  { id: 'p14', label: 'Oro 14K', tab: 'oro' },
+  { id: 'p18n', label: 'Oro 18K Nacional', tab: 'oro' },
+  { id: 'p18i', label: 'Oro 18K Italiano', tab: 'oro' },
   { id: 'margen', label: 'Margen', tab: 'oro' },
   { id: 'domicilio', label: 'Domicilio', tab: 'entregas' },
   { id: 'horario', label: 'Horario', tab: 'entregas' },
@@ -334,9 +333,8 @@ export default function ConfiguracionForm({ inicial }: { inicial: Record<string,
         <section className="d-card" role="tabpanel">
           <h3>Precio del gramo de oro (COP)</h3>
           <div className="d-form">
-            {campo('p24', 'Oro 24K', { inputMode: 'numeric', placeholder: '0' })}
-            {campo('p18', 'Oro 18K', { inputMode: 'numeric', placeholder: '0' })}
-            {campo('p14', 'Oro 14K', { inputMode: 'numeric', placeholder: '0' })}
+            {campo('p18n', 'Oro 18K Nacional', { inputMode: 'numeric', placeholder: '0' })}
+            {campo('p18i', 'Oro 18K Italiano', { inputMode: 'numeric', placeholder: '0' })}
             {campo('margen', 'Margen sobre el precio (%)', { inputMode: 'decimal', placeholder: '0' })}
           </div>
         </section>

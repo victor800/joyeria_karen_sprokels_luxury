@@ -7,12 +7,12 @@ import { hojaSWR, invalidarHoja, HOJAS } from './cache-hojas';
 /** Campos que se pueden editar desde el panel */
 export const CAMPOS = [
   'nombre', 'encabezado', 'logo_url', 'nit', 'telefono', 'correo', 'direccion', 'instagram',
-  'p24', 'p18', 'p14', 'margen',
+  'p18n', 'p18i', 'margen',
   'domicilio', 'horario', 'cobertura', 'seguro',
 ] as const;
 export type Campo = (typeof CAMPOS)[number];
 
-const NUMERICOS: Campo[] = ['p24', 'p18', 'p14', 'margen', 'domicilio', 'seguro'];
+const NUMERICOS: Campo[] = ['p18n', 'p18i', 'margen', 'domicilio', 'seguro'];
 
 /** Campos protegidos: se generan una vez y no se pueden modificar */
 const FIJOS = ['id', 'slug', 'creado'] as const;
@@ -20,7 +20,7 @@ const FIJOS = ['id', 'slug', 'creado'] as const;
 /** Campos que ve el cliente en la página pública (sin margen, NIT ni correo) */
 export const PUBLICOS = [
   'slug', 'nombre', 'encabezado', 'logo_url', 'telefono', 'instagram', 'direccion', 'horario',
-  'p24', 'p18', 'p14', 'domicilio', 'cobertura', 'seguro',
+  'p18n', 'p18i', 'p18', 'domicilio', 'cobertura', 'seguro',
 ] as const;
 
 export type Config = Record<string, string>;
@@ -73,11 +73,15 @@ async function leerFilas(): Promise<Config> {
   (res.data.values ?? []).slice(1).forEach(([k, v]) => {
     if (k) cfg[String(k)] = String(v ?? '');
   });
+  // El precio 18K que ya existía pasa a ser el Nacional
+  cfg.p18n ||= cfg.p18 ?? '';
+  // Alias temporal: el código que todavía lee p18 sigue funcionando
+  cfg.p18 = cfg.p18n;
   return cfg;
 }
 
 async function escribir(cfg: Config) {
-  const orden = [...FIJOS, ...CAMPOS, 'url_tienda', 'actualizado'];
+  const orden = [...FIJOS, ...CAMPOS, 'url_tienda', 'oro_actualizado', 'actualizado'];
   const filas = [['clave', 'valor'], ...orden.map((k) => [k, cfg[k] ?? ''])];
   const api = hojas();
   await api.spreadsheets.values.clear({ spreadsheetId: SHEET_ID(), range: `${HOJA_CONFIG}!A:B` });
@@ -137,11 +141,15 @@ function limpiar(campo: Campo, valor: unknown): string {
 /** Guarda solo los campos permitidos; id y slug nunca cambian. Guarda también la URL corta. */
 export async function guardarConfig(entrada: Record<string, unknown>, origen: string): Promise<Config> {
   const cfg = await leerConfigFresca();
+  const oroAntes = `${cfg.p18n ?? ''}|${cfg.p18i ?? ''}`;
   for (const c of CAMPOS) {
     if (c in entrada) cfg[c] = limpiar(c, entrada[c]);
   }
+  cfg.p18 = cfg.p18n ?? '';
   cfg.url_tienda = urlTienda(origen, cfg.slug);
   cfg.actualizado = new Date().toISOString();
+  // La fecha del oro solo cambia cuando cambia un precio
+  if (`${cfg.p18n ?? ''}|${cfg.p18i ?? ''}` !== oroAntes) cfg.oro_actualizado = cfg.actualizado;
   await escribir(cfg);
   invalidarHoja(HOJAS.config);
   return cfg;
