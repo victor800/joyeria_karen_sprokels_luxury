@@ -27,6 +27,30 @@ export type Config = Record<string, string>;
 
 const MAX = 300;
 
+// ---------- Manejo de cuota de Google ----------
+const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function esCuota(e: unknown) {
+  const x = e as { code?: number; status?: number; message?: string };
+  return x?.code === 429 || x?.status === 429 || /quota|rate limit/i.test(x?.message ?? '');
+}
+
+function pestanaNoExiste(e: unknown) {
+  return /unable to parse range|not found/i.test((e as { message?: string })?.message ?? '');
+}
+
+/** Reintenta solo si es error de cuota: espera 1.5 s, 3 s, 6 s */
+async function conReintento<T>(fn: () => Promise<T>, intentos = 4): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!esCuota(e) || i >= intentos - 1) throw e;
+      await dormir(1500 * 2 ** i);
+    }
+  }
+}
+
 /** Ruta pública de la tienda: https://dominio.com/t/<slug> */
 export const RUTA_TIENDA = '/t';
 
@@ -63,10 +87,11 @@ async function leerFilas(): Promise<Config> {
 
   let res;
   try {
-    res = await leer();
-  } catch {
+    res = await conReintento(leer);
+  } catch (e) {
+    if (!pestanaNoExiste(e)) throw e; // la cuota u otros errores ya no crean pestañas
     await asegurarPestana(HOJA_CONFIG);
-    res = await leer();
+    res = await conReintento(leer);
   }
 
   const cfg: Config = {};
@@ -80,22 +105,30 @@ async function leerFilas(): Promise<Config> {
   return cfg;
 }
 
+/** Primero escribe, después borra solo lo que sobra: nunca se pierde la config */
 async function escribir(cfg: Config) {
   const orden = [...FIJOS, ...CAMPOS, 'url_tienda', 'oro_actualizado', 'actualizado'];
   const filas = [['clave', 'valor'], ...orden.map((k) => [k, cfg[k] ?? ''])];
   const api = hojas();
-  await api.spreadsheets.values.clear({ spreadsheetId: SHEET_ID(), range: `${HOJA_CONFIG}!A:B` });
-  await api.spreadsheets.values.update({
-    spreadsheetId: SHEET_ID(),
-    range: `${HOJA_CONFIG}!A1`,
-    valueInputOption: 'RAW',
-    requestBody: { values: filas },
-  });
+
+  await conReintento(() =>
+    api.spreadsheets.values.update({
+      spreadsheetId: SHEET_ID(),
+      range: `${HOJA_CONFIG}!A1`,
+      valueInputOption: 'RAW',
+      requestBody: { values: filas },
+    })
+  );
+
+  // Borra filas viejas que sobren (p24, p14, etc.) sin tocar lo nuevo
+  await api.spreadsheets.values
+    .clear({ spreadsheetId: SHEET_ID(), range: `${HOJA_CONFIG}!A${filas.length + 1}:B200` })
+    .catch(() => {});
 }
 
 /**
  * Lectura directa de Google; la primera vez crea el id único y el slug.
- * La usa guardarConfig para no pisar cambios con una copia vieja.
+ * La usa guardarConfig (y la página del panel) para no trabajar con una copia vieja.
  */
 export async function leerConfigFresca(): Promise<Config> {
   const cfg = await leerFilas();

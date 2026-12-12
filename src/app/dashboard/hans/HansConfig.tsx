@@ -74,6 +74,63 @@ function useMovil(px = 700) {
   return m;
 }
 
+/* ---------- Precio del oro guardado en la hoja Configuración (p18n = Nacional, p18i = Italiano) ---------- */
+type OroConf = { n: number; i: number; fecha: string };
+
+/**
+ * Lee el oro de Configuración SOLO:
+ *  - una vez al abrir esta pantalla (lectura fresca), y
+ *  - al volver a esta pestaña del navegador (como mucho cada 30 s, usando la copia del servidor).
+ * Nunca hay dos consultas a la vez, y `onCambio` solo se ejecuta si el precio es distinto al anterior.
+ */
+function useOroConfiguracion(onCambio: (o: OroConf) => void) {
+  const [oro, setOro] = useState<OroConf | null>(null);
+  const enCurso = useRef(false);
+  const ultimaVez = useRef(0);
+  const firma = useRef('');
+  const cb = useRef(onCambio);
+  useEffect(() => {
+    cb.current = onCambio;
+  });
+
+  const leer = useCallback(async (fresco: boolean) => {
+    if (enCurso.current) return; // nunca dos consultas a la vez
+    if (!fresco && Date.now() - ultimaVez.current < 30_000) return;
+    enCurso.current = true;
+    ultimaVez.current = Date.now();
+    try {
+      const r = await fetch(`/api/configuracion${fresco ? '?fresco=1' : ''}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = (await r.json()) as Record<string, string>;
+      const nuevo: OroConf = { n: num(d.p18n), i: num(d.p18i), fecha: d.oro_actualizado || '' };
+      const f = `${nuevo.n}|${nuevo.i}|${nuevo.fecha}`;
+      if (f === firma.current) return; // el precio no cambió: no se toca nada
+      firma.current = f;
+      setOro(nuevo);
+      cb.current(nuevo);
+    } catch {
+      /* sin conexión: se queda con lo que ya hay */
+    } finally {
+      enCurso.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    void leer(true);
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') void leer(false);
+    };
+    document.addEventListener('visibilitychange', alVolver);
+    window.addEventListener('focus', alVolver);
+    return () => {
+      document.removeEventListener('visibilitychange', alVolver);
+      window.removeEventListener('focus', alVolver);
+    };
+  }, [leer]);
+
+  return oro;
+}
+
 /* ---------- Balín realista (SVG). `medir` dibuja la llave de medida como en las fotos de producto ---------- */
 function Bead({ d, kind, real, medir }: { d: number; kind: string; real: Real; medir?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -260,6 +317,18 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
   });
   const tg = (k: keyof typeof ab) => setAb((a) => ({ ...a, [k]: !a[k] }));
 
+  // Precio guardado en Configuración: llena los campos solo si no estás editando y el precio cambió
+  const oroConf = useOroConfiguracion((o) => {
+    setCfgForm((f) =>
+      num(f.oro18) === cfg.oro18 && num(f.oro24) === cfg.oro24
+        ? { oro18: o.n ? String(o.n) : f.oro18, oro24: o.i ? String(o.i) : f.oro24 }
+        : f,
+    );
+  });
+  const vigenteN = oroConf?.n || cfg.oro18;
+  const vigenteI = oroConf?.i || cfg.oro24;
+  const sinAplicar = !!oroConf && ((oroConf.n > 0 && oroConf.n !== cfg.oro18) || (oroConf.i > 0 && oroConf.i !== cfg.oro24));
+
   const metales = { negro: PAL_NEGRO, ...draw.metales } as Record<MetalK, PalT>;
   const pal = metales[metal];
   const real = REAL[metal];
@@ -297,7 +366,8 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
     setNuevoDije('');
   }
 
-  const fecha = cfg.actualizado ? new Date(cfg.actualizado).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : 'sin guardar';
+  const fechaBase = oroConf?.fecha || cfg.actualizado;
+  const fecha = fechaBase ? new Date(fechaBase).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : 'sin guardar';
 
   return (
     <div className="cf">
@@ -320,6 +390,9 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         .cf-help > div { padding: 0 12px 11px; font-size: 12.5px; color: #5a6b62; line-height: 1.55; }
         .cf-2 { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 14px; align-items: start; }
         .cf-scale { margin: 12px 0 0; font-size: 11.5px; color: #8a978f; text-align: center; line-height: 1.5; }
+
+        /* ===== Aviso: el precio cambió en Configuración ===== */
+        .cf-aviso { border: 1px solid #d8b95f; background: #fff9e8; color: #5b4a12; border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.45; text-align: center; }
 
         /* ===== Color de vista previa (centrado) ===== */
         .cf-metal { display: grid; justify-items: center; gap: 7px; }
@@ -467,7 +540,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         }
       `}</style>
 
-           {/* ===== PRECIO DEL ORO ===== */}
+      {/* ===== PRECIO DEL ORO ===== */}
       <section className="cf-oro" aria-label="Precio del oro">
         <div className="cf-gold">
           <small>Oro 18k</small>
@@ -492,12 +565,18 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
           <div className="cf-cap">por gramo</div>
         </div>
         <div className="cf-info">
-          <div><span>Vigente Nacional</span><b>{copN(cfg.oro18)}</b></div>
-          <div><span>Vigente Italiano</span><b>{copN(cfg.oro24)}</b></div>
+          <div><span>Vigente Nacional</span><b>{copN(vigenteN)}</b></div>
+          <div><span>Vigente Italiano</span><b>{copN(vigenteI)}</b></div>
           <div><span>Prendas con oro</span><b>{nOro}</b></div>
           <div><span>Actualizado</span><b style={{ fontSize: 13 }}>{fecha}</b></div>
         </div>
       </section>
+
+      {sinAplicar && (
+        <div className="cf-aviso" role="status">
+          El precio cambió en <b>Configuración</b>. Ya aparece arriba; pulsa <b>Guardar y aplicar a todas</b> para recalcular las prendas.
+        </div>
+      )}
 
       {/* ===== COLOR DE VISTA PREVIA (aplica a balines, tipos, inicial y dijes) ===== */}
       <div className="cf-metal">

@@ -1,6 +1,6 @@
-// 📁 RUTA: src/app/api/configuracion/route.ts
+// 📁 RUTA: src/app/api/configuracion/route.ts   (REEMPLAZA TODO EL ARCHIVO)
 import { NextResponse } from 'next/server';
-import { leerConfig, guardarConfig, urlTienda, origenSitio } from '@/lib/configuracion';
+import { leerConfig, leerConfigFresca, guardarConfig, urlTienda, origenSitio } from '@/lib/configuracion';
 import { autorizada } from '@/lib/admin';
 import { getAdmin } from '@/lib/auth';
 
@@ -10,7 +10,9 @@ export async function GET(req: Request) {
   if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (!(await autorizada(req))) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
-    const cfg = await leerConfig();
+    // ?fresco=1 → lee directo de la hoja (1 lectura); sin eso usa la copia en caché (0 lecturas)
+    const fresco = new URL(req.url).searchParams.get('fresco') === '1';
+    const cfg = fresco ? await leerConfigFresca() : await leerConfig();
     return NextResponse.json({ ...cfg, url_tienda: urlTienda(origenSitio(), cfg.slug) });
   } catch (e) {
     console.error('[configuracion GET]', e);

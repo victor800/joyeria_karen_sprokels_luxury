@@ -1,4 +1,5 @@
 // 📁 RUTA: src/lib/auth.ts   (REEMPLAZA TODO EL ARCHIVO)
+import { cache as cacheReact } from 'react';
 import { cookies } from 'next/headers';
 import { adminAuth } from '@/lib/firebase/admin';
 
@@ -17,9 +18,15 @@ export function esAdminEmail(email?: string | null): boolean {
   return correosAdminVercel().includes(email.trim().toLowerCase());
 }
 
-// Caché corta para no consultar la hoja Configuración en cada navegación
-const CACHE_MS = 60_000;
-const cache = new Map<string, { ok: boolean; hasta: number }>();
+// ---------- Caché de acceso (para no leer la hoja en cada navegación) ----------
+const CACHE_MS = 60_000; // resultado normal
+const FALLO_MS = 15_000; // si Google falla: no se vuelve a intentar durante 15 s
+const GRACIA_MS = 60 * 60_000; // si falla Google, quien ya tenía acceso lo conserva hasta 1 h
+
+type Entrada = { ok: boolean; hasta: number; verificadoEn: number };
+const cache = new Map<string, Entrada>();
+/** Evita que varias peticiones simultáneas lean la hoja a la vez */
+const enCurso = new Map<string, Promise<boolean>>();
 
 /** Misma regla que /api/auth/session: ADMIN_EMAILS (Vercel) O correo activo en la hoja Configuración */
 export async function emailTieneAcceso(email: string, verificado: boolean): Promise<boolean> {
@@ -31,20 +38,37 @@ export async function emailTieneAcceso(email: string, verificado: boolean): Prom
   const previo = cache.get(llave);
   if (previo && previo.hasta > Date.now()) return previo.ok;
 
-  let ok = false;
-  try {
-    const { correoAutorizado } = await import('@/lib/usuarios');
-    const acceso = await correoAutorizado(e);
-    ok = acceso.ok && (acceso.origen !== 'hoja' || verificado);
-  } catch (err) {
-    console.error('[emailTieneAcceso]', err);
-    return false; // no se guarda en caché: un fallo de la hoja no debe bloquear 60 s
-  }
-  cache.set(llave, { ok, hasta: Date.now() + CACHE_MS });
-  return ok;
+  const ya = enCurso.get(llave);
+  if (ya) return ya;
+
+  const p = (async () => {
+    try {
+      const { correoAutorizado } = await import('@/lib/usuarios');
+      const acceso = await correoAutorizado(e);
+      if (acceso.error) throw new Error('No se pudo leer la hoja de usuarios');
+      const ok = acceso.ok && (acceso.origen !== 'hoja' || verificado);
+      cache.set(llave, { ok, hasta: Date.now() + CACHE_MS, verificadoEn: Date.now() });
+      return ok;
+    } catch (err) {
+      console.error('[emailTieneAcceso]', err);
+      // Google falló (por ejemplo cuota): si hace poco tenía acceso, se mantiene; si no, se niega.
+      const conservar = !!previo?.ok && Date.now() - previo.verificadoEn < GRACIA_MS;
+      cache.set(llave, {
+        ok: conservar,
+        hasta: Date.now() + FALLO_MS,
+        verificadoEn: previo?.verificadoEn ?? 0,
+      });
+      return conservar;
+    } finally {
+      enCurso.delete(llave);
+    }
+  })();
+
+  enCurso.set(llave, p);
+  return p;
 }
 
-export async function getAdmin() {
+async function leerAdmin() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   try {
@@ -60,3 +84,6 @@ export async function getAdmin() {
     return null;
   }
 }
+
+/** Dentro de un mismo render (layout + página) solo se valida una vez */
+export const getAdmin = cacheReact(leerAdmin);

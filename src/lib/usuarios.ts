@@ -22,6 +22,11 @@ const RANGO = `${HOJA_CONFIG}!D:I`;
 
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase();
 
+/** Solo cuando la pestaña no existe se intenta crearla (la cuota u otros errores NO la crean) */
+function pestanaNoExiste(e: unknown) {
+  return /unable to parse range|not found/i.test((e as { message?: string })?.message ?? '');
+}
+
 /* ── Correos de Vercel (siguen valiendo igual). Acepta varios separados por coma. ── */
 const NOMBRES_ENV = ['ADMIN_EMAILS', 'ADMIN_EMAIL', 'ALLOWED_EMAILS', 'CORREOS_AUTORIZADOS', 'NEXT_PUBLIC_ADMIN_EMAIL'];
 
@@ -36,10 +41,17 @@ export function correosDeVercel(): string[] {
   return [...out];
 }
 
-/* ── Caché corta SOLO para comprobar el acceso (la pantalla de usuarios siempre lee fresco) ── */
-const VIDA_CACHE_MS = 30_000;
+/* ── Caché SOLO para comprobar el acceso (la pantalla de usuarios siempre lee fresco) ── */
+const VIDA_CACHE_MS = 60_000;
+/** Si Google falla y hay copia, se vuelve a intentar a los 15 s */
+const REINTENTO_MS = 15_000;
 let cache: { en: number; datos: Usuario[] } | null = null;
-const invalidar = () => { cache = null; };
+let enCursoLista: Promise<Usuario[]> | null = null;
+
+/** Marca la copia como vencida pero la conserva como respaldo si Google falla */
+const invalidar = () => {
+  if (cache) cache.en = 0;
+};
 
 /** Lee D:I; si no tiene encabezado lo crea */
 async function leerCruda(): Promise<string[][]> {
@@ -48,7 +60,8 @@ async function leerCruda(): Promise<string[][]> {
   let res;
   try {
     res = await leer();
-  } catch {
+  } catch (e) {
+    if (!pestanaNoExiste(e)) throw e;
     await asegurarPestana(HOJA_CONFIG);
     res = await leer();
   }
@@ -66,9 +79,7 @@ async function leerCruda(): Promise<string[][]> {
   return filas;
 }
 
-/** fresco = true lee la hoja siempre; false puede usar la copia de hasta 30 s */
-export async function listarUsuarios(fresco = true): Promise<Usuario[]> {
-  if (!fresco && cache && Date.now() - cache.en < VIDA_CACHE_MS) return cache.datos;
+async function leerLista(): Promise<Usuario[]> {
   const filas = await leerCruda();
   const out: Usuario[] = [];
   filas.forEach((f, i) => {
@@ -85,6 +96,30 @@ export async function listarUsuarios(fresco = true): Promise<Usuario[]> {
   });
   cache = { en: Date.now(), datos: out };
   return out;
+}
+
+/** Lee la hoja; si Google falla y hay una copia anterior, entrega esa */
+async function listaConRespaldo(): Promise<Usuario[]> {
+  try {
+    return await leerLista();
+  } catch (e) {
+    if (cache) {
+      console.error('[usuarios] Google falló, se usa la copia guardada:', e);
+      cache.en = Date.now() - VIDA_CACHE_MS + REINTENTO_MS;
+      return cache.datos;
+    }
+    throw e;
+  }
+}
+
+/** fresco = true lee la hoja siempre; false puede usar la copia de hasta 60 s */
+export async function listarUsuarios(fresco = true): Promise<Usuario[]> {
+  if (fresco) return leerLista();
+  if (cache && Date.now() - cache.en < VIDA_CACHE_MS) return cache.datos;
+  // Varias peticiones a la vez comparten una sola lectura
+  return (enCursoLista ??= listaConRespaldo().finally(() => {
+    enCursoLista = null;
+  }));
 }
 
 async function poner(rango: string, valor: string) {
@@ -136,8 +171,14 @@ export async function eliminarUsuario(correo: string) {
   invalidar();
 }
 
-/** ¿Este correo puede entrar? (Vercel O la hoja con estado TRUE). Si la hoja falla, NO deja entrar a los de la hoja. */
-export async function correoAutorizado(correo: string): Promise<{ ok: boolean; rol?: string; origen?: 'vercel' | 'hoja' }> {
+/**
+ * ¿Este correo puede entrar? (Vercel O la hoja con estado TRUE).
+ * Si la hoja falla y no hay copia, devuelve { ok: false, error: true } para que
+ * quien llama distinga "no tiene acceso" de "no pude comprobarlo".
+ */
+export async function correoAutorizado(
+  correo: string,
+): Promise<{ ok: boolean; rol?: string; origen?: 'vercel' | 'hoja'; error?: boolean }> {
   const c = norm(correo);
   if (!c) return { ok: false };
   if (correosDeVercel().includes(c)) return { ok: true, rol: 'Administrador', origen: 'vercel' };
@@ -146,6 +187,7 @@ export async function correoAutorizado(correo: string): Promise<{ ok: boolean; r
     if (u?.activo) return { ok: true, rol: u.rol, origen: 'hoja' };
   } catch (e) {
     console.error('correoAutorizado', e);
+    return { ok: false, error: true };
   }
   return { ok: false };
 }
