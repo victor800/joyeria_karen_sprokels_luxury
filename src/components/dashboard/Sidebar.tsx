@@ -49,7 +49,6 @@ type Grupo = { titulo: string; items: Item[] };
 /** Subpestañas de Caja (todas viven bajo /dashboard/caja). */
 const CAJA_HIJOS: Item[] = [
   { href: '/dashboard/caja', t: 'Caja del día', i: 'cajaDia', exacto: true },
-  { href: '/dashboard/caja/nueva-venta', t: 'Registrar venta', i: 'venta' },
   { href: '/dashboard/caja/ventas', t: 'Ventas y reportes', i: 'ventas' },
   { href: '/dashboard/caja/liquidacion', t: 'Liquidación semanal', i: 'liquidacion' },
   { href: '/dashboard/caja/registrar', t: 'Registrar venta', i: 'venta' },
