@@ -40,11 +40,19 @@ export default function RegistrarVenta() {
 
   const art = artesanos.find((a) => a.nombre === f.artesano);
   // El valor del tejido entra como una línea más de la venta
+  // A la medida se cobra por peso: los balines solo descuentan inventario
+  const piezas = f.tipo === "medida" ? items.map((i) => ({ ...i, precio: 0 })) : items;
   const lineas: ItemVenta[] = f.tipo === "medida" && f.tejido && Number(f.valorTejido) > 0
-    ? [...items, { codigo: "", descripcion: `Tejido ${f.tejido}`, cantidad: 1, precio: Number(f.valorTejido) }]
-    : items;
+    ? [...piezas, { codigo: "", descripcion: `Tejido ${f.tejido}`, cantidad: 1, precio: Number(f.valorTejido) }]
+    : piezas;
+  // Suma del peso de los balines; si escribes un peso a mano, manda ese
+  const pesoBalines = f.tipo !== "medida" ? 0 : Math.round(items.reduce((a, i) => {
+    const peso = cat?.productos.find((p) => p.codigo === i.codigo)?.peso ?? "";
+    return a + i.cantidad * (Number(String(peso).replace(",", ".")) || 0);
+  }, 0) * 1000) / 1000;
+  const gramos = Number(f.gramos) || pesoBalines;
   const calc = calcularVenta({
-    gramos: Number(f.gramos) || 0, precioGramo: Number(f.precioGramo) || 0, items: lineas,
+    gramos, precioGramo: Number(f.precioGramo) || 0, items: lineas,
     precioFinal: f.precioManual ? Number(f.precioManual) : undefined, comisionPct: art?.comisionPct ?? 0,
   });
   const set = (k: keyof typeof vacio, v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -90,7 +98,7 @@ export default function RegistrarVenta() {
     setEnviando(true);
     try {
       await enviar("/api/caja/ventas", "POST", {
-        ...f, codigo: items[0]?.codigo ?? "", items: lineas, tejido: f.tipo === "medida" ? f.tejido : "", gramos: Number(f.gramos) || 0,
+        ...f, codigo: items[0]?.codigo ?? "", items: lineas, tejido: f.tipo === "medida" ? f.tejido : "", gramos,
         precioGramo: Number(f.precioGramo) || 0, precioFinal: f.precioManual ? Number(f.precioManual) : undefined,
       });
       setExito(`Venta registrada por ${cop(calc.precioFinal)}`);
@@ -225,15 +233,15 @@ export default function RegistrarVenta() {
             {items.map((it, i) => (
               <div key={i} className="ancho cj-fila">
                 <span>{it.cantidad} x {it.descripcion}</span>
-                <span>{cop(it.precio * it.cantidad)} <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== i))}>Quitar</button></span>
+                <span>{f.tipo === "medida" ? "" : cop(it.precio * it.cantidad)} <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== i))}>Quitar</button></span>
               </div>
             ))}
 
             <label className="ancho">Descripción
               <input required value={f.descripcion} onChange={(e) => set("descripcion", e.target.value)} />
             </label>
-            <label>Gramos{f.tipo === "inventario" && " adicionales"}
-              <input type="number" min={0} step="0.01" value={f.gramos} onChange={(e) => set("gramos", e.target.value)} />
+            <label>{f.tipo === "medida" ? (pesoBalines ? `Peso total (g), balines suman ${pesoBalines}` : "Peso total de la pieza (g)") : "Gramos adicionales"}
+              <input type="number" min={0} step="0.01" required={f.tipo === "medida" && !pesoBalines} placeholder={pesoBalines ? String(pesoBalines) : ""} value={f.gramos} onChange={(e) => set("gramos", e.target.value)} />
             </label>
             <label>Precio por gramo
               <input type="number" min={0} value={f.precioGramo} onChange={(e) => set("precioGramo", e.target.value)} />
