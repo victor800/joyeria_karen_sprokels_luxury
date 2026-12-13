@@ -28,12 +28,15 @@ type Dis = {
 };
 type TipoB = { id: string; nombre: string; factor: number };
 type DijeCfg = { id: string; nombre: string; gramos: number; valor?: number; valorIta?: number }; // valor / valorIta = precio manual opcional
+type TamIni = { pequena?: number; mediana?: number; grande?: number };
 type Piezas = {
   tipos: TipoB[];
   pesos: Record<string, number>; // mm -> gramos (oro 18k, balín liso)
   valores: Record<string, number>; // mm -> valor fijo $ por unidad (opcional)
   valoresIta: Record<string, number>; // precio manual Italiano
   inicial: { pequena: number; mediana: number; grande: number };
+  inicialValor?: TamIni;    // precio manual Nacional de la placa de inicial, por tamaño
+  inicialValorIta?: TamIni; // precio manual Italiano de la placa de inicial, por tamaño
   dijes: DijeCfg[];
 };
 
@@ -54,6 +57,7 @@ const DEF_PIEZAS: Piezas = {
   pesos: { '2': 0.03, '2.5': 0.05, '3': 0.07, '4': 0.15, '5': 0.28, '6': 0.48, '8': 1.1, '10': 2.1 },
   valores: {}, valoresIta: {},
   inicial: { pequena: 0.3, mediana: 0.6, grande: 1.0 },
+  inicialValor: {}, inicialValorIta: {},
   dijes: [
     { id: 'corazon', nombre: 'Corazón', gramos: 0.5 },
     { id: 'estrella', nombre: 'Estrella', gramos: 0.5 },
@@ -100,6 +104,16 @@ function parseDis(s?: string): Dis | null {
   } catch { return null; }
 }
 
+/** Deja solo los valores manuales > 0 de la placa de inicial (pequena / mediana / grande) */
+function manualIni(o: unknown): TamIni {
+  const out: TamIni = {};
+  (['pequena', 'mediana', 'grande'] as const).forEach((k) => {
+    const n = Number((o as Record<string, unknown> | null | undefined)?.[k]);
+    if (n > 0) out[k] = n;
+  });
+  return out;
+}
+
 function normPiezas(raw: unknown): Piezas {
   const r = raw as Partial<Piezas> | null;
   if (!r || typeof r !== 'object' || !r.pesos || !Array.isArray(r.tipos) || !Array.isArray(r.dijes)) return DEF_PIEZAS;
@@ -114,6 +128,8 @@ function normPiezas(raw: unknown): Piezas {
     pesos: Object.keys(r.pesos).length ? r.pesos : DEF_PIEZAS.pesos,
     valores, valoresIta,
     inicial: { ...DEF_PIEZAS.inicial, ...(r.inicial || {}) },
+    inicialValor: manualIni(r.inicialValor),
+    inicialValorIta: manualIni(r.inicialValorIta),
     dijes: r.dijes.length ? r.dijes : DEF_PIEZAS.dijes,
   };
 }
@@ -145,6 +161,7 @@ function totalGramos(d: Dis, p: Piezas, oro?: string) {
 /**
  * Valor en $ de los balines/inicial/dije:
  *  - Balín (liso, diamantado, facetado…): precio manual de ese tipo y tamaño (si lo hay) o peso × precio real del gramo.
+ *  - Inicial: precio manual del tamaño (Nacional / Italiano) si lo hay; si no, peso × precio del gramo.
  *  - Dije: precio manual (Nacional / Italiano) si lo hay; si no, peso × precio del gramo.
  */
 function valorOro(d: Dis, p: Piezas, oro: string, c: Config) {
@@ -160,7 +177,10 @@ function valorOro(d: Dis, p: Piezas, oro: string, c: Config) {
   const dj = d.dije ? p.dijes.find((x) => x.id === d.dije!.id) : undefined;
   const dijeManual = dj ? (oro === '24k' ? dj.valorIta : dj.valor) : 0;
   const dije = dijeManual && dijeManual > 0 ? dijeManual : t.dije * pg;
-  return bal + t.inicial * pg + dije;
+  const tamIni = d.inicial?.tam;
+  const iniManual = tamIni ? (oro === '24k' ? p.inicialValorIta : p.inicialValor)?.[tamIni] : 0;
+  const ini = iniManual && iniManual > 0 ? iniManual : t.inicial * pg;
+  return bal + ini + dije;
 }
 
 function largoBalines(d: Dis) {
@@ -642,6 +662,8 @@ const pfFrom = (p: Piezas): PF => ({
   }),
   tipos: p.tipos.map((t) => ({ id: t.id, nombre: t.nombre, f: String(Math.round(t.factor * 1000) / 10) })),
   ini: { pequena: String(p.inicial.pequena), mediana: String(p.inicial.mediana), grande: String(p.inicial.grande) },
+  iniV: { pequena: String(p.inicialValor?.pequena ?? ''), mediana: String(p.inicialValor?.mediana ?? ''), grande: String(p.inicialValor?.grande ?? '') },
+  iniVi: { pequena: String(p.inicialValorIta?.pequena ?? ''), mediana: String(p.inicialValorIta?.mediana ?? ''), grande: String(p.inicialValorIta?.grande ?? '') },
   dijes: p.dijes.map((d) => ({ id: d.id, nombre: d.nombre, g: String(d.gramos), v: d.valor ? String(d.valor) : '', vi: d.valorIta ? String(d.valorIta) : '' })),
 });
 function pfTo(pf: PF): Piezas | null {
@@ -664,9 +686,17 @@ function pfTo(pf: PF): Piezas | null {
   });
   const tipos = pf.tipos.filter((t) => t.id).map((t) => ({ id: t.id, nombre: t.nombre.trim() || t.id, factor: (gr(t.f) || 100) / 100 }));
   if (!Object.keys(pesos).length || !tipos.length) return null;
+  // precios manuales de la placa de inicial (solo los > 0)
+  const iniManual = (o?: { pequena: string; mediana: string; grande: string }): TamIni => {
+    const out: TamIni = {};
+    (['pequena', 'mediana', 'grande'] as const).forEach((k) => { const n = num(o?.[k]); if (n > 0) out[k] = n; });
+    return out;
+  };
   return {
     pesos, valores, valoresIta, tipos,
     inicial: { pequena: gr(pf.ini.pequena), mediana: gr(pf.ini.mediana), grande: gr(pf.ini.grande) },
+    inicialValor: iniManual(pf.iniV),
+    inicialValorIta: iniManual(pf.iniVi),
     dijes: pf.dijes.filter((d) => d.id).map((d) => ({
       id: d.id, nombre: d.nombre.trim() || d.id, gramos: gr(d.g),
       ...(num(d.v) > 0 ? { valor: num(d.v) } : {}),

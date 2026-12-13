@@ -9,6 +9,8 @@ export type PF = {
   pesos: { mm: string; g: string; v: string; vi: string; t?: Record<string, { v: string; vi: string }> }[];
   tipos: { id: string; nombre: string; f: string }[];
   ini: { pequena: string; mediana: string; grande: string };
+  iniV?: { pequena: string; mediana: string; grande: string };  // precio manual Nacional de la placa de inicial
+  iniVi?: { pequena: string; mediana: string; grande: string }; // precio manual Italiano de la placa de inicial
   dijes: { id: string; nombre: string; g: string; v: string; vi: string }[]; // v = precio manual Nacional, vi = Italiano
 };
 type PalT = { hi: string; mid: string; lo: string; edge: string };
@@ -392,6 +394,12 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
     }));
   const setTipo = (i: number, k: 'nombre' | 'f', v: string) => setPf((p) => ({ ...p, tipos: p.tipos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
   const setDije = (i: number, k: 'nombre' | 'g' | 'v' | 'vi', v: string) => setPf((p) => ({ ...p, dijes: p.dijes.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
+  /** Precio manual de la placa de inicial: campo 'iniV' = Nacional, 'iniVi' = Italiano */
+  const setIniManual = (campo: 'iniV' | 'iniVi', k: 'pequena' | 'mediana' | 'grande', v: string) =>
+    setPf((p) => ({
+      ...p,
+      [campo]: { pequena: '', mediana: '', grande: '', ...(p[campo] ?? {}), [k]: v },
+    }));
 
   function addTam() {
     const mm = gr(nuevoMm);
@@ -455,7 +463,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         .cf-tsel button[aria-pressed="true"] { background: #0b2d1f; border-color: #0b2d1f; color: #f6e7b4; }
         .cf-nota { margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: #f3faf5; border: 1px solid #bfdcc9; font-size: 12.5px; color: #33433a; line-height: 1.5; }
         .cf-bsum { padding: 8px 10px 10px; border-top: 1px solid #f0ecdd; display: flex; }
-        .cf-db .l { display: block; margin-bottom: 3px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: #8a978f; text-align: left; }
+        .cf-db .l, .cf-ib .l { display: block; margin-bottom: 3px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: #8a978f; text-align: left; }
 
         /* ===== Aviso: el precio cambió en Configuración ===== */
         .cf-aviso { border: 1px solid #d8b95f; background: #fff9e8; color: #5b4a12; border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.45; text-align: center; }
@@ -812,25 +820,38 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         </Sec>
 
         <Sec icon="A" titulo="Placa de inicial" cuenta={3} abierto={ab.inicial} onToggle={() => tg('inicial')}>
-          <Ayuda>Peso en gramos (oro 18k) según el tamaño. Dibujadas a escala real.</Ayuda>
+          <Ayuda>Peso en gramos (oro 18k) según el tamaño. Dibujadas a escala real. Si escribes un <b>precio manual</b> (Nacional o Italiano), ese valor se usa en lugar de peso × precio del gramo; si lo dejas vacío, se calcula solo.</Ayuda>
           <div className="cf-igrid">
-            {(['pequena', 'mediana', 'grande'] as const).map((k) => (
-              <div className="cf-i" key={k}>
-                <div className="cf-stage sm" style={{ height: movil ? 84 : 120 }}>
-                  <span className="cf-mm">{INI_MM[k]} mm</span>
-                  <Pieza w={movil ? 74 : 96} h={movil ? 74 : 96} s={movil ? 4.6 : 6} dy={movil ? 4 : 0} fn={(c) => draw.inicial(c, { txt: 'A', estilo: 'placa', tam: k }, pal, false)} />
-                </div>
-                <div className="cf-ib">
-                  <strong>{INI_TXT[k]}</strong>
-                  <label className="cf-fld"><input aria-label={`Peso inicial ${INI_TXT[k]}`} inputMode="decimal" value={pf.ini[k]} onChange={(e) => setPf((p) => ({ ...p, ini: { ...p.ini, [k]: e.target.value } }))} /><em>g</em></label>
-                  <div className="cf-val">
-                    {p18 > 0 && gr(pf.ini[k]) > 0 ? <>Nacional <b>{copN(gr(pf.ini[k]) * p18)}</b></> : <>&nbsp;</>}
-                    <br />
-                    {p24 > 0 && gr(pf.ini[k]) > 0 ? <>Italiano <b>{copN(gr(pf.ini[k]) * DENS_24 * p24)}</b></> : <>&nbsp;</>}
+            {(['pequena', 'mediana', 'grande'] as const).map((k) => {
+              const gk = gr(pf.ini[k]);
+              const vN = num(pf.iniV?.[k]);
+              const vI = num(pf.iniVi?.[k]);
+              return (
+                <div className="cf-i" key={k}>
+                  <div className="cf-stage sm" style={{ height: movil ? 84 : 120 }}>
+                    <span className="cf-mm">{INI_MM[k]} mm</span>
+                    <Pieza w={movil ? 74 : 96} h={movil ? 74 : 96} s={movil ? 4.6 : 6} dy={movil ? 4 : 0} fn={(c) => draw.inicial(c, { txt: 'A', estilo: 'placa', tam: k }, pal, false)} />
+                  </div>
+                  <div className="cf-ib">
+                    <strong>{INI_TXT[k]}</strong>
+                    <label className="cf-fld"><input aria-label={`Peso inicial ${INI_TXT[k]}`} inputMode="decimal" value={pf.ini[k]} onChange={(e) => setPf((p) => ({ ...p, ini: { ...p.ini, [k]: e.target.value } }))} /><em>g</em></label>
+                    <div>
+                      <span className="l">Precio Nacional</span>
+                      <label className="cf-fld money"><em>$</em><input aria-label={`Precio Nacional inicial ${INI_TXT[k]}`} inputMode="numeric" placeholder="automático" value={vN ? vN.toLocaleString('es-CO') : ''} onChange={(e) => setIniManual('iniV', k, e.target.value.replace(/\D/g, ''))} /></label>
+                    </div>
+                    <div>
+                      <span className="l">Precio Italiano</span>
+                      <label className="cf-fld money"><em>$</em><input aria-label={`Precio Italiano inicial ${INI_TXT[k]}`} inputMode="numeric" placeholder="automático" value={vI ? vI.toLocaleString('es-CO') : ''} onChange={(e) => setIniManual('iniVi', k, e.target.value.replace(/\D/g, ''))} /></label>
+                    </div>
+                    <div className="cf-val">
+                      {vN > 0 ? <>Nacional <b>{copN(vN)}</b> · manual</> : p18 > 0 && gk > 0 ? <>Nacional <b>{copN(gk * p18)}</b></> : <>&nbsp;</>}
+                      <br />
+                      {vI > 0 ? <>Italiano <b>{copN(vI)}</b> · manual</> : p24 > 0 && gk > 0 ? <>Italiano <b>{copN(gk * DENS_24 * p24)}</b></> : <>&nbsp;</>}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Sec>
       </div>
