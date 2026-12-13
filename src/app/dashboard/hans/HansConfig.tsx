@@ -8,7 +8,7 @@ export type PF = {
   pesos: { mm: string; g: string; v: string; vi: string }[]; // precio manual opcional: v = Nacional, vi = Italiano
   tipos: { id: string; nombre: string; f: string }[];
   ini: { pequena: string; mediana: string; grande: string };
-  dijes: { id: string; nombre: string; g: string }[];
+  dijes: { id: string; nombre: string; g: string; v: string; vi: string }[]; // v = precio manual Nacional, vi = Italiano
 };
 type PalT = { hi: string; mid: string; lo: string; edge: string };
 type MetalK = 'dorado' | 'plateado' | 'rosado' | 'negro';
@@ -203,7 +203,7 @@ function Bead({ d, kind, real, medir }: { d: number; kind: string; real: Real; m
 }
 
 /* ---------- Tira de tamaños a escala (como la foto de 3MM / 4MM / 5MM…) ---------- */
-function Escala({ mms, real }: { mms: number[]; real: Real }) {
+function Escala({ mms, real, kind = 'liso' }: { mms: number[]; real: Real; kind?: string }) {
   const S = 9; // px por mm
   const lista = mms.filter((m) => m > 0);
   if (!lista.length) return null;
@@ -216,7 +216,7 @@ function Escala({ mms, real }: { mms: number[]; real: Real }) {
           <div className="cf-sz" key={i}>
             <span className="cf-szl">{mm}MM</span>
             <div className="cf-szs" style={{ height: alto }}>
-              <Bead d={Math.max(6, Math.round(mm * S))} kind="liso" real={real} />
+              <Bead d={Math.max(6, Math.round(mm * S))} kind={kind} real={real} />
             </div>
           </div>
         ))}
@@ -309,6 +309,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
   const [nuevoTipo, setNuevoTipo] = useState('');
   const [nuevoDije, setNuevoDije] = useState('');
   const [metal, setMetal] = useState<MetalK>('dorado');
+  const [tipoVer, setTipoVer] = useState('liso'); // tipo de balín que se muestra en la sección Balines
   const movil = useMovil();
   // En escritorio las secciones arrancan abiertas; en móvil, colapsadas
   const [ab, setAb] = useState(() => {
@@ -335,9 +336,15 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
   const p18 = num(cfgForm.oro18);
   const p24 = num(cfgForm.oro24);
 
+  // Tipo de balín elegido: el liso lleva precio manual opcional; los demás se calculan con el precio real del oro
+  const tipoSel = pf.tipos.find((t) => t.id === tipoVer) ?? pf.tipos[0];
+  const esLiso = !tipoSel || tipoSel.id === 'liso';
+  const factorSel = esLiso ? 1 : (gr(tipoSel.f) || 100) / 100;
+  const kindSel = kindOf(`${tipoSel?.id ?? 'liso'} ${(tipoSel?.nombre ?? '').toLowerCase()}`);
+
   const setPeso = (i: number, k: 'mm' | 'g' | 'v' | 'vi', v: string) => setPf((p) => ({ ...p, pesos: p.pesos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
   const setTipo = (i: number, k: 'nombre' | 'f', v: string) => setPf((p) => ({ ...p, tipos: p.tipos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
-  const setDije = (i: number, k: 'nombre' | 'g', v: string) => setPf((p) => ({ ...p, dijes: p.dijes.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
+  const setDije = (i: number, k: 'nombre' | 'g' | 'v' | 'vi', v: string) => setPf((p) => ({ ...p, dijes: p.dijes.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
 
   function addTam() {
     const mm = gr(nuevoMm);
@@ -362,7 +369,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
     if (!n) return;
     const id = `c-${slug(n) || Date.now().toString(36)}`;
     if (pf.dijes.some((d) => d.id === id)) return setNuevoDije('');
-    setPf((p) => ({ ...p, dijes: [...p.dijes, { id, nombre: n, g: '0.5' }] }));
+    setPf((p) => ({ ...p, dijes: [...p.dijes, { id, nombre: n, g: '0.5', v: '', vi: '' }] }));
     setNuevoDije('');
   }
 
@@ -390,6 +397,15 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         .cf-help > div { padding: 0 12px 11px; font-size: 12.5px; color: #5a6b62; line-height: 1.55; }
         .cf-2 { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 14px; align-items: start; }
         .cf-scale { margin: 12px 0 0; font-size: 11.5px; color: #8a978f; text-align: center; line-height: 1.5; }
+
+        /* ===== Selector de tipo de balín ===== */
+        .cf-tsel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+        .cf-tsel > span { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: #8a6d1f; font-weight: 700; margin-right: 4px; }
+        .cf-tsel button { font: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 14px; border-radius: 99px; border: 1px solid #d8b95f; background: #fffdf8; color: #7a6a30; cursor: pointer; }
+        .cf-tsel button[aria-pressed="true"] { background: #0b2d1f; border-color: #0b2d1f; color: #f6e7b4; }
+        .cf-nota { margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: #f3faf5; border: 1px solid #bfdcc9; font-size: 12.5px; color: #33433a; line-height: 1.5; }
+        .cf-bsum { padding: 8px 10px 10px; border-top: 1px solid #f0ecdd; display: flex; }
+        .cf-db .l { display: block; margin-bottom: 3px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: #8a978f; text-align: left; }
 
         /* ===== Aviso: el precio cambió en Configuración ===== */
         .cf-aviso { border: 1px solid #d8b95f; background: #fff9e8; color: #5b4a12; border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.45; text-align: center; }
@@ -597,17 +613,46 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
       {/* ===== BALINES ===== */}
       <Sec icon="●" titulo="Balines" cuenta={pf.pesos.length} abierto={ab.balines} onToggle={() => tg('balines')}>
         <Ayuda>
-          Peso de un balín <b>liso en oro 18k</b> según su diámetro (igual para Nacional e Italiano). El <b>precio manual</b> es opcional y va aparte para Nacional e Italiano: si lo escribes, ese balín vale ese precio por unidad; si lo dejas vacío, vale <b>peso × precio del gramo</b>.
+          Peso de un balín <b>liso en oro 18k</b> según su diámetro (igual para Nacional e Italiano). Elige arriba el <b>tipo</b> para ver cómo queda cada uno. Solo el <b>liso</b> puede llevar <b>precio manual</b> (aparte para Nacional e Italiano): si lo dejas vacío, vale <b>peso × precio del gramo</b>. Los demás tipos (diamantado, facetado…) siempre se calculan con el <b>precio real del oro</b>.
           Toca el peso de cada tarjeta para editarlo. Todo se guarda en la hoja y, al cambiar el oro, con <b>Guardar y aplicar</b> se recalculan todas las prendas.
         </Ayuda>
 
+        <div className="cf-tsel" role="group" aria-label="Tipo de balín">
+          <span>Tipo</span>
+          {pf.tipos.map((t) => (
+            <button key={t.id} type="button" aria-pressed={tipoSel?.id === t.id} onClick={() => setTipoVer(t.id)}>{t.nombre}</button>
+          ))}
+        </div>
+        {!esLiso && tipoSel && (
+          <p className="cf-nota">
+            <b>{tipoSel.nombre}</b> pesa el {gr(tipoSel.f) || 100} % del liso. Su precio se calcula con el <b>precio real del oro</b> (peso × precio del gramo) y no lleva precio manual. Los tamaños se editan en <b>Liso</b>.
+          </p>
+        )}
+
         <div className="cf-strip-t">Tamaños a escala</div>
-        <Escala mms={pf.pesos.map((r) => gr(r.mm))} real={real} />
+        <Escala mms={pf.pesos.map((r) => gr(r.mm))} real={real} kind={kindSel} />
 
         <div className="cf-bgrid">
           {pf.pesos.map((r, i) => {
             const mm = gr(r.mm), g = gr(r.g), v = num(r.v), vi = num(r.vi);
             const dc = Math.max(10, Math.min(58, mm * 6));
+            if (!esLiso) {
+              const gT = Math.round(g * factorSel * 1000) / 1000;
+              return (
+                <article className="cf-b" key={i}>
+                  <div className="cf-stage">
+                    <Bead d={dc} kind={kindSel} real={real} medir={mm ? `${mm} MM` : undefined} />
+                  </div>
+                  <div className="cf-bsum">
+                    <span className="cf-sm">
+                      <b>{gT > 0 ? `${gT} g` : '— g'}</b>
+                      <span>Nacional <em>{p18 > 0 && gT > 0 ? copN(gT * p18) : '—'}</em></span>
+                      <span>Italiano <em>{p24 > 0 && gT > 0 ? copN(gT * DENS_24 * p24) : '—'}</em></span>
+                    </span>
+                  </div>
+                </article>
+              );
+            }
             return (
               <article className="cf-b" key={i}>
                 <div className="cf-stage">
@@ -647,11 +692,13 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
               </article>
             );
           })}
-          <div className="cf-addc">
-            <strong style={{ fontSize: 13 }}>Nuevo tamaño</strong>
-            <label className="cf-fld"><input inputMode="decimal" placeholder="ej. 3.5" value={nuevoMm} onChange={(e) => setNuevoMm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTam()} /><em>mm</em></label>
-            <button type="button" className="cf-btn" onClick={addTam}>+ Agregar</button>
-          </div>
+          {esLiso && (
+            <div className="cf-addc">
+              <strong style={{ fontSize: 13 }}>Nuevo tamaño</strong>
+              <label className="cf-fld"><input inputMode="decimal" placeholder="ej. 3.5" value={nuevoMm} onChange={(e) => setNuevoMm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTam()} /><em>mm</em></label>
+              <button type="button" className="cf-btn" onClick={addTam}>+ Agregar</button>
+            </div>
+          )}
         </div>
         <p className="cf-scale">La tira de arriba muestra los tamaños a escala entre sí. El valor en $ es solo el oro, sin mano de obra.</p>
       </Sec>
@@ -725,10 +772,18 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
               <div className="cf-db">
                 <input aria-label="Nombre del dije" value={d.nombre} onChange={(e) => setDije(i, 'nombre', e.target.value)} />
                 <label className="cf-fld"><input aria-label="Peso del dije" inputMode="decimal" value={d.g} onChange={(e) => setDije(i, 'g', e.target.value)} /><em>g</em></label>
+                <div>
+                  <span className="l">Precio Nacional</span>
+                  <label className="cf-fld money"><em>$</em><input aria-label="Precio Nacional del dije" inputMode="numeric" placeholder="automático" value={num(d.v) ? num(d.v).toLocaleString('es-CO') : ''} onChange={(e) => setDije(i, 'v', e.target.value.replace(/\D/g, ''))} /></label>
+                </div>
+                <div>
+                  <span className="l">Precio Italiano</span>
+                  <label className="cf-fld money"><em>$</em><input aria-label="Precio Italiano del dije" inputMode="numeric" placeholder="automático" value={num(d.vi) ? num(d.vi).toLocaleString('es-CO') : ''} onChange={(e) => setDije(i, 'vi', e.target.value.replace(/\D/g, ''))} /></label>
+                </div>
                 <div className="cf-val">
-                  {p18 > 0 && gr(d.g) > 0 ? <>Nacional <b>{copN(gr(d.g) * p18)}</b></> : <>&nbsp;</>}
+                  {num(d.v) > 0 ? <>Nacional <b>{copN(num(d.v))}</b> · manual</> : p18 > 0 && gr(d.g) > 0 ? <>Nacional <b>{copN(gr(d.g) * p18)}</b></> : <>&nbsp;</>}
                   <br />
-                  {p24 > 0 && gr(d.g) > 0 ? <>Italiano <b>{copN(gr(d.g) * DENS_24 * p24)}</b></> : <>&nbsp;</>}
+                  {num(d.vi) > 0 ? <>Italiano <b>{copN(num(d.vi))}</b> · manual</> : p24 > 0 && gr(d.g) > 0 ? <>Italiano <b>{copN(gr(d.g) * DENS_24 * p24)}</b></> : <>&nbsp;</>}
                 </div>
               </div>
             </div>

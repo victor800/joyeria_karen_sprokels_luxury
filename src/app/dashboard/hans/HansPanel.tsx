@@ -27,7 +27,7 @@ type Dis = {
   dije: { id: string } | null;
 };
 type TipoB = { id: string; nombre: string; factor: number };
-type DijeCfg = { id: string; nombre: string; gramos: number };
+type DijeCfg = { id: string; nombre: string; gramos: number; valor?: number; valorIta?: number }; // valor / valorIta = precio manual opcional
 type Piezas = {
   tipos: TipoB[];
   pesos: Record<string, number>; // mm -> gramos (oro 18k, balín liso)
@@ -142,17 +142,25 @@ function totalGramos(d: Dis, p: Piezas, oro?: string) {
   return { balines: r2(bal), inicial: r2(ini), dije: r2(dij), total: r2(bal + ini + dij) };
 }
 
-/** Valor en $ de los balines/inicial/dije: balín con valor fijo por tamaño o peso × precio del gramo. */
+/**
+ * Valor en $ de los balines/inicial/dije:
+ *  - Balín LISO: valor fijo por tamaño (si lo hay) o peso × precio del gramo.
+ *  - Balín de otro tipo (diamantado, facetado…): siempre peso × precio real del gramo.
+ *  - Dije: precio manual (Nacional / Italiano) si lo hay; si no, peso × precio del gramo.
+ */
 function valorOro(d: Dis, p: Piezas, oro: string, c: Config) {
   const pg = precioGramo(oro, c);
   const bal = d.balines.reduce((s, b) => {
-    const fijo = (oro === '24k' ? p.valoresIta : p.valores)?.[String(b.mm)];
+    const fijo = b.tipo === 'liso' ? (oro === '24k' ? p.valoresIta : p.valores)?.[String(b.mm)] : 0;
     const f = p.tipos.find((t) => t.id === b.tipo)?.factor ?? 1;
     const unit = fijo && fijo > 0 ? fijo * f : pesoBalin(b, p, oro) * pg;
     return s + unit * b.cant;
   }, 0);
   const t = totalGramos(d, p, oro);
-  return bal + (t.inicial + t.dije) * pg;
+  const dj = d.dije ? p.dijes.find((x) => x.id === d.dije!.id) : undefined;
+  const dijeManual = dj ? (oro === '24k' ? dj.valorIta : dj.valor) : 0;
+  const dije = dijeManual && dijeManual > 0 ? dijeManual : t.dije * pg;
+  return bal + t.inicial * pg + dije;
 }
 
 function largoBalines(d: Dis) {
@@ -620,7 +628,7 @@ const pfFrom = (p: Piezas): PF => ({
   pesos: sizesOf(p).map((n) => ({ mm: String(n), g: String(p.pesos[String(n)]), v: p.valores[String(n)] ? String(p.valores[String(n)]) : '', vi: p.valoresIta?.[String(n)] ? String(p.valoresIta[String(n)]) : '' })),
   tipos: p.tipos.map((t) => ({ id: t.id, nombre: t.nombre, f: String(Math.round(t.factor * 1000) / 10) })),
   ini: { pequena: String(p.inicial.pequena), mediana: String(p.inicial.mediana), grande: String(p.inicial.grande) },
-  dijes: p.dijes.map((d) => ({ id: d.id, nombre: d.nombre, g: String(d.gramos) })),
+  dijes: p.dijes.map((d) => ({ id: d.id, nombre: d.nombre, g: String(d.gramos), v: d.valor ? String(d.valor) : '', vi: d.valorIta ? String(d.valorIta) : '' })),
 });
 function pfTo(pf: PF): Piezas | null {
   const pesos: Record<string, number> = {};
@@ -635,7 +643,11 @@ function pfTo(pf: PF): Piezas | null {
   return {
     pesos, valores, valoresIta, tipos,
     inicial: { pequena: gr(pf.ini.pequena), mediana: gr(pf.ini.mediana), grande: gr(pf.ini.grande) },
-    dijes: pf.dijes.filter((d) => d.id).map((d) => ({ id: d.id, nombre: d.nombre.trim() || d.id, gramos: gr(d.g) })),
+    dijes: pf.dijes.filter((d) => d.id).map((d) => ({
+      id: d.id, nombre: d.nombre.trim() || d.id, gramos: gr(d.g),
+      ...(num(d.v) > 0 ? { valor: num(d.v) } : {}),
+      ...(num(d.vi) > 0 ? { valorIta: num(d.vi) } : {}),
+    })),
   };
 }
 
@@ -966,23 +978,31 @@ export default function HansPanel() {
 
       const afectadas = lista.filter((x) => x.oro && precioGramo(x.oro, nuevo) > 0 && gr(conG(x, pn).gramos) > 0);
       let fallos = 0;
-      const resultados: (Item | null)[] = [];
-      for (const x of afectadas) {
-        const xe = conG(x, pn);
-        const m = precioDe(xe, 'menudeo', nuevo, pn).valor;
-        const w = precioDe(xe, 'mayorista', nuevo, pn).valor;
+      const mapa = new Map<string, Item>();
+      if (afectadas.length) {
+        // UNA sola petición para todas las prendas (antes eran 3 llamadas a Google por prenda y agotaba la cuota)
         try {
-          const r = await fetch(`/api/hans/${x.id}`, {
-            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gramos: xe.gramos || '', precio_menudeo: String(m), precio_mayorista: String(w) }),
+          const items = afectadas.map((x) => {
+            const xe = conG(x, pn);
+            return {
+              id: x.id,
+              gramos: xe.gramos || '',
+              precio_menudeo: String(precioDe(xe, 'menudeo', nuevo, pn).valor),
+              precio_mayorista: String(precioDe(xe, 'mayorista', nuevo, pn).valor),
+            };
+          });
+          const r = await fetch('/api/hans/recalcular', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items }),
           });
           if (!r.ok) throw new Error();
-          resultados.push(await r.json());
-        } catch { fallos++; resultados.push(null); }
+          const d = await r.json();
+          (Array.isArray(d.items) ? d.items : []).forEach((it: Item) => { if (it?.id) mapa.set(it.id, it); });
+          fallos = Math.max(0, afectadas.length - mapa.size);
+        } catch {
+          fallos = afectadas.length;
+        }
       }
-
-      const mapa = new Map<string, Item>();
-      resultados.forEach((r) => { if (r?.id) mapa.set(r.id, r); });
       setLista((l) => l.map((x) => mapa.get(x.id) ?? x));
       avisar(
         fallos
@@ -1615,11 +1635,11 @@ export default function HansPanel() {
               <div className="hn-f" style={{ marginBottom: 0 }}>
                 <div>
                   <label htmlFor="hn-o">Tipo de oro</label>
-<select id="hn-o" value={form.oro} onChange={set('oro')}>
-  <option value="">Sin oro (precio manual)</option>
-  <option value="18k">Oro 18k Nacional</option>
-  <option value="24k">Oro 18k Italiano</option>
-</select>
+                  <select id="hn-o" value={form.oro} onChange={set('oro')}>
+                    <option value="">Sin oro (precio manual)</option>
+                    <option value="18k">Oro 18k Nacional</option>
+                    <option value="24k">Oro 18k Italiano</option>
+                  </select>
                 </div>
                 {form.oro && !disOn && <div><label htmlFor="hn-g">Gramos de oro</label><input id="hn-g" inputMode="decimal" value={form.gramos} onChange={set('gramos')} placeholder="Ej.: 3.5" /></div>}
                 {form.oro && disOn && <div><label>Gramos de oro (del diseño)</label><input readOnly value={`${formEf.gramos} g`} /></div>}

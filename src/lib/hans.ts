@@ -147,6 +147,38 @@ export async function actualizarHans(id: string, cuerpo: Record<string, unknown>
   return nuevo;
 }
 
+/**
+ * Actualiza VARIOS artículos con 1 lectura y 1 escritura (en vez de 2 lecturas + 1 escritura por artículo).
+ * Lo usa "Guardar y aplicar a todas" al recalcular gramos y precios: así no se agota la cuota de Google.
+ */
+export async function actualizarVariosHans(cambios: { id: string; datos: Record<string, unknown> }[]) {
+  if (!cambios.length) return [];
+  await asegurarPestana(ART, [...COLS]);
+  const r = await hojas().spreadsheets.values.get({ spreadsheetId: ID_HOJA(), range: `${ART}!A2:${ULT}` });
+  const filas = (r.data.values ?? []) as string[][];
+  const porId = new Map(cambios.map((c) => [c.id, c.datos]));
+  const ahora = new Date().toISOString();
+  const data: { range: string; values: string[][] }[] = [];
+  const resultado: HansItem[] = [];
+  filas.forEach((f, i) => {
+    const id = String(f[0] ?? '');
+    const datos = porId.get(id);
+    if (!id || !datos) return;
+    const nuevo: HansItem = { ...filaAItem(f), ...limpiar(datos), actualizado: ahora };
+    const fila = i + 2; // la lectura empieza en la fila 2
+    data.push({ range: `${ART}!A${fila}:${ULT}${fila}`, values: [itemAFila(nuevo)] });
+    resultado.push(nuevo);
+  });
+  if (data.length) {
+    await hojas().spreadsheets.values.batchUpdate({
+      spreadsheetId: ID_HOJA(),
+      requestBody: { valueInputOption: 'RAW', data },
+    });
+    invalidarHoja(HOJAS.hans);
+  }
+  return resultado;
+}
+
 export async function eliminarHans(id: string) {
   await asegurarPestana(ART, [...COLS]);
   const fila = await buscarFila(id);
@@ -195,7 +227,8 @@ export async function crearCategoriaHans(nombre: string) {
 /* ---------- Configuración (precio del oro + tabla de piezas) en la hoja Hans_Config ---------- */
 export type HansConfig = { oro18: number; oro24: number; actualizado: string; piezas: unknown | null };
 
-async function leerConfigHansFresca(): Promise<HansConfig> {
+/** Lectura directa de Google: la usa el panel de administración para ver siempre lo último guardado */
+export async function leerConfigHansFresca(): Promise<HansConfig> {
   await asegurarPestana(CFG, ['clave', 'valor']);
   const r = await hojas().spreadsheets.values.get({ spreadsheetId: ID_HOJA(), range: `${CFG}!A2:B` });
   const m = new Map<string, string>();
@@ -213,6 +246,7 @@ async function leerConfigHansFresca(): Promise<HansConfig> {
   };
 }
 
+/** Con caché: para la tienda pública y pantallas de solo lectura */
 export async function leerConfigHans(): Promise<HansConfig> {
   return hojaSWR(HOJAS.hansConfig, leerConfigHansFresca);
 }
@@ -221,8 +255,8 @@ export async function guardarConfigHans(c: HansConfig) {
   await asegurarPestana(CFG, ['clave', 'valor']);
   const json = JSON.stringify(c.piezas ?? null);
   if (json.length > 45000) throw new Error('La tabla de piezas es demasiado grande');
-  // Reescribe la hoja completa (son solo 4 filas)
-  await hojas().spreadsheets.values.clear({ spreadsheetId: ID_HOJA(), range: `${CFG}!A2:B` });
+  // Primero escribe (las 4 filas se sobrescriben) y después limpia lo que sobre:
+  // si algo falla a mitad, la configuración anterior NO se pierde.
   await hojas().spreadsheets.values.update({
     spreadsheetId: ID_HOJA(),
     range: `${CFG}!A2`,
@@ -236,6 +270,9 @@ export async function guardarConfigHans(c: HansConfig) {
       ],
     },
   });
+  await hojas()
+    .spreadsheets.values.clear({ spreadsheetId: ID_HOJA(), range: `${CFG}!A6:B200` })
+    .catch(() => undefined);
   invalidarHoja(HOJAS.hansConfig);
 }
 

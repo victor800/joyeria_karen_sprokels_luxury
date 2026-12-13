@@ -1,6 +1,6 @@
-// 📁 RUTA: src/app/api/hans/config/route.ts
+// 📁 RUTA: src/app/api/hans/config/route.ts   (REEMPLAZA TODO EL ARCHIVO)
 import { NextResponse } from 'next/server';
-import { leerConfigHans, guardarConfigHans } from '@/lib/hans';
+import { leerConfigHansFresca, guardarConfigHans } from '@/lib/hans';
 import { autorizada } from '@/lib/admin';
 import { getAdmin } from '@/lib/auth';
 
@@ -17,12 +17,21 @@ function piezasValidas(p: unknown): boolean {
   return !!x.inicial && typeof x.inicial === 'object';
 }
 
+function esCuota(e: unknown) {
+  const x = e as { code?: number; status?: number; message?: string };
+  return x?.code === 429 || x?.status === 429 || /quota|rate limit/i.test(x?.message ?? '');
+}
+
+const MSG_CUOTA = 'Google está ocupado (límite de lecturas por minuto). Espera un minuto e inténtalo de nuevo.';
+
 export async function GET() {
   if (!(await getAdmin())) return Response.json({ error: 'No autorizado.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   try {
-    return NextResponse.json(await leerConfigHans(), { headers: { 'Cache-Control': 'no-store' } });
+    // Pantalla de administración: lectura fresca (1 lectura) para ver siempre lo último guardado
+    return NextResponse.json(await leerConfigHansFresca(), { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     console.error('[hans config GET]', e);
+    if (esCuota(e)) return NextResponse.json({ error: MSG_CUOTA }, { status: 429 });
     return NextResponse.json({ error: 'No se pudo leer la configuración' }, { status: 500 });
   }
 }
@@ -40,17 +49,19 @@ export async function PUT(req: Request) {
     if (b.piezas !== undefined && !piezasValidas(b.piezas)) {
       return NextResponse.json({ error: 'Tabla de piezas inválida' }, { status: 400 });
     }
-    const prev = await leerConfigHans();
+    // Solo se lee la configuración anterior si hace falta conservar las piezas (y siempre fresca, para no pisar con una copia vieja)
+    const piezas = b.piezas !== undefined ? b.piezas : (await leerConfigHansFresca()).piezas;
     const cfg = {
       oro18,
       oro24,
       actualizado: new Date().toISOString(),
-      piezas: b.piezas !== undefined ? b.piezas : prev.piezas,
+      piezas,
     };
     await guardarConfigHans(cfg);
     return NextResponse.json(cfg);
   } catch (e) {
     console.error('[hans config PUT]', e);
+    if (esCuota(e)) return NextResponse.json({ error: MSG_CUOTA }, { status: 429 });
     return NextResponse.json({ error: 'No se pudo guardar la configuración' }, { status: 500 });
   }
 }
