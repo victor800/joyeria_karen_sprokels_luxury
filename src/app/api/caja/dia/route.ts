@@ -1,9 +1,11 @@
 // 📁 RUTA: src/app/api/caja/dia/route.ts  (REEMPLAZA TODO EL ARCHIVO)
 import { NextRequest } from "next/server";
+import { corregirApertura } from "@/lib/caja/aperturas";
 import { hoyISO } from "@/lib/caja/calc";
-import { handle, ok } from "@/lib/caja/http";
+import { handle, HttpError, ok } from "@/lib/caja/http";
 import { listarMovimientos, totalSalidas } from "@/lib/caja/movimientos";
-import { abrirCaja, resumenDia } from "@/lib/caja/store";
+import { abrirCaja, getCierre, resumenDia } from "@/lib/caja/store";
+import { AUTORIZAN } from "@/lib/caja/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +21,19 @@ export function GET(req: NextRequest) {
 
 export function POST(req: NextRequest) {
   return handle(async () => {
-    const body = await req.json();
-    const apertura = await abrirCaja(hoyISO(), Number(body.base), String(body.usuario || "").trim() || "admin");
-    return ok(apertura, 201);
+    const b = await req.json();
+    if (!AUTORIZAN.includes(b.usuario)) throw new HttpError(400, "Selecciona quién abre");
+    return ok(await abrirCaja(hoyISO(), Number(b.base), b.usuario), 201);
+  });
+}
+
+export function PATCH(req: NextRequest) {
+  return handle(async () => {
+    const b = await req.json();
+    if (!AUTORIZAN.includes(b.usuario) || !AUTORIZAN.includes(b.corrige))
+      throw new HttpError(400, "Selecciona quién abrió y quién corrige");
+    if (await getCierre(hoyISO())) throw new HttpError(409, "La caja ya está cerrada");
+    await corregirApertura(hoyISO(), Number(b.base), b.usuario, b.corrige);
+    return ok({ listo: true });
   });
 }

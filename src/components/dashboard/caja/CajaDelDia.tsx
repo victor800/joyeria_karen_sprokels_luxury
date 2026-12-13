@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { cop, fechaLarga } from "@/lib/caja/calc";
 import { AUTORIZAN, type Cierre, type DiaResp } from "@/lib/caja/types";
 import { api, enviar } from "./api";
+import Historial from "./Historial";
 import { Aviso, Vacio } from "./ui";
 
 const egresoVacio = { tipo: "gasto", valor: "", concepto: "", por: "", recibe: "" };
@@ -37,6 +38,8 @@ export default function CajaDelDia() {
   const [nombre, setNombre] = useState("");
   const [eg, setEg] = useState(egresoVacio);
   const [ocupado, setOcupado] = useState(false);
+  const [vista, setVista] = useState<"hoy" | "historial">("hoy");
+  const [corr, setCorr] = useState<{ base: string; usuario: string; corrige: string } | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -51,12 +54,12 @@ export default function CajaDelDia() {
     api<Cierre[]>("/api/caja/cierres").then((c) => setUltimo(c[0] ?? null)).catch(() => {});
   }, [cargar]);
 
-  async function mandar(url: string, datos: object, mensaje: string, limpiar: () => void) {
+  async function mandar(url: string, datos: object, mensaje: string, limpiar: () => void, metodo: "POST" | "PATCH" = "POST") {
     setOcupado(true);
     setError("");
     setExito("");
     try {
-      await enviar(url, "POST", datos);
+      await enviar(url, metodo, datos);
       limpiar();
       setExito(mensaje);
       await cargar();
@@ -114,6 +117,36 @@ export default function CajaDelDia() {
 
       {error && <Aviso>{error}</Aviso>}
       {exito && <Aviso tipo="ok">{exito}</Aviso>}
+
+      <nav className="cj-tabs">
+        <button type="button" aria-pressed={vista === "hoy"} onClick={() => setVista("hoy")}>Hoy</button>
+        <button type="button" aria-pressed={vista === "historial"} onClick={() => setVista("historial")}>Historial de cajas</button>
+        {activa && (
+          <button type="button" onClick={() => setCorr({ base: String(resumen.base), usuario: apertura.abiertoPor, corrige: "" })}>
+            Corregir apertura
+          </button>
+        )}
+      </nav>
+
+      {vista === "historial" ? <Historial /> : (
+      <>
+      {corr && activa && (
+        <form className="cj-caja cj-form" onSubmit={(e) => {
+          e.preventDefault();
+          mandar("/api/caja/dia", { ...corr, base: Number(corr.base) }, "Apertura corregida", () => setCorr(null), "PATCH");
+        }}>
+          <h2>Corregir apertura</h2>
+          <fieldset disabled={ocupado}>
+            <label>Base correcta
+              <input type="number" min={0} required value={corr.base} onChange={(e) => setCorr({ ...corr, base: e.target.value })} />
+            </label>
+            <label>Abrió<Quien valor={corr.usuario} cambiar={(usuario) => setCorr({ ...corr, usuario })} /></label>
+            <label>Corrige<Quien valor={corr.corrige} cambiar={(corrige) => setCorr({ ...corr, corrige })} /></label>
+            <button className="cj-btn">Guardar cambio</button>
+            <button type="button" className="cj-btn" onClick={() => setCorr(null)}>Cancelar</button>
+          </fieldset>
+        </form>
+      )}
 
       <div className="cj-kpis">
         {tarjetas.map(([t, v, nota]) => (
@@ -271,6 +304,8 @@ export default function CajaDelDia() {
             <Fila key={n} k={`${n}: ${a.n} ventas, ${cop(a.total)}`} v={`Comisión ${cop(a.com)}`} />
           ))}
         </section>
+      )}
+      </>
       )}
     </div>
   );
