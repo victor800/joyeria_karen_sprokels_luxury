@@ -3,6 +3,9 @@ export type Metodo = "efectivo" | "transferencia" | "tarjeta";
 export type TipoVenta = "inventario" | "medida";
 export type TipoMovimiento = "gasto" | "retiro";
 
+/** Personas que pueden abrir la caja y autorizar egresos */
+export const AUTORIZAN = ["Karen", "Hans"];
+
 export interface ItemVenta {
   codigo: string;
   descripcion: string;
@@ -39,7 +42,8 @@ export interface Movimiento {
   tipo: TipoMovimiento;
   concepto: string;
   valor: number;
-  por: string;
+  por: string; // quien autoriza
+  recibe: string; // a quién se entrega
 }
 
 export interface Apertura {

@@ -4,9 +4,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { cop, fechaLarga } from "@/lib/caja/calc";
-import type { DiaResp } from "@/lib/caja/types";
+import { AUTORIZAN, type Cierre, type DiaResp } from "@/lib/caja/types";
 import { api, enviar } from "./api";
 import { Aviso, Vacio } from "./ui";
+
+const egresoVacio = { tipo: "gasto", valor: "", concepto: "", por: "", recibe: "" };
 
 function Fila({ k, v, total }: { k: string; v: string; total?: boolean }) {
   return (
@@ -17,19 +19,28 @@ function Fila({ k, v, total }: { k: string; v: string; total?: boolean }) {
   );
 }
 
+function Quien({ valor, cambiar }: { valor: string; cambiar: (v: string) => void }) {
+  return (
+    <select required value={valor} onChange={(e) => cambiar(e.target.value)}>
+      <option value="">Selecciona…</option>
+      {AUTORIZAN.map((n) => <option key={n}>{n}</option>)}
+    </select>
+  );
+}
+
 export default function CajaDelDia() {
   const [dia, setDia] = useState<DiaResp | null>(null);
+  const [ultimo, setUltimo] = useState<Cierre | null>(null);
   const [error, setError] = useState("");
+  const [exito, setExito] = useState("");
   const [base, setBase] = useState("");
-  const [abriendo, setAbriendo] = useState(false);
   const [nombre, setNombre] = useState("");
-  const [mov, setMov] = useState({ tipo: "gasto", concepto: "", valor: "", por: "" });
-  const [guardando, setGuardando] = useState(false);
+  const [eg, setEg] = useState(egresoVacio);
+  const [ocupado, setOcupado] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
       setDia(await api<DiaResp>("/api/caja/dia"));
-      setError("");
     } catch (e) {
       setError((e as Error).message);
     }
@@ -37,31 +48,22 @@ export default function CajaDelDia() {
 
   useEffect(() => {
     cargar();
+    api<Cierre[]>("/api/caja/cierres").then((c) => setUltimo(c[0] ?? null)).catch(() => {});
   }, [cargar]);
 
-  async function abrir() {
-    setAbriendo(true);
+  async function mandar(url: string, datos: object, mensaje: string, limpiar: () => void) {
+    setOcupado(true);
+    setError("");
+    setExito("");
     try {
-      await enviar("/api/caja/dia", "POST", { base: Number(base), usuario: nombre.trim() });
-      setBase("");
+      await enviar(url, "POST", datos);
+      limpiar();
+      setExito(mensaje);
       await cargar();
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setAbriendo(false);
-    }
-  }
-
-  async function guardarMov() {
-    setGuardando(true);
-    try {
-      await enviar("/api/caja/movimientos", "POST", { ...mov, valor: Number(mov.valor) });
-      setMov({ ...mov, concepto: "", valor: "" });
-      await cargar();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setGuardando(false);
+      setOcupado(false);
     }
   }
 
@@ -69,150 +71,206 @@ export default function CajaDelDia() {
     return error ? <Aviso>{error}</Aviso> : <Vacio>Cargando caja…</Vacio>;
   }
 
-  const { apertura, cierre, resumen, ventas, movimientos } = dia;
+  const { apertura, cierre, resumen, ventas } = dia;
+  const movimientos = dia.movimientos ?? [];
+  const salidas = resumen.salidas ?? 0;
   const estado = cierre ? "Cerrada" : apertura ? "Abierta" : "Sin abrir";
+  const activa = !!apertura && !cierre;
+
+  const porArtesano = new Map<string, { n: number; total: number; com: number }>();
+  for (const v of ventas.filter((x) => !x.anulada)) {
+    const a = porArtesano.get(v.artesano) ?? { n: 0, total: 0, com: 0 };
+    porArtesano.set(v.artesano, { n: a.n + 1, total: a.total + v.precioFinal, com: a.com + v.comision });
+  }
+
+  const tarjetas = [
+    ["Base inicial", cop(resumen.base), apertura ? `Abrió ${apertura.abiertoPor}` : "Sin abrir"],
+    ["Ventas del día", cop(resumen.totalVentas), `${resumen.nVentas} ventas`],
+    ["Egresos", cop(salidas), `${movimientos.length} registros`],
+    ["Efectivo en caja", cop(resumen.esperadoEnCaja), "Base + efectivo - egresos"],
+  ];
 
   return (
     <div>
       <header className="cj-cab">
         <div>
           <h1>Caja del día</h1>
-          <p>{fechaLarga(dia.fecha)}</p>
+          <p>
+            {fechaLarga(dia.fecha)}
+            {apertura && `, abierta a las ${new Date(apertura.ts).toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" })}`}
+          </p>
         </div>
-        <span className={`cj-estado ${estado === "Sin abrir" ? "" : estado.toLowerCase()}`}>{estado}</span>
+        <div className="cj-acciones">
+          <span className={`cj-estado ${apertura ? estado.toLowerCase() : ""}`}>{estado}</span>
+          {activa && (
+            <>
+              <Link className="cj-btn" href="/dashboard/caja/registrar">Registrar venta</Link>
+              <a className="cj-btn" href="#egreso">Sacar dinero</a>
+              <Link className="cj-btn" href="/dashboard/caja/cierres">Cerrar caja</Link>
+            </>
+          )}
+        </div>
       </header>
 
       {error && <Aviso>{error}</Aviso>}
+      {exito && <Aviso tipo="ok">{exito}</Aviso>}
 
-      {!apertura ? (
+      <div className="cj-kpis">
+        {tarjetas.map(([t, v, nota]) => (
+          <div key={t}>
+            <span>{t}</span>
+            <strong>{v}</strong>
+            <small>{nota}</small>
+          </div>
+        ))}
+      </div>
+
+      {!apertura && (
+        <div className="cj-dos">
+          <form
+            className="cj-caja cj-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              mandar("/api/caja/dia", { base: Number(base), usuario: nombre }, "Caja abierta", () => setBase(""));
+            }}
+          >
+            <h2>Abrir caja</h2>
+            <label>Quién abre<Quien valor={nombre} cambiar={setNombre} /></label>
+            <label>Base en efectivo (COP)
+              <input type="number" min={0} required value={base} onChange={(e) => setBase(e.target.value)} />
+            </label>
+            <button className="cj-btn" disabled={ocupado}>Abrir caja</button>
+          </form>
+          <section className="cj-caja">
+            <h2>Último cierre</h2>
+            {ultimo ? (
+              <>
+                <Fila k="Fecha" v={ultimo.fecha} />
+                <Fila k="Cerró" v={ultimo.cerradoPor} />
+                <Fila k="Efectivo contado" v={cop(ultimo.contado)} />
+                <Fila k="Diferencia" v={cop(ultimo.diferencia)} total />
+              </>
+            ) : (
+              <p>Todavía no hay cierres anteriores.</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      <div className="cj-dos">
         <form
-          className="cj-caja cj-abrir"
+          id="egreso"
+          className="cj-caja cj-form"
           onSubmit={(e) => {
             e.preventDefault();
-            abrir();
+            mandar("/api/caja/movimientos", { ...eg, valor: Number(eg.valor) }, "Egreso registrado", () => setEg(egresoVacio));
           }}
         >
-          <h2>Abrir caja</h2>
-          <label htmlFor="nombre">Nombre de quien abre</label>
-          <input id="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
-          <label htmlFor="base">Efectivo con el que arranca la caja (COP)</label>
-          <input id="base" type="number" min={0} inputMode="numeric" value={base} placeholder="200000"
-            onChange={(e) => setBase(e.target.value)} />
-          <button className="cj-btn" disabled={abriendo || base === "" || !nombre.trim()}>
-            {abriendo ? "Abriendo…" : "Abrir caja"}
-          </button>
+          <h2>Sacar dinero de la caja</h2>
+          {!activa && <p>{cierre ? "La caja ya está cerrada." : "Abre la caja para registrar egresos."}</p>}
+          <fieldset disabled={!activa || ocupado}>
+            <label>Tipo
+              <select value={eg.tipo} onChange={(e) => setEg({ ...eg, tipo: e.target.value })}>
+                <option value="gasto">Gasto</option>
+                <option value="retiro">Retiro</option>
+              </select>
+            </label>
+            <label>Valor (COP)
+              <input type="number" min={1} required value={eg.valor} onChange={(e) => setEg({ ...eg, valor: e.target.value })} />
+            </label>
+            <label className="ancho">Concepto
+              <input required placeholder="Para qué se saca el dinero" value={eg.concepto}
+                onChange={(e) => setEg({ ...eg, concepto: e.target.value })} />
+            </label>
+            <label>Autoriza<Quien valor={eg.por} cambiar={(por) => setEg({ ...eg, por })} /></label>
+            <label>Se entrega a
+              <input value={eg.recibe} onChange={(e) => setEg({ ...eg, recibe: e.target.value })} />
+            </label>
+            <button className="cj-btn ancho">Registrar egreso</button>
+          </fieldset>
+          <p>La fecha y la hora se guardan automáticamente.</p>
         </form>
-      ) : (
-        <>
-          <section className="cj-turno">
-            <div>
-              <span>Abierta por</span>
-              <strong>{apertura.abiertoPor}</strong>
-            </div>
-            <div>
-              <span>Hora de apertura</span>
-              <strong>
-                {new Date(apertura.ts).toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" })}
-              </strong>
-            </div>
-            {cierre && (
-              <div>
-                <span>Cerrada por</span>
-                <strong>{cierre.cerradoPor}</strong>
-              </div>
-            )}
-            <div className="grande">
-              <span>Efectivo esperado en caja</span>
-              <strong>{cop(resumen.esperadoEnCaja)}</strong>
-            </div>
-          </section>
 
-          <div className="cj-dos">
-            <section className="cj-caja">
-              <h2>Efectivo en caja</h2>
-              <Fila k="Base inicial" v={cop(resumen.base)} />
-              <Fila k="Ventas en efectivo" v={cop(resumen.efectivo)} />
-              <Fila k="Gastos y retiros" v={`- ${cop(resumen.salidas ?? 0)}`} />
-              <Fila k="Efectivo esperado" v={cop(resumen.esperadoEnCaja)} total />
-              {cierre && (
-                <>
-                  <Fila k="Efectivo contado" v={cop(cierre.contado)} />
-                  <Fila k="Diferencia" v={cop(cierre.diferencia)} total />
-                  {cierre.nota && <p>Nota del cierre: {cierre.nota}</p>}
-                </>
-              )}
-            </section>
-
-            <section className="cj-caja">
-              <h2>Ventas por método de pago</h2>
-              <Fila k="Efectivo" v={cop(resumen.efectivo)} />
-              <Fila k="Transferencia" v={cop(resumen.transferencia)} />
-              <Fila k="Tarjeta" v={cop(resumen.tarjeta)} />
-              <Fila k={`Total (${resumen.nVentas} ventas)`} v={cop(resumen.totalVentas)} total />
-              <Fila k="Comisiones de hoy" v={cop(resumen.comisiones)} />
-            </section>
-          </div>
-
-          <section className="cj-caja">
-            <h2>Gastos y retiros</h2>
-            {movimientos.map((m) => (
-              <Fila key={m.id} k={`${m.hora} · ${m.tipo === "gasto" ? "Gasto" : "Retiro"}: ${m.concepto} (${m.por})`} v={cop(m.valor)} />
-            ))}
-            {movimientos.length === 0 && <p>No hay salidas de dinero hoy.</p>}
-            {!cierre && (
-              <form className="cj-mov" onSubmit={(e) => { e.preventDefault(); guardarMov(); }}>
-                <select aria-label="Tipo" value={mov.tipo} onChange={(e) => setMov({ ...mov, tipo: e.target.value })}>
-                  <option value="gasto">Gasto</option>
-                  <option value="retiro">Retiro</option>
-                </select>
-                <input aria-label="Concepto" placeholder="Concepto" required value={mov.concepto}
-                  onChange={(e) => setMov({ ...mov, concepto: e.target.value })} />
-                <input aria-label="Valor" placeholder="Valor" type="number" min={1} required value={mov.valor}
-                  onChange={(e) => setMov({ ...mov, valor: e.target.value })} />
-                <input aria-label="Registrado por" placeholder="Registrado por" required value={mov.por}
-                  onChange={(e) => setMov({ ...mov, por: e.target.value })} />
-                <button className="cj-btn" disabled={guardando}>{guardando ? "Guardando…" : "Registrar"}</button>
-              </form>
-            )}
-          </section>
-
-          <section className="cj-caja">
-            <h2>Ventas de hoy</h2>
-            {ventas.length === 0 ? (
-              <Vacio>Aún no hay ventas registradas hoy.</Vacio>
-            ) : (
-              <div className="cj-tabla">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Hora</th><th>Artesano</th><th>Descripción</th><th>Método</th>
-                      <th className="num">Total</th><th className="num">Comisión</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ventas.map((v) => (
-                      <tr key={v.id} className={v.anulada ? "anulada" : ""}>
-                        <td>{v.hora}</td>
-                        <td>{v.artesano}</td>
-                        <td>{v.descripcion}</td>
-                        <td>{v.metodo}</td>
-                        <td className="num">{cop(v.precioFinal)}</td>
-                        <td className="num">{cop(v.comision)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          {!cierre && (
-            <div className="cj-cab">
-              <Link className="cj-btn" href="/dashboard/caja/registrar">Registrar venta</Link>
-              <Link className="cj-btn" href="/dashboard/caja/cierres">Cerrar caja</Link>
-            </div>
+        <section className="cj-caja">
+          <h2>Cuadre de caja</h2>
+          <Fila k="Base inicial" v={cop(resumen.base)} />
+          <Fila k="Ventas en efectivo" v={cop(resumen.efectivo)} />
+          <Fila k="Egresos" v={`- ${cop(salidas)}`} />
+          <Fila k="Efectivo esperado" v={cop(resumen.esperadoEnCaja)} total />
+          <Fila k="Transferencias" v={cop(resumen.transferencia)} />
+          <Fila k="Tarjeta" v={cop(resumen.tarjeta)} />
+          <Fila k="Comisiones de hoy" v={cop(resumen.comisiones)} />
+          {cierre && (
+            <>
+              <Fila k="Cerrada por" v={cierre.cerradoPor} />
+              <Fila k="Efectivo contado" v={cop(cierre.contado)} />
+              <Fila k="Diferencia" v={cop(cierre.diferencia)} total />
+              {cierre.nota && <p>Nota: {cierre.nota}</p>}
+            </>
           )}
-        </>
+        </section>
+      </div>
+
+      <section className="cj-caja">
+        <h2>Egresos de hoy</h2>
+        {movimientos.length === 0 ? (
+          <Vacio>No se ha sacado dinero hoy.</Vacio>
+        ) : (
+          <div className="cj-tabla">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th><th>Hora</th><th>Tipo</th><th>Concepto</th><th>Autoriza</th><th>Recibe</th>
+                  <th className="num">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movimientos.map((m) => (
+                  <tr key={m.id}>
+                    <td>{m.fecha}</td><td>{m.hora}</td><td>{m.tipo === "gasto" ? "Gasto" : "Retiro"}</td>
+                    <td>{m.concepto}</td><td>{m.por}</td><td>{m.recibe}</td>
+                    <td className="num">{cop(m.valor)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="cj-caja">
+        <h2>Ventas de hoy</h2>
+        {ventas.length === 0 ? (
+          <Vacio>Aún no hay ventas registradas hoy.</Vacio>
+        ) : (
+          <div className="cj-tabla">
+            <table>
+              <thead>
+                <tr>
+                  <th>Hora</th><th>Artesano</th><th>Descripción</th><th>Método</th>
+                  <th className="num">Total</th><th className="num">Comisión</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ventas.map((v) => (
+                  <tr key={v.id} className={v.anulada ? "anulada" : ""}>
+                    <td>{v.hora}</td><td>{v.artesano}</td><td>{v.descripcion}</td><td>{v.metodo}</td>
+                    <td className="num">{cop(v.precioFinal)}</td><td className="num">{cop(v.comision)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {porArtesano.size > 0 && (
+        <section className="cj-caja">
+          <h2>Resumen por artesano</h2>
+          {[...porArtesano].map(([n, a]) => (
+            <Fila key={n} k={`${n}: ${a.n} ventas, ${cop(a.total)}`} v={`Comisión ${cop(a.com)}`} />
+          ))}
+        </section>
       )}
     </div>
   );

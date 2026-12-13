@@ -1,6 +1,6 @@
 /* 📁 RUTA: src/app/dashboard/caja/caja.css  (ARCHIVO NUEVO) */
-.caja { min-height: 100%; background: #f6f2e8; color: #12261f; padding: clamp(16px, 4vw, 40px); }
-.caja-centro { max-width: 1080px; margin: 0 auto; }
+.caja { min-height: 100%; background: #f6f2e8; color: #12261f; padding: clamp(14px, 2vw, 28px); }
+.caja-centro { width: 100%; }
 
 /* Colores del tema adaptados a fondo claro (arregla todas las páginas de Caja) */
 .caja [class~="bg-surface-container"] { background: #fff; box-shadow: 0 1px 3px rgba(11,42,34,.07); }
@@ -49,3 +49,17 @@
 .cj-tabla .anulada { opacity: .45; text-decoration: line-through; }
 .cj-mov { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .cj-mov input, .cj-mov select { flex: 1 1 150px; padding: 11px; border: 1px solid #cfc5ac; border-radius: 8px; background: #fff; }
+.caja input::placeholder, .caja textarea::placeholder { color: #8a958f; opacity: 1; }
+.cj-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cj-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 0 0 20px; }
+.cj-kpis div { background: #fff; border: 1px solid #e2dac6; border-radius: 14px; padding: 18px 20px; }
+.cj-kpis div:last-child { background: #0b2a22; border-color: #0b2a22; color: #f0d680; }
+.cj-kpis span, .cj-kpis small { display: block; opacity: .75; }
+.cj-kpis strong { display: block; font-size: 30px; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.cj-form fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.cj-form fieldset:disabled { opacity: .5; }
+.cj-form label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.cj-form input, .cj-form select { display: block; width: 100%; margin-top: 6px; padding: 11px; font-weight: 400; background: #fff; border: 1px solid #cfc5ac; border-radius: 8px; }
+.cj-form .ancho { grid-column: 1 / -1; }
+.cj-form > .cj-btn { width: 100%; margin-top: 10px; }
+#egreso { scroll-margin-top: 90px; }
