@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Item, Precios } from '@/lib/inventario';
 
-const CATEGORIAS = ['Anillos', 'Collares', 'Aretes', 'Pulseras', 'Dijes', 'Cadenas', 'Esclavas'];
+const CATEGORIAS = ['Anillos', 'Collares', 'Aretes', 'Pulseras', 'Dijes', 'Cadenas', 'Esclavas', 'Balines'];
 const QUILATES = ['24', '18', '14'];
 const FILAS = [10, 25, 50];
 
@@ -81,6 +81,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
   const [confirmarOro, setConfirmarOro] = useState(false);
   const [aplicando, setAplicando] = useState(false);
   const [menuExp, setMenuExp] = useState(false);
+  const [nuevaCat, setNuevaCat] = useState(false);
 
   const aBorrar = lista.find((x) => x.id === confirmar) || null;
   const tienePrecios = [precios.p24, precios.p18, precios.p14].some((v) => digitos(v) > 0);
@@ -162,12 +163,14 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
   /* ---------- Acciones ---------- */
   function abrir() {
     setEditId(null);
+    setNuevaCat(false);
     setForm(FORM_VACIO);
     setError('');
     setAbierto(true);
   }
   function abrirEditar(it: Item) {
     setEditId(it.id);
+    setNuevaCat(false);
     setForm({
       nombre: it.nombre, categoria: it.categoria || 'Anillos', quilate: it.quilate || '18', peso: it.peso,
       existencias: String(it.existencias), minimo: String(it.minimo), ubicacion: it.ubicacion,
@@ -202,6 +205,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
   async function guardar() {
     setError('');
     if (!form.nombre.trim()) return setError('Escribe el nombre de la pieza');
+    if (!form.categoria.trim()) return setError('Escribe la categoría');
     if (!/^\d+$/.test(form.existencias.trim() || '0')) return setError('Las existencias deben ser un número entero');
     if (!/^\d+$/.test(form.minimo.trim() || '0')) return setError('El mínimo debe ser un número entero');
     setGuardando(true);
@@ -779,7 +783,18 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
             <div className="iv-f">
               <div className="full"><label htmlFor="in">Nombre</label><input id="in" value={form.nombre} onChange={set('nombre')} placeholder="Ej.: Cadena tejido lazo" /></div>
               <div><label htmlFor="ic">Categoría</label>
-                <select id="ic" value={form.categoria} onChange={set('categoria')}>{CATEGORIAS.map((c) => <option key={c}>{c}</option>)}</select></div>
+                <select id="ic" value={nuevaCat ? '+' : form.categoria} onChange={(e) => {
+                  const v = e.target.value;
+                  setNuevaCat(v === '+');
+                  setForm((f) => ({ ...f, categoria: v === '+' ? '' : v }));
+                }}>
+                  {Array.from(new Set([...CATEGORIAS, ...catsPresentes])).map((c) => <option key={c}>{c}</option>)}
+                  <option value="+">+ Nueva categoría…</option>
+                </select>
+                {nuevaCat && (
+                  <input aria-label="Nueva categoría" placeholder="Nombre de la categoría" maxLength={40}
+                    value={form.categoria} onChange={set('categoria')} style={{ marginTop: 8 }} />
+                )}</div>
               <div><label htmlFor="iq">Quilate</label>
                 <select id="iq" value={form.quilate} onChange={set('quilate')}>{QUILATES.map((c) => <option key={c} value={c}>{c}K</option>)}</select></div>
               <div><label htmlFor="ip">Peso (gramos)</label><input id="ip" inputMode="decimal" value={form.peso} onChange={set('peso')} placeholder="Ej.: 4.5" /></div>
