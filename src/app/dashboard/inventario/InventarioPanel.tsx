@@ -3,9 +3,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Item, Precios } from '@/lib/inventario';
+import { api } from '@/components/dashboard/caja/api';
 
 const CATEGORIAS = ['Anillos', 'Collares', 'Aretes', 'Pulseras', 'Dijes', 'Cadenas', 'Esclavas', 'Balines'];
-const QUILATES = ['24', '18', '14'];
+const QUILATES = ['18', '18I'];
+const nombreOro = (q: string) => (q === '18' ? '18K Nacional' : q === '18I' ? '18K Italiano' : `${q}K`);
+const claveOro = (q: string) => (q === '18I' ? 'p18i' : `p${q}`) as keyof Precios;
 const FILAS = [10, 25, 50];
 
 const FORM_VACIO = {
@@ -33,7 +36,7 @@ const hora = (iso: string) => {
 const calcPrecio = (precios: Precios, quilate: string, peso: string, manual: string) => {
   const m = digitos(manual);
   if (m > 0) return m;
-  const gramo = digitos(precios[`p${quilate}` as keyof Precios]);
+  const gramo = digitos(precios[claveOro(quilate)]);
   const pe = Number(String(peso || '').replace(',', '.'));
   const margen = Number(String(precios.margen || '0').replace(',', '.')) || 0;
   return pe > 0 && gramo > 0 ? Math.round(pe * gramo * (1 + margen / 100)) : 0;
@@ -62,7 +65,14 @@ const IcoChev = ({ dir }: { dir: 'izq' | 'der' }) => (<svg {...ico}><path d={dir
 const IcoGema = ({ s = 20 }: { s?: number }) => (<svg {...ico} width={s} height={s} strokeWidth={1.5}><path d="M6 4h12l4 5-10 11L2 9z" /><path d="M2 9h20M9 4l-2 5 5 11 5-11-2-5" /></svg>);
 const IcoOro = () => (<svg {...ico}><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" /><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z" /></svg>);
 
-export default function InventarioPanel({ inicial, precios }: { inicial: Item[]; precios: Precios }) {
+export default function InventarioPanel({ inicial, precios: base }: { inicial: Item[]; precios: Precios }) {
+  const [italiano, setItaliano] = useState('');
+  useEffect(() => {
+    api<{ oro: { italiano: number } }>('/api/caja/catalogo')
+      .then((c) => setItaliano(String(c.oro.italiano || '')))
+      .catch(() => {});
+  }, []);
+  const precios: Precios = { ...base, p18i: italiano };
   const [lista, setLista] = useState<Item[]>(inicial);
   const [q, setQ] = useState('');
   const [fEstado, setFEstado] = useState<'todos' | Estado>('todos');
@@ -84,7 +94,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
   const [nuevaCat, setNuevaCat] = useState(false);
 
   const aBorrar = lista.find((x) => x.id === confirmar) || null;
-  const tienePrecios = [precios.p24, precios.p18, precios.p14].some((v) => digitos(v) > 0);
+  const tienePrecios = [precios.p18, precios.p18i].some((v) => digitos(v) > 0);
 
   const avisar = (t: string, ok = true, ms = 4000) => {
     setAviso({ t, ok });
@@ -133,7 +143,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
   const piezasEnStock = lista.reduce((t, it) => t + it.existencias, 0);
   const valorInventario = lista.reduce((t, it) => t + it.precio * it.existencias, 0);
   const ultimoAjuste = lista.reduce((m, it) => (it.precio_fecha && it.precio_fecha > m ? it.precio_fecha : m), '');
-  const elegibles = lista.filter((it) => !it.precio_manual && digitos(precios[`p${it.quilate}` as keyof Precios]) > 0 && Number(String(it.peso).replace(',', '.')) > 0).length;
+  const elegibles = lista.filter((it) => !it.precio_manual && digitos(precios[claveOro(it.quilate)]) > 0 && Number(String(it.peso).replace(',', '.')) > 0).length;
   const manuales = lista.filter((it) => it.precio_manual).length;
 
   const filtrados = useMemo(() => {
@@ -287,7 +297,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
     setMenuExp(false);
     const cab = ['ID', 'Pieza', 'Categoría', 'Quilate', 'Peso (g)', 'Ubicación', 'Existencias', 'Mínimo', 'Estado', 'Precio', 'Valor en stock', 'Creada'];
     const filas = filtrados.map((it) => [
-      it.id, it.nombre, it.categoria, `${it.quilate}K`, it.peso, it.ubicacion, it.existencias, it.minimo,
+      it.id, it.nombre, it.categoria, nombreOro(it.quilate), it.peso, it.ubicacion, it.existencias, it.minimo,
       ETIQUETA[estadoDe(it)], it.precio, it.precio * it.existencias, fecha(it.creado),
     ]);
     const nombre = `inventario-${new Date().toISOString().slice(0, 10)}`;
@@ -491,7 +501,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
           /* Precio del oro compacto */
           .iv-oro { padding: 14px; gap: 14px; border-radius: 16px; }
           .iv-oro-t { width: 100%; }
-          .iv-oro-p { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+          .iv-oro-p { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
           .iv-oro-p div { padding: 8px 10px; }
           .iv-oro-p b { font-size: 15px; }
           .iv-oro-p em { display: none; }
@@ -588,7 +598,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
           <small>Precio del oro · por gramo{digitos(precios.margen) || Number(precios.margen) ? ` · margen ${precios.margen}%` : ''}</small>
           <div className="iv-oro-p">
             {QUILATES.map((k) => (
-              <div key={k}><span>ORO {k}K</span><b>{digitos(precios[`p${k}` as keyof Precios]) ? cop(digitos(precios[`p${k}` as keyof Precios])) : '—'}<em>COP</em></b></div>
+              <div key={k}><span>ORO {nombreOro(k).toUpperCase()}</span><b>{digitos(precios[claveOro(k)]) ? cop(digitos(precios[claveOro(k)])) : '—'}<em>COP</em></b></div>
             ))}
           </div>
         </div>
@@ -681,7 +691,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
                         </div>
                       </td>
                       <td><span className="iv-cat">{it.categoria || '—'}</span></td>
-                      <td><span className="iv-q">{it.quilate}K<small>{it.peso ? `${it.peso} g` : 'sin peso'}</small></span></td>
+                      <td><span className="iv-q">{nombreOro(it.quilate)}<small>{it.peso ? `${it.peso} g` : 'sin peso'}</small></span></td>
                       <td><div className="iv-ubi" title={it.ubicacion}>{it.ubicacion || '—'}</div></td>
                       <td className="c">
                         <span className="iv-step">
@@ -739,7 +749,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
             <div className="iv-dlg-ic"><IcoOro /></div>
             <h3 id="iv-oro-t">¿Aplicar el oro de hoy?</h3>
             <div className="iv-dlg-p">
-              {QUILATES.map((k) => (<div key={k}><span>{k}K</span><b>{cop(digitos(precios[`p${k}` as keyof Precios]))}</b></div>))}
+              {QUILATES.map((k) => (<div key={k}><span>{nombreOro(k)}</span><b>{cop(digitos(precios[claveOro(k)]))}</b></div>))}
             </div>
             <p>Se recalcularán <b>{elegibles}</b> pieza{elegibles === 1 ? '' : 's'} (peso × oro del quilate{Number(precios.margen) ? ` + ${precios.margen}% de margen` : ''}).
               {manuales > 0 && <> Las <b>{manuales}</b> con precio manual no se tocan.</>}</p>
@@ -760,7 +770,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
           <div className="iv-dlg" role="alertdialog" aria-modal="true" aria-labelledby="iv-del-t">
             <div className="iv-dlg-ic rojo"><IcoPapelera /></div>
             <h3 id="iv-del-t">¿Eliminar esta pieza?</h3>
-            <p><b>{aBorrar.nombre}</b><br />{aBorrar.id} · {aBorrar.quilate}K · {aBorrar.existencias} en stock</p>
+            <p><b>{aBorrar.nombre}</b><br />{aBorrar.id} · {nombreOro(aBorrar.quilate)} · {aBorrar.existencias} en stock</p>
             <p style={{ marginTop: 10, fontSize: 12.5, opacity: .75 }}>Se borrará del inventario y de la hoja. Esta acción no se puede deshacer.</p>
             <div className="iv-dlg-b">
               <button type="button" className="iv-dlg-no" autoFocus onClick={() => setConfirmar(null)} disabled={borrando}>Cancelar</button>
@@ -796,7 +806,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
                     value={form.categoria} onChange={set('categoria')} style={{ marginTop: 8 }} />
                 )}</div>
               <div><label htmlFor="iq">Quilate</label>
-                <select id="iq" value={form.quilate} onChange={set('quilate')}>{QUILATES.map((c) => <option key={c} value={c}>{c}K</option>)}</select></div>
+                <select id="iq" value={form.quilate} onChange={set('quilate')}>{Array.from(new Set([...QUILATES, form.quilate])).map((c) => <option key={c} value={c}>{nombreOro(c)}</option>)}</select></div>
               <div><label htmlFor="ip">Peso (gramos)</label><input id="ip" inputMode="decimal" value={form.peso} onChange={set('peso')} placeholder="Ej.: 4.5" /></div>
               <div><label htmlFor="iu">Ubicación</label><input id="iu" value={form.ubicacion} onChange={set('ubicacion')} placeholder="Ej.: Vitrina 2, Caja fuerte" /></div>
               <div><label htmlFor="ie">Existencias</label><input id="ie" inputMode="numeric" value={form.existencias} onChange={set('existencias')} /></div>
@@ -831,7 +841,7 @@ export default function InventarioPanel({ inicial, precios }: { inicial: Item[];
             <div className="iv-estbox">
               <div>
                 <small>Precio</small><br />
-                <small>{form.precio_manual ? 'Precio manual' : `peso × oro ${form.quilate}K${Number(precios.margen) ? ` + ${precios.margen}% margen` : ''}`}</small>
+                <small>{form.precio_manual ? 'Precio manual' : `peso × oro ${nombreOro(form.quilate)}${Number(precios.margen) ? ` + ${precios.margen}% margen` : ''}`}</small>
               </div>
               <b>{cop(estimado)}</b>
             </div>

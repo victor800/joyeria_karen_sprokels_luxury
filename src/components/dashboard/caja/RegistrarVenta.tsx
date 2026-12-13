@@ -172,7 +172,7 @@ export default function RegistrarVenta() {
                     {lista.map((p) => (
                       <button type="button" key={p.codigo} disabled={p.stock < 1} onClick={() => elegir(p)}>
                         {p.foto ? <img src={p.foto} alt="" /> : <i />}
-                        <span><b>{p.nombre}</b><small>{p.codigo}, {p.quilate}K, {p.peso} g {p.medida}, quedan {p.stock}</small></span>
+                        <span><b>{p.nombre}</b><small>{p.codigo}, {p.quilate === '18I' ? '18K Italiano' : p.quilate === '18' ? '18K Nacional' : `${p.quilate}K`}, {p.peso} g {p.medida}, quedan {p.stock}</small></span>
                         <b>{cop(p.precio)}</b>
                       </button>
                     ))}

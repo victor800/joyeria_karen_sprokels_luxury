@@ -4,6 +4,7 @@
 // Usa el MISMO cliente y libro que configuracion.ts (./google-sheets), para no depender de otras variables de entorno.
 import 'server-only';
 import { hojas, SHEET_ID } from './google-sheets';
+import { leerConfig } from './configuracion';
 
 export type Item = {
   id: string;
@@ -21,7 +22,7 @@ export type Item = {
   actualizado: string;
   precio_fecha: string;
 };
-export type Precios = { p24: string; p18: string; p14: string; margen: string };
+export type Precios = { p24: string; p18: string; p14: string; margen: string; p18i?: string };
 
 const HOJA = 'Inventario';
 const COLUMNAS = [
@@ -103,7 +104,7 @@ export function limpiar(d: Record<string, unknown>): Partial<Item> {
   const o: Partial<Item> = {};
   if (d.nombre !== undefined) o.nombre = txt(d.nombre).trim().slice(0, 120);
   if (d.categoria !== undefined) o.categoria = txt(d.categoria).trim().slice(0, 40);
-  if (d.quilate !== undefined) o.quilate = ['24', '18', '14'].includes(txt(d.quilate)) ? txt(d.quilate) : '18';
+  if (d.quilate !== undefined) o.quilate = ['24', '18', '18I', '14'].includes(txt(d.quilate)) ? txt(d.quilate) : '18';
   if (d.peso !== undefined) o.peso = txt(d.peso).trim().slice(0, 12);
   if (d.existencias !== undefined) o.existencias = entero(d.existencias);
   if (d.minimo !== undefined) o.minimo = entero(d.minimo);
@@ -180,7 +181,7 @@ export async function eliminarItem(id: string): Promise<boolean> {
 
 /* ---------- Precio del oro aplicado a todas las piezas ---------- */
 export function calcPrecio(quilate: string, peso: string, precios: Precios): number {
-  const gramo = digitos(precios[`p${quilate}` as keyof Precios]);
+  const gramo = digitos(precios[(quilate === '18I' ? 'p18i' : `p${quilate}`) as keyof Precios]);
   const pe = Number(String(peso || '').replace(',', '.'));
   const margen = Number(String(precios.margen || '0').replace(',', '.')) || 0;
   return pe > 0 && gramo > 0 ? Math.round(pe * gramo * (1 + margen / 100)) : 0;
@@ -195,6 +196,9 @@ export async function aplicarPreciosOro(precios: Precios): Promise<{ actualizada
   const filas = r.data.values || [];
   if (!filas.length) return { actualizadas: 0, omitidas: 0 };
 
+  // Los precios 18K salen de Configuración
+  const cfg = await leerConfig();
+  const oro: Precios = { ...precios, p18: cfg.p18n || precios.p18, p18i: cfg.p18i };
   const ahora = new Date().toISOString();
   const colPrecio: (string | number)[][] = [];
   const colFecha: (string | number)[][] = [];
@@ -206,7 +210,7 @@ export async function aplicarPreciosOro(precios: Precios): Promise<{ actualizada
     const previoP = f[9] === undefined || f[9] === null ? '' : (f[9] as string | number);
     const previoF = f[13] === undefined || f[13] === null ? '' : (f[13] as string | number);
     if (!it.id) { colPrecio.push([previoP]); colFecha.push([previoF]); continue; }
-    const nuevo = it.precio_manual ? 0 : calcPrecio(it.quilate, it.peso, precios);
+    const nuevo = it.precio_manual ? 0 : calcPrecio(it.quilate, it.peso, oro);
     if (nuevo > 0) {
       colPrecio.push([nuevo]);
       colFecha.push([ahora]);
