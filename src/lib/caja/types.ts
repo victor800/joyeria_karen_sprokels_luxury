@@ -1,5 +1,7 @@
+// 📁 RUTA: src/lib/caja/types.ts  (REEMPLAZA TODO EL ARCHIVO)
 export type Metodo = "efectivo" | "transferencia" | "tarjeta";
 export type TipoVenta = "inventario" | "medida";
+export type TipoMovimiento = "gasto" | "retiro";
 
 export interface ItemVenta {
   codigo: string;
@@ -30,6 +32,16 @@ export interface Venta {
   semana: string; // lunes de la semana
 }
 
+export interface Movimiento {
+  id: string;
+  fecha: string;
+  hora: string;
+  tipo: TipoMovimiento;
+  concepto: string;
+  valor: number;
+  por: string;
+}
+
 export interface Apertura {
   fecha: string;
   base: number;
@@ -51,7 +63,8 @@ export interface ResumenDia {
   transferencia: number;
   tarjeta: number;
   comisiones: number;
-  esperadoEnCaja: number; // base + efectivo
+  esperadoEnCaja: number; // base + efectivo - salidas
+  salidas?: number;
 }
 
 export interface Cierre {
@@ -85,5 +98,6 @@ export interface DiaResp {
   apertura: Apertura | null;
   cierre: Cierre | null;
   ventas: Venta[];
+  movimientos: Movimiento[];
   resumen: ResumenDia;
 }

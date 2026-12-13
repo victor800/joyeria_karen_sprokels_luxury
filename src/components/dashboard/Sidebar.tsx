@@ -52,7 +52,8 @@ const CAJA_HIJOS: Item[] = [
   { href: '/dashboard/caja/nueva-venta', t: 'Registrar venta', i: 'venta' },
   { href: '/dashboard/caja/ventas', t: 'Ventas y reportes', i: 'ventas' },
   { href: '/dashboard/caja/liquidacion', t: 'Liquidación semanal', i: 'liquidacion' },
- 
+  { href: '/dashboard/caja/registrar', t: 'Registrar venta', i: 'venta' },
+  { href: '/dashboard/caja/artesanos', t: 'Artesanos y comisiones', i: 'clientes' },
   { href: '/dashboard/caja/cierres', t: 'Cierres de caja', i: 'boveda' },
 ];
 

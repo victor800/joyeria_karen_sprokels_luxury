@@ -1,16 +1,10 @@
+// 📁 RUTA: src/lib/caja/store.ts  (REEMPLAZA TODO EL ARCHIVO)
 import { agregar, actualizar, leer, type Fila } from "./sheets";
 import { calcularVenta, horaActual, hoyISO, lunesDe, resumir, sumarDias } from "./calc";
 import { HttpError } from "./http";
+import { listarMovimientos, totalSalidas } from "./movimientos";
 import type {
-  Apertura,
-  Artesano,
-  Cierre,
-  FilaLiquidacion,
-  ItemVenta,
-  Metodo,
-  ResumenDia,
-  TipoVenta,
-  Venta,
+  Apertura, Artesano, Cierre, FilaLiquidacion, ItemVenta, Metodo, ResumenDia, TipoVenta, Venta,
 } from "./types";
 
 const T = {
@@ -118,6 +112,8 @@ export async function cerrarCaja(
   if (await getCierre(fecha)) throw new HttpError(409, "Este día ya fue cerrado");
   if (!(contado >= 0)) throw new HttpError(400, "El efectivo contado debe ser un número válido");
   const r = resumir(await listarVentas({ desde: fecha, hasta: fecha }), apertura.base);
+  // Los gastos y retiros salen del efectivo de la caja
+  r.esperadoEnCaja -= totalSalidas(await listarMovimientos(fecha));
   const cierre: Cierre = {
     fecha,
     base: r.base,
@@ -290,10 +286,7 @@ export async function liquidacionSemana(fecha: string): Promise<{
 }> {
   const semana = lunesDe(fecha);
   const hasta = sumarDias(semana, 6);
-  const [ventas, pagos] = await Promise.all([
-    listarVentas({ desde: semana, hasta }),
-    leer(T.li, HL),
-  ]);
+  const [ventas, pagos] = await Promise.all([listarVentas({ desde: semana, hasta }), leer(T.li, HL)]);
   const mapa = new Map<string, FilaLiquidacion>();
   for (const v of ventas) {
     const fila =
@@ -311,11 +304,7 @@ export async function liquidacionSemana(fecha: string): Promise<{
       fila.fechaPago = p.fechaPago;
     }
   }
-  return {
-    semana,
-    hasta,
-    filas: [...mapa.values()].sort((a, b) => b.comision - a.comision),
-  };
+  return { semana, hasta, filas: [...mapa.values()].sort((a, b) => b.comision - a.comision) };
 }
 
 export async function pagarLiquidacion(semana: string, artesano: string, por: string) {
