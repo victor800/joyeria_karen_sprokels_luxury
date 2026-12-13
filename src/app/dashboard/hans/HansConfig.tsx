@@ -5,7 +5,8 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 /* ---------- Tipos compartidos con HansPanel ---------- */
 export type PF = {
-  pesos: { mm: string; g: string; v: string; vi: string }[]; // precio manual opcional: v = Nacional, vi = Italiano
+  // v / vi = precio manual del liso (Nacional / Italiano); t = precio manual de los demás tipos, por id de tipo
+  pesos: { mm: string; g: string; v: string; vi: string; t?: Record<string, { v: string; vi: string }> }[];
   tipos: { id: string; nombre: string; f: string }[];
   ini: { pequena: string; mediana: string; grande: string };
   dijes: { id: string; nombre: string; g: string; v: string; vi: string }[]; // v = precio manual Nacional, vi = Italiano
@@ -25,7 +26,7 @@ type Props = {
   nOro: number;
   pf: PF;
   setPf: React.Dispatch<React.SetStateAction<PF>>;
-  guardarConfig: () => void;
+  guardarConfig: () => Promise<boolean>; // true si se guardó bien
   guardando: boolean;
   draw: Draw;
 };
@@ -128,7 +129,13 @@ function useOroConfiguracion(onCambio: (o: OroConf) => void) {
     };
   }, [leer]);
 
-  return oro;
+  /** Aplica de inmediato un precio ya guardado (sin volver a consultar Google) */
+  const fijar = useCallback((o: OroConf) => {
+    firma.current = `${o.n}|${o.i}|${o.fecha}`;
+    setOro(o);
+  }, []);
+
+  return { oro, fijar };
 }
 
 /* ---------- Balín realista (SVG). `medir` dibuja la llave de medida como en las fotos de producto ---------- */
@@ -319,7 +326,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
   const tg = (k: keyof typeof ab) => setAb((a) => ({ ...a, [k]: !a[k] }));
 
   // Precio guardado en Configuración: llena los campos solo si no estás editando y el precio cambió
-  const oroConf = useOroConfiguracion((o) => {
+  const { oro: oroConf, fijar: fijarOro } = useOroConfiguracion((o) => {
     setCfgForm((f) =>
       num(f.oro18) === cfg.oro18 && num(f.oro24) === cfg.oro24
         ? { oro18: o.n ? String(o.n) : f.oro18, oro24: o.i ? String(o.i) : f.oro24 }
@@ -342,7 +349,47 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
   const factorSel = esLiso ? 1 : (gr(tipoSel.f) || 100) / 100;
   const kindSel = kindOf(`${tipoSel?.id ?? 'liso'} ${(tipoSel?.nombre ?? '').toLowerCase()}`);
 
+  // ¿El precio escrito aquí es el mismo que está guardado en Configuración?
+  const [sincronizando, setSincronizando] = useState(false);
+  const [errSync, setErrSync] = useState('');
+  const coincide = !!oroConf && p18 === oroConf.n && p24 === oroConf.i;
+
+  /** Guarda en Hans (y recalcula las prendas). Si el precio es distinto al de Configuración, lo actualiza también allá. */
+  async function aplicar() {
+    setErrSync('');
+    const ok = await guardarConfig();
+    if (!ok) return;
+    const n = num(cfgForm.oro18), i = num(cfgForm.oro24);
+    if ((n > 0 && n !== (oroConf?.n ?? 0)) || (i > 0 && i !== (oroConf?.i ?? 0))) {
+      setSincronizando(true);
+      try {
+        const cuerpo: Record<string, string> = {};
+        if (n > 0) cuerpo.p18n = String(n);
+        if (i > 0) cuerpo.p18i = String(i);
+        const r = await fetch('/api/configuracion', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
+        });
+        if (!r.ok) throw new Error();
+        const d = (await r.json()) as Record<string, string>;
+        fijarOro({ n: num(d.p18n), i: num(d.p18i), fecha: d.oro_actualizado || '' });
+      } catch {
+        setErrSync('Se guardó aquí, pero no se pudo actualizar el precio en Configuración. Inténtalo de nuevo en un minuto.');
+      } finally {
+        setSincronizando(false);
+      }
+    }
+  }
+
   const setPeso = (i: number, k: 'mm' | 'g' | 'v' | 'vi', v: string) => setPf((p) => ({ ...p, pesos: p.pesos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
+  const setManual = (i: number, tipoId: string, k: 'v' | 'vi', val: string) =>
+    setPf((p) => ({
+      ...p,
+      pesos: p.pesos.map((x, j) => {
+        if (j !== i) return x;
+        const act = x.t?.[tipoId] ?? { v: '', vi: '' };
+        return { ...x, t: { ...(x.t ?? {}), [tipoId]: { ...act, [k]: val } } };
+      }),
+    }));
   const setTipo = (i: number, k: 'nombre' | 'f', v: string) => setPf((p) => ({ ...p, tipos: p.tipos.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
   const setDije = (i: number, k: 'nombre' | 'g' | 'v' | 'vi', v: string) => setPf((p) => ({ ...p, dijes: p.dijes.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }));
 
@@ -373,8 +420,11 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
     setNuevoDije('');
   }
 
-  const fechaBase = oroConf?.fecha || cfg.actualizado;
-  const fecha = fechaBase ? new Date(fechaBase).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) : 'sin guardar';
+  // Fecha más reciente: cuando cambió el precio en Configuración o cuando se aplicó aquí (aunque el precio sea el mismo)
+  const tiempos = [oroConf?.fecha, cfg.actualizado].map((f) => (f ? new Date(f).getTime() : 0)).filter((t) => t > 0);
+  const fecha = tiempos.length
+    ? new Date(Math.max(...tiempos)).toLocaleString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+    : 'sin guardar';
 
   return (
     <div className="cf">
@@ -409,6 +459,8 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
 
         /* ===== Aviso: el precio cambió en Configuración ===== */
         .cf-aviso { border: 1px solid #d8b95f; background: #fff9e8; color: #5b4a12; border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.45; text-align: center; }
+        .cf-aviso.ok { border-color: #9fd1b0; background: #e6f4ea; color: #1e6b34; }
+        .cf-aviso.mal { border-color: #e3a29d; background: #fdecea; color: #8a211d; }
 
         /* ===== Color de vista previa (centrado) ===== */
         .cf-metal { display: grid; justify-items: center; gap: 7px; }
@@ -588,11 +640,21 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         </div>
       </section>
 
-      {sinAplicar && (
-        <div className="cf-aviso" role="status">
-          El precio cambió en <b>Configuración</b>. Ya aparece arriba; pulsa <b>Guardar y aplicar a todas</b> para recalcular las prendas.
-        </div>
-      )}
+      {errSync ? (
+        <div className="cf-aviso mal" role="alert">{errSync}</div>
+      ) : oroConf ? (
+        !coincide ? (
+          <div className="cf-aviso mal" role="status">
+            El precio de aquí <b>no coincide</b> con el guardado en <b>Configuración</b> (Nacional {copN(oroConf.n)} · Italiano {copN(oroConf.i)}). <b>Deben coincidir</b>: al pulsar <b>Guardar y aplicar a todas</b> se actualiza en los dos lugares.
+          </div>
+        ) : sinAplicar ? (
+          <div className="cf-aviso" role="status">
+            El precio cambió en <b>Configuración</b>. Ya aparece arriba; pulsa <b>Guardar y aplicar a todas</b> para recalcular las prendas.
+          </div>
+        ) : (
+          <div className="cf-aviso ok" role="status">✓ El precio coincide con el guardado en Configuración.</div>
+        )
+      ) : null}
 
       {/* ===== COLOR DE VISTA PREVIA (aplica a balines, tipos, inicial y dijes) ===== */}
       <div className="cf-metal">
@@ -613,7 +675,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
       {/* ===== BALINES ===== */}
       <Sec icon="●" titulo="Balines" cuenta={pf.pesos.length} abierto={ab.balines} onToggle={() => tg('balines')}>
         <Ayuda>
-          Peso de un balín <b>liso en oro 18k</b> según su diámetro (igual para Nacional e Italiano). Elige arriba el <b>tipo</b> para ver cómo queda cada uno. Solo el <b>liso</b> puede llevar <b>precio manual</b> (aparte para Nacional e Italiano): si lo dejas vacío, vale <b>peso × precio del gramo</b>. Los demás tipos (diamantado, facetado…) siempre se calculan con el <b>precio real del oro</b>.
+          Peso de un balín <b>liso en oro 18k</b> según su diámetro (igual para Nacional e Italiano). Elige arriba el <b>tipo</b> (liso, diamantado…) para ver y editar cada uno. Cada tipo puede llevar su <b>precio manual</b> por tamaño (aparte para Nacional e Italiano): si lo dejas vacío, vale <b>peso × precio real del gramo</b>.
           Toca el peso de cada tarjeta para editarlo. Todo se guarda en la hoja y, al cambiar el oro, con <b>Guardar y aplicar</b> se recalculan todas las prendas.
         </Ayuda>
 
@@ -625,7 +687,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
         </div>
         {!esLiso && tipoSel && (
           <p className="cf-nota">
-            <b>{tipoSel.nombre}</b> pesa el {gr(tipoSel.f) || 100} % del liso. Su precio se calcula con el <b>precio real del oro</b> (peso × precio del gramo) y no lleva precio manual. Los tamaños se editan en <b>Liso</b>.
+            <b>{tipoSel.nombre}</b> pesa el {gr(tipoSel.f) || 100} % del liso. Sin precio manual, su valor es <b>peso × precio real del gramo</b>. Abre cada tarjeta para poner un precio manual Nacional o Italiano. Los tamaños se editan en <b>Liso</b>.
           </p>
         )}
 
@@ -636,20 +698,34 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
           {pf.pesos.map((r, i) => {
             const mm = gr(r.mm), g = gr(r.g), v = num(r.v), vi = num(r.vi);
             const dc = Math.max(10, Math.min(58, mm * 6));
-            if (!esLiso) {
+            if (!esLiso && tipoSel) {
               const gT = Math.round(g * factorSel * 1000) / 1000;
+              const tv = num(r.t?.[tipoSel.id]?.v), tvi = num(r.t?.[tipoSel.id]?.vi);
               return (
                 <article className="cf-b" key={i}>
                   <div className="cf-stage">
                     <Bead d={dc} kind={kindSel} real={real} medir={mm ? `${mm} MM` : undefined} />
                   </div>
-                  <div className="cf-bsum">
-                    <span className="cf-sm">
-                      <b>{gT > 0 ? `${gT} g` : '— g'}</b>
-                      <span>Nacional <em>{p18 > 0 && gT > 0 ? copN(gT * p18) : '—'}</em></span>
-                      <span>Italiano <em>{p24 > 0 && gT > 0 ? copN(gT * DENS_24 * p24) : '—'}</em></span>
-                    </span>
-                  </div>
+                  <details className="cf-bd">
+                    <summary>
+                      <span className="cf-sm">
+                        <b>{gT > 0 ? `${gT} g` : '— g'}</b>
+                        <span>Nacional <em>{tv > 0 ? copN(tv) : p18 > 0 && gT > 0 ? copN(gT * p18) : '—'}</em>{tv > 0 && <span className="fix"> · manual</span>}</span>
+                        <span>Italiano <em>{tvi > 0 ? copN(tvi) : p24 > 0 && gT > 0 ? copN(gT * DENS_24 * p24) : '—'}</em>{tvi > 0 && <span className="fix"> · manual</span>}</span>
+                      </span>
+                      <span className="cf-chev" aria-hidden="true" />
+                    </summary>
+                    <div className="cf-ed">
+                      <div>
+                        <span className="l">Precio Nacional</span>
+                        <label className="cf-fld money"><em>$</em><input aria-label={`Precio Nacional ${tipoSel.nombre} por unidad`} inputMode="numeric" placeholder="automático" value={tv ? tv.toLocaleString('es-CO') : ''} onChange={(e) => setManual(i, tipoSel.id, 'v', e.target.value.replace(/\D/g, ''))} /></label>
+                      </div>
+                      <div>
+                        <span className="l">Precio Italiano</span>
+                        <label className="cf-fld money"><em>$</em><input aria-label={`Precio Italiano ${tipoSel.nombre} por unidad`} inputMode="numeric" placeholder="automático" value={tvi ? tvi.toLocaleString('es-CO') : ''} onChange={(e) => setManual(i, tipoSel.id, 'vi', e.target.value.replace(/\D/g, ''))} /></label>
+                      </div>
+                    </div>
+                  </details>
                 </article>
               );
             }
@@ -707,7 +783,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
       <div className="cf-2">
         <Sec icon="◆" titulo="Tipos de balín" cuenta={pf.tipos.length} abierto={ab.tipos} onToggle={() => tg('tipos')}>
           <Ayuda>
-            El % indica cuánto pesa frente al liso (100 %). Un diamantado pesa menos porque pierde metal al tallarse. También afecta el valor fijo.
+            El % indica cuánto pesa frente al liso (100 %). Un diamantado pesa menos porque pierde metal al tallarse; con ese peso se calcula su precio automático.
             El aspecto se reconoce por el nombre: diamantado, facetado, martillado, estriado/rayado. Otros se ven lisos.
           </Ayuda>
           <div className="cf-tgrid">
@@ -798,7 +874,7 @@ export default function HansConfig({ cfg, cfgForm, setCfgForm, nOro, pf, setPf, 
 
       <div className="cf-sticky">
         <span>Si cambió el oro, escribe el nuevo precio y guarda: se recalculan pesos y precios de todas las prendas con oro.</span>
-        <button type="button" onClick={guardarConfig} disabled={guardando}>{guardando ? 'APLICANDO…' : 'GUARDAR Y APLICAR A TODAS'}</button>
+        <button type="button" onClick={aplicar} disabled={guardando || sincronizando}>{guardando || sincronizando ? 'APLICANDO…' : 'GUARDAR Y APLICAR A TODAS'}</button>
       </div>
     </div>
   );

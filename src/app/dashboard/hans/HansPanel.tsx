@@ -144,16 +144,16 @@ function totalGramos(d: Dis, p: Piezas, oro?: string) {
 
 /**
  * Valor en $ de los balines/inicial/dije:
- *  - Balín LISO: valor fijo por tamaño (si lo hay) o peso × precio del gramo.
- *  - Balín de otro tipo (diamantado, facetado…): siempre peso × precio real del gramo.
+ *  - Balín (liso, diamantado, facetado…): precio manual de ese tipo y tamaño (si lo hay) o peso × precio real del gramo.
  *  - Dije: precio manual (Nacional / Italiano) si lo hay; si no, peso × precio del gramo.
  */
 function valorOro(d: Dis, p: Piezas, oro: string, c: Config) {
   const pg = precioGramo(oro, c);
   const bal = d.balines.reduce((s, b) => {
-    const fijo = b.tipo === 'liso' ? (oro === '24k' ? p.valoresIta : p.valores)?.[String(b.mm)] : 0;
-    const f = p.tipos.find((t) => t.id === b.tipo)?.factor ?? 1;
-    const unit = fijo && fijo > 0 ? fijo * f : pesoBalin(b, p, oro) * pg;
+    // Precio manual por tipo y tamaño: el liso usa la clave "mm"; los demás "tipo:mm" (ej. "diamantado:2.5")
+    const clave = b.tipo === 'liso' ? String(b.mm) : `${b.tipo}:${b.mm}`;
+    const fijo = (oro === '24k' ? p.valoresIta : p.valores)?.[clave];
+    const unit = fijo && fijo > 0 ? fijo : pesoBalin(b, p, oro) * pg;
     return s + unit * b.cant;
   }, 0);
   const t = totalGramos(d, p, oro);
@@ -625,7 +625,21 @@ function Desliza({ total, children }: { total: number; children: React.ReactNode
 
 /* ---------- Formulario de piezas (config) ---------- */
 const pfFrom = (p: Piezas): PF => ({
-  pesos: sizesOf(p).map((n) => ({ mm: String(n), g: String(p.pesos[String(n)]), v: p.valores[String(n)] ? String(p.valores[String(n)]) : '', vi: p.valoresIta?.[String(n)] ? String(p.valoresIta[String(n)]) : '' })),
+  pesos: sizesOf(p).map((n) => {
+    // precios manuales de los tipos distintos al liso: claves "tipo:mm"
+    const t: Record<string, { v: string; vi: string }> = {};
+    p.tipos.filter((x) => x.id !== 'liso').forEach((x) => {
+      const k = `${x.id}:${n}`;
+      const v = p.valores[k], vi = p.valoresIta?.[k];
+      if (v || vi) t[x.id] = { v: v ? String(v) : '', vi: vi ? String(vi) : '' };
+    });
+    return {
+      mm: String(n), g: String(p.pesos[String(n)]),
+      v: p.valores[String(n)] ? String(p.valores[String(n)]) : '',
+      vi: p.valoresIta?.[String(n)] ? String(p.valoresIta[String(n)]) : '',
+      t,
+    };
+  }),
   tipos: p.tipos.map((t) => ({ id: t.id, nombre: t.nombre, f: String(Math.round(t.factor * 1000) / 10) })),
   ini: { pequena: String(p.inicial.pequena), mediana: String(p.inicial.mediana), grande: String(p.inicial.grande) },
   dijes: p.dijes.map((d) => ({ id: d.id, nombre: d.nombre, g: String(d.gramos), v: d.valor ? String(d.valor) : '', vi: d.valorIta ? String(d.valorIta) : '' })),
@@ -636,7 +650,17 @@ function pfTo(pf: PF): Piezas | null {
   const valoresIta: Record<string, number> = {};
   pf.pesos.forEach((r) => {
     const mm = gr(r.mm), g = gr(r.g), v = num(r.v);
-    if (mm > 0 && g > 0) { pesos[String(mm)] = g; if (v > 0) valores[String(mm)] = v; if (num(r.vi) > 0) valoresIta[String(mm)] = num(r.vi); }
+    if (mm > 0 && g > 0) {
+      pesos[String(mm)] = g;
+      if (v > 0) valores[String(mm)] = v;
+      if (num(r.vi) > 0) valoresIta[String(mm)] = num(r.vi);
+      // precios manuales de los demás tipos (solo de tipos que todavía existen)
+      Object.entries(r.t ?? {}).forEach(([tid, m]) => {
+        if (!pf.tipos.some((x) => x.id === tid)) return;
+        if (num(m.v) > 0) valores[`${tid}:${mm}`] = num(m.v);
+        if (num(m.vi) > 0) valoresIta[`${tid}:${mm}`] = num(m.vi);
+      });
+    }
   });
   const tipos = pf.tipos.filter((t) => t.id).map((t) => ({ id: t.id, nombre: t.nombre.trim() || t.id, factor: (gr(t.f) || 100) / 100 }));
   if (!Object.keys(pesos).length || !tipos.length) return null;
@@ -962,11 +986,12 @@ export default function HansPanel() {
 
   /* ---------- Configuración ---------- */
 
-  async function guardarConfig() {
+  /** Devuelve true si la configuración se guardó bien (HansConfig lo usa para actualizar también Configuración) */
+  async function guardarConfig(): Promise<boolean> {
     const nuevo: Config = { oro18: num(cfgForm.oro18), oro24: num(cfgForm.oro24), actualizado: new Date().toISOString() };
-    if (!nuevo.oro18 && !nuevo.oro24) return avisar('Escribe al menos un precio de oro por gramo.');
+    if (!nuevo.oro18 && !nuevo.oro24) { avisar('Escribe al menos un precio de oro por gramo.'); return false; }
     const pn = pfTo(pf);
-    if (!pn) return avisar('Revisa la tabla de balines: debe haber al menos un tamaño con peso y un tipo.');
+    if (!pn) { avisar('Revisa la tabla de balines: debe haber al menos un tamaño con peso y un tipo.'); return false; }
     setGuardandoCfg(true);
     try {
       const res = await fetch('/api/hans/config', {
@@ -1010,8 +1035,10 @@ export default function HansPanel() {
           : `Configuración guardada. ${afectadas.length} prenda${afectadas.length === 1 ? '' : 's'} recalculada${afectadas.length === 1 ? '' : 's'}.`,
         5000,
       );
+      return true;
     } catch {
       avisar('No se pudo guardar la configuración.');
+      return false;
     } finally {
       setGuardandoCfg(false);
     }
