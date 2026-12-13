@@ -1,4 +1,4 @@
-// 📁 RUTA: src/lib/google-sheets.ts
+// 📁 RUTA: src/lib/google-sheets.ts   (REEMPLAZA TODO EL ARCHIVO)
 import 'server-only';
 import { google } from 'googleapis';
 
@@ -26,8 +26,9 @@ export function hojas() {
 
 export const SHEET_ID = () => process.env.GOOGLE_SHEET_ID as string;
 
-/** Crea la pestaña si no existe */
-export async function asegurarPestana(nombre: string) {
+const pestanasListas = new Map<string, Promise<void>>();
+
+async function crearPestanaSiFalta(nombre: string) {
   const api = hojas();
   const { data } = await api.spreadsheets.get({
     spreadsheetId: SHEET_ID(),
@@ -40,4 +41,17 @@ export async function asegurarPestana(nombre: string) {
       requestBody: { requests: [{ addSheet: { properties: { title: nombre } } }] },
     });
   }
+}
+
+/** Crea la pestaña si no existe (se verifica una sola vez por instancia) */
+export function asegurarPestana(nombre: string): Promise<void> {
+  let p = pestanasListas.get(nombre);
+  if (!p) {
+    p = crearPestanaSiFalta(nombre).catch((e) => {
+      pestanasListas.delete(nombre); // si falló, se reintenta la próxima vez
+      throw e;
+    });
+    pestanasListas.set(nombre, p);
+  }
+  return p;
 }

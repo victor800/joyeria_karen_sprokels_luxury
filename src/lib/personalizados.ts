@@ -3,39 +3,35 @@
 // clase, correo, modo_entrega y direccion NO tienen columna propia: se guardan dentro de
 // "tipo" e "idea" como texto legible y se recuperan al leer.
 // Las solicitudes del TALLER llevan id con prefijo "TAL-" para diferenciarlas.
-// Si la pestaña es de la versión anterior (A..N), se agregan solos los encabezados "precio" y "pago".
+// La lista sale de la caché compartida (cache-hojas); cada escritura la invalida.
 
+import 'server-only';
 import { google, type sheets_v4 } from 'googleapis';
+import { hojaSWR, invalidarHoja, HOJAS } from '@/lib/cache-hojas';
 
 export const TAB = 'Personalizados';
 
-/** Orden EXACTO de las columnas A..P de la pestaña (fila 1 = encabezados) */
 export const COLS = [
   'id',          // A  (taller: TAL-xxxxxxxx)
   'fecha',       // B
-  'tienda',      // C  slug de la tienda
+  'tienda',      // C
   'cliente',     // D
   'telefono',    // E
-  'tipo',        // F  joya o servicio (con prefijo "Taller ·" / "Reparación ·" / "Cotización general ·")
+  'tipo',        // F
   'quilate',     // G
-  'idea',        // H  descripción del cliente + correo, entrega y dirección
+  'idea',        // H
   'presupuesto', // I
-  'foto',        // J  URL de la foto (Vercel Blob)
+  'foto',        // J
   'estado',      // K
-  'nota',        // L  nota INTERNA del joyero
+  'nota',        // L
   'anticipo',    // M
-  'entrega',     // N  fecha estimada de entrega (la define el joyero)
-  'precio',      // O  precio acordado (COP) — lo pone el joyero al revisar el pedido
-  'pago',        // P  sin_pago | anticipo | pagado
+  'entrega',     // N
+  'precio',      // O
+  'pago',        // P
 ] as const;
 
 const ULTIMA = 'P';
 
-/**
- * Estados aceptados.
- * - Joyas / cotizaciones: nuevo → en_diseno → cotizado → en_fabricacion → listo → entregado
- * - Taller / reparación:  nuevo → cotizado → en_reparacion → listo → entregado
- */
 export const ESTADOS_VALIDOS = [
   'nuevo',
   'en_diseno',
@@ -49,11 +45,9 @@ export const ESTADOS_PAGO = ['sin_pago', 'anticipo', 'pagado'] as const;
 export const CLASES_VALIDAS = ['personalizado', 'reparacion', 'general', 'taller'] as const;
 export const MODOS_ENTREGA = ['tienda', 'domicilio', 'envio'] as const;
 
-/** Prefijo del id para las solicitudes del taller */
 export const PREFIJO_TALLER = 'TAL-';
 
 export type Col = (typeof COLS)[number];
-/** Columnas de la hoja + campos derivados (se leen desde id/tipo/idea) */
 export type Personalizado = Record<Col, string> & {
   clase: string;
   correo: string;
@@ -61,7 +55,6 @@ export type Personalizado = Record<Col, string> & {
   direccion: string;
 };
 
-/** Error de validación (se responde con 400 y el mensaje tal cual) */
 export class ErrorPersonalizado extends Error {}
 
 const PREFIJO_CLASE: Record<string, string> = {
@@ -83,7 +76,6 @@ let credCache: Cred | null = null;
 
 const limpiarLlave = (k: string) => k.trim().replace(/^"|"$/g, '').replace(/\\n/g, '\n');
 
-/** Lee FIREBASE_SERVICE_ACCOUNT (JSON de la cuenta de servicio) como respaldo. */
 function desdeFirebase(): { email: string; key: string } | null {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) return null;
@@ -99,10 +91,6 @@ function desdeFirebase(): { email: string; key: string } | null {
   }
 }
 
-/**
- * Prioridad: GOOGLE_SERVICE_ACCOUNT_EMAIL / GOOGLE_CLIENT_EMAIL + GOOGLE_PRIVATE_KEY.
- * Si faltan o la llave está mal, usa FIREBASE_SERVICE_ACCOUNT.
- */
 function credenciales(): Cred {
   if (credCache) return credCache;
 
@@ -148,13 +136,11 @@ function sheets(): sheets_v4.Sheets {
 const SHEET_ID = () => credenciales().sheetId;
 const RANGO = (desde: string) => `'${TAB}'!${desde}:${ULTIMA}`;
 
-/** Crea la pestaña con encabezados si no existe y completa los encabezados nuevos (una vez por instancia). */
 let pestanaLista: Promise<void> | null = null;
 
 function asegurarPestana(s: sheets_v4.Sheets): Promise<void> {
   if (!pestanaLista) {
     pestanaLista = (async () => {
-      // Una sola lectura: trae los encabezados; si la pestaña no existe, Sheets responde error y se crea.
       let valores: unknown[][] | null | undefined;
       try {
         const h = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: `'${TAB}'!A1:${ULTIMA}1` });
@@ -167,7 +153,6 @@ function asegurarPestana(s: sheets_v4.Sheets): Promise<void> {
           requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] },
         });
       }
-      // Encabezados completos (también agrega "precio" y "pago" en hojas anteriores)
       if ((valores?.[0]?.length ?? 0) < COLS.length) {
         await s.spreadsheets.values.update({
           spreadsheetId: SHEET_ID(),
@@ -177,45 +162,20 @@ function asegurarPestana(s: sheets_v4.Sheets): Promise<void> {
         });
       }
     })().catch((e) => {
-      pestanaLista = null; // reintenta en la próxima petición
+      pestanaLista = null;
       throw e;
     });
   }
   return pestanaLista;
 }
 
-/* ─────────────────────────── Caché de lectura (cuida la cuota de Google Sheets) ─────────────────────────── */
-// Google limita las lecturas por minuto. Todas las lecturas de la hoja pasan por aquí:
-// - se reutiliza la última lectura durante TTL_MS (varias pestañas del panel comparten la misma),
-// - si varias peticiones llegan a la vez, comparten una sola lectura,
-// - las escrituras actualizan la caché en memoria en lugar de volver a leer,
-// - si Google responde "cuota excedida", se sirve la última lectura (hasta TTL_VIEJA_MS) en vez de fallar.
-const TTL_MS = 15_000;
-const TTL_VIEJA_MS = 120_000;
-let cacheFilas: { t: number; filas: unknown[][] } | null = null;
-let leyendo: Promise<unknown[][]> | null = null;
+/* ─────────────────────────── Lectura ─────────────────────────── */
 
-async function leerFilas(s: sheets_v4.Sheets): Promise<unknown[][]> {
-  if (cacheFilas && Date.now() - cacheFilas.t < TTL_MS) return cacheFilas.filas;
-  if (leyendo) return leyendo;
-  leyendo = (async () => {
-    try {
-      await asegurarPestana(s);
-      const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
-      const filas = r.data.values ?? [];
-      cacheFilas = { t: Date.now(), filas };
-      return filas;
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (/quota|rate limit|429/i.test(msg) && cacheFilas && Date.now() - cacheFilas.t < TTL_VIEJA_MS) {
-        return cacheFilas.filas;
-      }
-      throw e;
-    }
-  })().finally(() => {
-    leyendo = null;
-  });
-  return leyendo;
+/** Lectura directa de Google (sin caché). La usan la caché compartida y las escrituras. */
+async function leerFilasFresco(s: sheets_v4.Sheets): Promise<unknown[][]> {
+  await asegurarPestana(s);
+  const r = await s.spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: RANGO('A2') });
+  return r.data.values ?? [];
 }
 
 /* ─────────────────────────── Conversión fila ↔ objeto ─────────────────────────── */
@@ -232,7 +192,6 @@ function linea(idea: string, etiqueta: string): string {
   return m ? m[1].trim() : '';
 }
 
-/** Quita del texto de la solicitud las líneas que se guardan aparte (correo, entrega, dirección) */
 export function sinExtras(idea: string): string {
   return idea
     .split('\n')
@@ -273,9 +232,9 @@ function armarIdea(texto: string, p: { correo?: string; modo_entrega?: string; d
   return [texto.trim(), extras.join('\n')].filter(Boolean).join('\n\n');
 }
 
-/** Ubica la fila de un encargo por su id */
+/** Ubica la fila de un encargo por su id (lectura directa: necesita la fila exacta, nunca una copia vieja) */
 async function buscar(s: sheets_v4.Sheets, id: string): Promise<{ idx: number; fila: Record<Col, string> }> {
-  const filas = await leerFilas(s);
+  const filas = await leerFilasFresco(s);
   const idx = filas.findIndex((v) => v[0] === id);
   if (idx < 0) throw new ErrorPersonalizado('Encargo no encontrado');
   const fila = Object.fromEntries(COLS.map((c, i) => [c, String(filas[idx][i] ?? '')])) as Record<Col, string>;
@@ -312,7 +271,6 @@ export async function crearPersonalizado(p: Partial<Personalizado>): Promise<Per
     pago: 'sin_pago',
   };
 
-  // 'RAW' guarda el texto tal cual: nada de lo que escriba el cliente se ejecuta como fórmula.
   await s.spreadsheets.values.append({
     spreadsheetId: SHEET_ID(),
     range: RANGO('A'),
@@ -320,25 +278,20 @@ export async function crearPersonalizado(p: Partial<Personalizado>): Promise<Per
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [objetoAFila(fila)] },
   });
-  cacheFilas = null; // la lista cambió: la próxima lectura trae la hoja completa
+  invalidarHoja(HOJAS.personalizados);
 
   return filaAObjeto(objetoAFila(fila));
 }
 
-/** Devuelve los encargos, el más reciente primero. Si pasas "tienda" filtra por ese slug. */
+/** Devuelve los encargos, el más reciente primero. Sale de la caché compartida. */
 export async function listarPersonalizados(tienda?: string): Promise<Personalizado[]> {
-  const s = sheets();
-  const filas = await leerFilas(s);
+  const filas = await hojaSWR(HOJAS.personalizados, () => leerFilasFresco(sheets()));
   const todas = filas.map(filaAObjeto).filter((p) => p.id);
   const filtradas = tienda ? todas.filter((p) => p.tienda === tienda) : todas;
   return filtradas.reverse();
 }
 
-/**
- * Actualiza solo los campos de gestión (estado, nota, anticipo, entrega, precio, pago).
- * Escribe únicamente las columnas K..P de la fila: así no pisa el resto de la fila
- * si alguien edita la hoja o entra otra solicitud mientras se guarda.
- */
+/** Actualiza solo los campos de gestión (columnas K..P). */
 export async function actualizarPersonalizado(id: string, cambios: Partial<Personalizado>): Promise<void> {
   const s = sheets();
   const { idx, fila } = await buscar(s, id);
@@ -349,14 +302,14 @@ export async function actualizarPersonalizado(id: string, cambios: Partial<Perso
   }
   if (!nuevo.pago) nuevo.pago = 'sin_pago';
 
-  const n = idx + 2; // +1 por encabezado, +1 porque Sheets cuenta desde 1
+  const n = idx + 2;
   await s.spreadsheets.values.update({
     spreadsheetId: SHEET_ID(),
-    range: `'${TAB}'!K${n}:P${n}`, // estado, nota, anticipo, entrega, precio, pago
+    range: `'${TAB}'!K${n}:P${n}`,
     valueInputOption: 'RAW',
     requestBody: { values: [[nuevo.estado, nuevo.nota, nuevo.anticipo, nuevo.entrega, nuevo.precio, nuevo.pago]] },
   });
-  if (cacheFilas) cacheFilas.filas[idx] = objetoAFila(nuevo);
+  invalidarHoja(HOJAS.personalizados);
 }
 
 export type EdicionPersonalizado = {
@@ -370,7 +323,7 @@ export type EdicionPersonalizado = {
   direccion: string;
 };
 
-/** Corrige los datos del cliente y de la solicitud (columnas D..H) y devuelve el encargo guardado. */
+/** Corrige los datos del cliente y de la solicitud (columnas D..H). */
 export async function editarPersonalizado(id: string, d: EdicionPersonalizado): Promise<Personalizado> {
   const s = sheets();
   const { idx, fila } = await buscar(s, id);
@@ -392,11 +345,11 @@ export async function editarPersonalizado(id: string, d: EdicionPersonalizado): 
   const n = idx + 2;
   await s.spreadsheets.values.update({
     spreadsheetId: SHEET_ID(),
-    range: `'${TAB}'!D${n}:H${n}`, // cliente, telefono, tipo, quilate, idea
+    range: `'${TAB}'!D${n}:H${n}`,
     valueInputOption: 'RAW',
     requestBody: { values: [[nuevo.cliente, nuevo.telefono, nuevo.tipo, nuevo.quilate, nuevo.idea]] },
   });
-  if (cacheFilas) cacheFilas.filas[idx] = objetoAFila(nuevo);
+  invalidarHoja(HOJAS.personalizados);
 
   return filaAObjeto(objetoAFila(nuevo));
 }
@@ -421,5 +374,5 @@ export async function eliminarPersonalizado(id: string): Promise<void> {
       ],
     },
   });
-  cacheFilas = null; // las filas se corrieron: se vuelve a leer
+  invalidarHoja(HOJAS.personalizados);
 }

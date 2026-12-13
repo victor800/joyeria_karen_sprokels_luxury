@@ -194,7 +194,8 @@ export async function eliminarHans(id: string) {
   invalidarHoja(HOJAS.hans);
 }
 
-export async function listarCategoriasHans() {
+/** Lectura directa de las categorías (crea las base si la hoja está vacía) */
+async function leerCategoriasFresco() {
   await asegurarPestana(CAT, ['nombre']);
   const r = await hojas().spreadsheets.values.get({ spreadsheetId: ID_HOJA(), range: `${CAT}!A2:A` });
   const guardadas = (r.data.values ?? []).map((f) => String(f[0] ?? '').trim()).filter(Boolean);
@@ -210,10 +211,15 @@ export async function listarCategoriasHans() {
   return guardadas;
 }
 
+/** Con caché */
+export async function listarCategoriasHans() {
+  return hojaSWR(HOJAS.hansCategorias, leerCategoriasFresco);
+}
+
 export async function crearCategoriaHans(nombre: string) {
   const n = nombre.trim().slice(0, 40);
   if (!n) throw new Error('Escribe el nombre de la categoría');
-  const actuales = await listarCategoriasHans();
+  const actuales = await leerCategoriasFresco(); // lectura directa para no duplicar
   if (actuales.some((c) => c.toLowerCase() === n.toLowerCase())) return actuales;
   await hojas().spreadsheets.values.append({
     spreadsheetId: ID_HOJA(),
@@ -221,6 +227,7 @@ export async function crearCategoriaHans(nombre: string) {
     valueInputOption: 'RAW',
     requestBody: { values: [[n]] },
   });
+  invalidarHoja(HOJAS.hansCategorias);
   return [...actuales, n];
 }
 
@@ -304,7 +311,7 @@ async function leerPedidos() {
 
 /** Con caché: para pantallas y dashboard */
 export async function listarPedidosHans() {
-  return hojaSWR(HOJAS.pedidos, async () => {
+  return hojaSWR(HOJAS.hansPedidos, async () => {
     const p = await leerPedidos();
     return p.sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
   });
@@ -369,7 +376,7 @@ export async function crearPedidoHans(cuerpo: Record<string, unknown>, web = fal
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [pedidoAFila(p)] },
   });
-  invalidarHoja(HOJAS.pedidos);
+  invalidarHoja(HOJAS.hansPedidos);
   return p;
 }
 
@@ -408,6 +415,6 @@ export async function actualizarPedidoHans(id: string, cuerpo: Record<string, un
     valueInputOption: 'RAW',
     requestBody: { values: [pedidoAFila(nuevo)] },
   });
-  invalidarHoja(HOJAS.pedidos);
+  invalidarHoja(HOJAS.hansPedidos);
   return nuevo;
 }

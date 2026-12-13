@@ -7,6 +7,7 @@
 import 'server-only';
 import { hojas, SHEET_ID, asegurarPestana } from './google-sheets';
 import { ESTADOS, PAGOS } from './pedidos';   // mismas opciones que usa el panel
+import { invalidarHoja, HOJAS } from './cache-hojas';
 
 const HOJA = 'Pedidos';
 
@@ -157,6 +158,7 @@ export async function guardarPedidoTienda(p: PedidoTienda) {
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [fila] },
   });
+  invalidarHoja(HOJAS.pedidos); // el pedido web aparece en el panel de inmediato
 
   return { ...p, codigo: numero };
 }

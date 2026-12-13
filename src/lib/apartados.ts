@@ -10,9 +10,9 @@ import { hojaSWR, invalidarHoja } from '@/lib/cache-hojas';
 
 export const TAB = 'Apartados';
 
-/** Clave de la caché y segundos que la lista se considera fresca (el panel consulta cada 25 s) */
+/** Clave de la caché y segundos que la lista se considera fresca (las escrituras invalidan al instante) */
 const CLAVE_CACHE = 'apartados';
-const FRESCO_SEG = 20;
+const FRESCO_SEG = 120;
 
 /** Orden EXACTO de las columnas A..R de la pestaña (fila 1 = encabezados) */
 export const COLS = [

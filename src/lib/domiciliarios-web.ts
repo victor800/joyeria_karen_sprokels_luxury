@@ -1,9 +1,11 @@
 // 📁 RUTA: src/lib/domiciliarios-web.ts   (REEMPLAZA TODO EL ARCHIVO)
 // Acceso público de domiciliarios: lee la hoja "Domiciliarios", valida usuario + clave
 // (clave = últimos 4 dígitos del teléfono), firma la cookie de sesión y limita los intentos.
+// Las sesiones usan la caché compartida (cache-hojas); el login lee la hoja directo.
 import 'server-only';
 import crypto from 'node:crypto';
 import { hojas, SHEET_ID } from '@/lib/google-sheets';
+import { hojaSWR, HOJAS } from '@/lib/cache-hojas';
 import { SLUG_DOMICILIARIOS } from '@/lib/domi-config';
 
 /** Slug público del enlace (vive en lib/domi-config.ts para poder usarlo también en el panel del admin) */
@@ -75,18 +77,15 @@ function parsear(filas: string[][]): Domiciliario[] {
   return lista;
 }
 
+/** Solo para el límite de intentos (en memoria de cada instancia) */
 const g = globalThis as unknown as {
-  __domiCache?: { en: number; lista: Domiciliario[] };
   __domiLimites?: Map<string, { n: number; hasta: number }>;
 };
 
-/** Lista de domiciliarios (caché de 60 s; el inicio de sesión siempre lee la hoja fresca) */
+/** fresco = true: lectura directa de Google (login). fresco = false: caché compartida (sesiones) */
 async function obtenerLista(fresco: boolean): Promise<Domiciliario[]> {
-  const c = g.__domiCache;
-  if (!fresco && c && Date.now() - c.en < 60_000) return c.lista;
-  const lista = parsear(await leerHojaDomiciliarios());
-  g.__domiCache = { en: Date.now(), lista };
-  return lista;
+  if (fresco) return parsear(await leerHojaDomiciliarios());
+  return hojaSWR(HOJAS.domiciliarios, async () => parsear(await leerHojaDomiciliarios()), { frescoSeg: 60 });
 }
 
 /* ═════════ Validación de credenciales ═════════ */

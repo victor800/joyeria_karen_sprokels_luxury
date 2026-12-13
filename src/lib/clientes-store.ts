@@ -2,6 +2,7 @@
 import 'server-only';
 import { hojas, SHEET_ID, asegurarPestana } from './google-sheets';
 import { borrarFila } from './sheets-util';
+import { hojaSWR, invalidarHoja, HOJAS } from '@/lib/cache-hojas';
 import { ESTADOS_CLIENTE, type Cliente, type ClienteInput, type EstadoCliente } from '@/types/cliente';
 
 const HOJA = 'Clientes';
@@ -34,8 +35,10 @@ function deFila(f: string[]): Cliente {
   };
 }
 
-/** Lee la pestaña (la crea si no existe y deja los encabezados al día) y recuerda la fila de cada registro. */
-async function leer(): Promise<{ fila: number; c: Cliente }[]> {
+type Registro = { fila: number; c: Cliente };
+
+/** Lectura directa de Google (crea la pestaña si no existe y deja los encabezados al día). */
+async function leerFresco(): Promise<Registro[]> {
   const get = () => hojas().spreadsheets.values.get({ spreadsheetId: SHEET_ID(), range: `${HOJA}!A:H` });
 
   let res;
@@ -63,21 +66,24 @@ async function leer(): Promise<{ fila: number; c: Cliente }[]> {
     .filter((x) => x.c.id);
 }
 
+/** Lectura desde la caché compartida: solo para mostrar. Las escrituras usan leerFresco(). */
+const leerCache = () => hojaSWR(HOJAS.clientes, leerFresco);
+
 function generarId(): string {
   return `CLI-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 }
 
 export async function listar(): Promise<Cliente[]> {
-  const filas = (await leer()).map((x) => x.c);
+  const filas = (await leerCache()).map((x) => x.c);
   return filas.sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
 }
 
 export async function obtener(id: string): Promise<Cliente | undefined> {
-  return (await leer()).find((x) => x.c.id === id)?.c;
+  return (await leerCache()).find((x) => x.c.id === id)?.c;
 }
 
 export async function crear(data: ClienteInput): Promise<Cliente> {
-  const existentes = await leer(); // garantiza pestaña y encabezados
+  const existentes = await leerFresco(); // pestaña, encabezados y cédulas al día
   if (existentes.some((x) => x.c.cedula === data.cedula)) throw new CedulaDuplicada();
 
   const nuevo: Cliente = { id: generarId(), ...data, creadoEn: new Date().toISOString() };
@@ -88,11 +94,12 @@ export async function crear(data: ClienteInput): Promise<Cliente> {
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [aFila(nuevo)] },
   });
+  invalidarHoja(HOJAS.clientes);
   return nuevo;
 }
 
 export async function actualizar(id: string, data: ClienteInput): Promise<Cliente | undefined> {
-  const todos = await leer();
+  const todos = await leerFresco();
   const x = todos.find((r) => r.c.id === id);
   if (!x) return undefined;
   if (todos.some((r) => r.c.id !== id && r.c.cedula === data.cedula)) throw new CedulaDuplicada();
@@ -104,12 +111,14 @@ export async function actualizar(id: string, data: ClienteInput): Promise<Client
     valueInputOption: 'RAW',
     requestBody: { values: [aFila(actualizado)] },
   });
+  invalidarHoja(HOJAS.clientes);
   return actualizado;
 }
 
 export async function eliminar(id: string): Promise<boolean> {
-  const x = (await leer()).find((r) => r.c.id === id);
+  const x = (await leerFresco()).find((r) => r.c.id === id);
   if (!x) return false;
   await borrarFila(HOJA, x.fila);
+  invalidarHoja(HOJAS.clientes);
   return true;
 }

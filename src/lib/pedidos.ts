@@ -2,6 +2,7 @@
 import 'server-only';
 import { asegurarPestana, hojas, SHEET_ID } from './google-sheets';
 import { cop, type Cel } from './datos-dashboard';
+import { hojaSWR, invalidarHoja, HOJAS } from './cache-hojas';
 
 export const HOJA_PEDIDOS = 'Pedidos';
 export const ESTADOS = ['Pendiente', 'En proceso', 'En ruta', 'Novedad', 'Entregado', 'Cancelado'] as const;
@@ -41,20 +42,30 @@ function diaBogota(iso?: unknown) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(d);
 }
 
-/**
- * Tabla genérica para PedidosTabla.
- * Orden: 0 N°, 1 Cliente, 2 Prenda, 3 Total, 4 Entrega, 5 Estado, 6 Pago,
- *        7 Domiciliario, 8 Valor domicilio, 9 Nota, 10 Teléfono, 11 Destino,
- *        12 Día de creación (AAAA-MM-DD, hora de Bogotá)  ← NUEVO: lo usa la vista "Hoy"
- */
-export async function leerPedidos(joyeriaId: string): Promise<Cel[][]> {
+/* ─────────────────────────── Lectura (con caché compartida) ─────────────────────────── */
+
+/** Lectura directa de Google de TODA la hoja (todas las joyerías). */
+async function leerHojaFresca(): Promise<unknown[][]> {
   await asegurarPestana(HOJA_PEDIDOS);
   const { data } = await hojas().spreadsheets.values.get({
     spreadsheetId: SHEET_ID(),
     range: `${HOJA_PEDIDOS}!A2:${ULTIMA_COL}`,
     valueRenderOption: 'UNFORMATTED_VALUE',
   });
-  return (data.values ?? [])
+  return (data.values ?? []) as unknown[][];
+}
+
+/** Para mostrar: sale de la caché compartida. Las escrituras NO usan esta, leen directo de Google. */
+const leerHojaCache = () => hojaSWR(HOJAS.pedidos, leerHojaFresca);
+
+/**
+ * Tabla genérica para PedidosTabla.
+ * Orden: 0 N°, 1 Cliente, 2 Prenda, 3 Total, 4 Entrega, 5 Estado, 6 Pago,
+ *        7 Domiciliario, 8 Valor domicilio, 9 Nota, 10 Teléfono, 11 Destino,
+ *        12 Día de creación (AAAA-MM-DD, hora de Bogotá)  ← lo usa la vista "Hoy"
+ */
+export async function leerPedidos(joyeriaId: string): Promise<Cel[][]> {
+  return (await leerHojaCache())
     .filter((r) => r[0] === joyeriaId)
     .reverse()
     .map((r): Cel[] => {
@@ -99,13 +110,7 @@ export type Pedido = {
 
 /** Pedidos de UNA joyería, el más reciente primero. */
 export async function leerPedidosDetalle(joyeriaId: string): Promise<Pedido[]> {
-  await asegurarPestana(HOJA_PEDIDOS);
-  const { data } = await hojas().spreadsheets.values.get({
-    spreadsheetId: SHEET_ID(),
-    range: `${HOJA_PEDIDOS}!A2:${ULTIMA_COL}`,
-    valueRenderOption: 'UNFORMATTED_VALUE',
-  });
-  return (data.values ?? [])
+  return (await leerHojaCache())
     .filter((r) => r[0] === joyeriaId)
     .reverse()
     .map((r): Pedido => ({
@@ -214,6 +219,7 @@ export async function crearPedido(joyeriaId: string, p: NuevoPedido): Promise<st
     console.error('[crearPedido] verificación de N° duplicado', e);
   }
 
+  invalidarHoja(HOJAS.pedidos); // después de TODO lo escrito (incluida la renumeración)
   return numero;
 }
 
@@ -231,6 +237,7 @@ export async function cambiarEstadoPedido(joyeriaId: string, numero: string, est
     valueInputOption: 'RAW',
     requestBody: { values: [[estado]] },
   });
+  invalidarHoja(HOJAS.pedidos);
   return true;
 }
 
@@ -255,6 +262,7 @@ export async function actualizarPedido(joyeriaId: string, numero: string, p: Nue
     valueInputOption: 'RAW',
     requestBody: { values: [filaHoja(joyeriaId, numero, creado, p)] },
   });
+  invalidarHoja(HOJAS.pedidos);
   return true;
 }
 
@@ -285,5 +293,6 @@ export async function eliminarPedido(joyeriaId: string, numero: string): Promise
       ],
     },
   });
+  invalidarHoja(HOJAS.pedidos);
   return true;
 }
