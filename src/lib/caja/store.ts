@@ -7,6 +7,7 @@ import { listarMovimientos, totalSalidas } from "./movimientos";
 import type {
   Apertura, Artesano, Cierre, FilaLiquidacion, ItemVenta, Metodo, ResumenDia, TipoVenta, Venta,
 } from "./types";
+import { VENDEDORES } from "./types";
 
 const T = {
   ap: "Caja_Aperturas",
@@ -19,7 +20,7 @@ const HA = ["fecha", "base", "abiertoPor", "ts"];
 const HV = [
   "id", "fecha", "hora", "artesano", "tipo", "descripcion", "codigo", "items", "gramos",
   "precioGramo", "precioBase", "precioFinal", "excedente", "comisionPct", "comision",
-  "metodo", "cliente", "anulada", "semana", "tipoOro", "tejido", "balines",
+  "metodo", "cliente", "anulada", "semana", "tipoOro", "tejido", "balines", "valorTejido",
 ];
 const HR = ["nombre", "comisionPct", "activo"];
 const HC = [
@@ -163,6 +164,7 @@ function aVenta(f: Fila): Venta {
     cliente: f.cliente,
     tipoOro: f.tipoOro,
     tejido: f.tejido,
+    valorTejido: n(f.valorTejido),
     anulada: f.anulada === "SI",
     semana: f.semana,
   };
@@ -213,8 +215,16 @@ export async function registrarVenta(inp: VentaInput): Promise<Venta> {
   if (!METODOS.includes(inp.metodo)) throw new HttpError(400, "Método de pago inválido");
   if (inp.tipo !== "inventario" && inp.tipo !== "medida") throw new HttpError(400, "Tipo de venta inválido");
 
-  const art = (await listarArtesanos()).find((a) => a.nombre === inp.artesano);
-  if (!art || !art.activo) throw new HttpError(400, "Selecciona un artesano activo");
+  // Catálogo: registra el vendedor (sin % de artesano). A la medida: el artesano que hizo la pieza.
+  let art: { nombre: string; comisionPct: number };
+  if (inp.tipo === "inventario") {
+    if (!VENDEDORES.includes(inp.artesano)) throw new HttpError(400, "Selecciona el vendedor");
+    art = { nombre: inp.artesano, comisionPct: 0 };
+  } else {
+    const a = (await listarArtesanos()).find((x) => x.nombre === inp.artesano);
+    if (!a || !a.activo) throw new HttpError(400, "Selecciona un artesano activo");
+    art = a;
+  }
 
   const items = (inp.items || [])
     .map((i) => ({
@@ -265,7 +275,9 @@ export async function registrarVenta(inp: VentaInput): Promise<Venta> {
     .map((i) => `${i.cantidad} x ${i.descripcion}`)
     .join(", ");
   try {
-    await agregar(T.ve, HV, { ...venta, items: JSON.stringify(items), anulada: "", balines });
+    await agregar(T.ve, HV, { ...venta, items: JSON.stringify(items), anulada: "", balines,
+      valorTejido: items.find((i) => i.descripcion.startsWith("Tejido "))?.precio ?? "",
+    });
   } catch (e) {
     await moverStock(items, 1);
     throw e;

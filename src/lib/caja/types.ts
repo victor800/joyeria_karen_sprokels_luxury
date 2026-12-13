@@ -6,6 +6,14 @@ export type TipoMovimiento = "gasto" | "retiro";
 /** Personas que pueden abrir la caja y autorizar egresos */
 export const AUTORIZAN = ["Karen", "Hans"];
 
+/** Quienes venden piezas del catálogo */
+export const VENDEDORES = ["Karen", "Hans", "Leidy"];
+
+export const TEJIDOS = [
+  "Macramé sencillo", "Macramé doble", "Zigzag", "Rolex", "Romano triple carril",
+  "Romano doble", "Guayas pulsera", "Guayas collar", "Camándulas", "Serpiente",
+];
+
 export interface ItemVenta {
   codigo: string;
   descripcion: string;
@@ -33,6 +41,7 @@ export interface Venta {
   cliente: string;
   tipoOro?: string;
   tejido?: string;
+  valorTejido?: number;
   anulada: boolean;
   semana: string; // lunes de la semana
 }

@@ -84,3 +84,27 @@
 .cj-balin { display: flex; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid #eee8da; }
 .cj-balin span { flex: 1; }
 .cj-form .cj-balin input { width: 90px; margin: 0; }
+.cj-junto { display: flex; gap: 8px; margin-top: 6px; }
+.cj-form .cj-junto input { flex: 1; min-width: 0; margin: 0; }
+.cj-dos { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+
+/* Celular */
+@media (max-width: 640px) {
+  .caja { padding: 12px; }
+  .cj-cab h1 { font-size: 24px; }
+  .cj-caja { padding: 16px; border-radius: 12px; }
+  .cj-acciones { width: 100%; }
+  .cj-acciones .cj-btn { flex: 1 1 140px; text-align: center; }
+  .cj-kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cj-kpis div, .cj-kpis.cj-oro button { padding: 12px; }
+  .cj-kpis strong { font-size: 20px; }
+  .cj-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .cj-tabs button { flex: 0 0 auto; }
+  .cj-form fieldset { grid-template-columns: 1fr; }
+  .caja input, .caja select, .caja textarea { font-size: 16px; }
+  .caja input, .caja select, .caja .cj-btn { min-height: 46px; }
+  .cj-filtros select { flex-basis: 100%; }
+  .cj-lista button { flex-wrap: wrap; }
+  .cj-fila { flex-wrap: wrap; }
+  .cj-tabla th, .cj-tabla td { padding: 8px; white-space: nowrap; }
+}
