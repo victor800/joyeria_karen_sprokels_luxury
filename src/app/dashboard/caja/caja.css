@@ -81,3 +81,6 @@
 .cj-lista span { flex: 1; }
 .cj-lista small { display: block; color: #5b6b63; }
 .ancho-total { width: 100%; margin-top: 12px; }
+.cj-balin { display: flex; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid #eee8da; }
+.cj-balin span { flex: 1; }
+.cj-form .cj-balin input { width: 90px; margin: 0; }

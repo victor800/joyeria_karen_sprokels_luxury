@@ -14,7 +14,7 @@ type Producto = {
 };
 type Catalogo = { productos: Producto[]; oro: { nacional: number; italiano: number; fecha: string } };
 
-const vacio = { artesano: "", tipo: "inventario" as TipoVenta, descripcion: "", gramos: "", precioGramo: "", precioManual: "", metodo: "efectivo" as Metodo, cliente: "" };
+const vacio = { artesano: "", tipo: "inventario" as TipoVenta, descripcion: "", gramos: "", precioGramo: "", precioManual: "", tipoOro: "", tejido: "", metodo: "efectivo" as Metodo, cliente: "" };
 const unicos = (l: string[]) => [...new Set(l.filter(Boolean))].sort();
 
 export default function RegistrarVenta() {
@@ -25,6 +25,8 @@ export default function RegistrarVenta() {
   const [items, setItems] = useState<ItemVenta[]>([]);
   const [filtro, setFiltro] = useState({ q: "", categoria: "", medida: "", origen: "Inventario" });
   const [abierto, setAbierto] = useState(false);
+  const [tipoBalin, setTipoBalin] = useState("");
+  const [cant, setCant] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [exito, setExito] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -49,9 +51,23 @@ export default function RegistrarVenta() {
     `${p.nombre} ${p.codigo}`.toLowerCase().includes(filtro.q.toLowerCase()));
   const medidas = unicos(delOrigen.map((p) => p.medida));
 
-  function elegir(p: Producto) {
-    setItems((l) => [...l, { codigo: p.codigo, descripcion: p.nombre, cantidad: 1, precio: p.precio }]);
-    if (!f.descripcion) set("descripcion", p.nombre);
+  const balines = (cat?.productos ?? []).filter((p) =>
+    p.origen === "Inventario" && /bal[ií]n/i.test(`${p.nombre} ${p.categoria}`) &&
+    p.nombre.toLowerCase().includes(tipoBalin));
+  const usados = (codigo: string) => items.find((i) => i.codigo === codigo)?.cantidad ?? 0;
+  const totalBalines = items.filter((i) => /bal[ií]n/i.test(i.descripcion)).reduce((a, i) => a + i.cantidad, 0);
+
+  function elegirOro(tipo: string) {
+    const v = tipo === "18K Nacional" ? cat?.oro.nacional : tipo === "18K Italiano" ? cat?.oro.italiano : 0;
+    setF((p) => ({ ...p, tipoOro: tipo, precioGramo: v ? String(v) : "" }));
+  }
+
+  function elegir(p: Producto, n = 1) {
+    const total = usados(p.codigo) + n;
+    if (n < 1 || !Number.isInteger(n) || total > p.stock) return setError(`De ${p.nombre} solo quedan ${p.stock}`);
+    setError("");
+    setItems((l) => [...l.filter((i) => i.codigo !== p.codigo), { codigo: p.codigo, descripcion: p.nombre, cantidad: total, precio: p.precio }]);
+    if (!f.descripcion && f.tipo === "inventario") set("descripcion", p.nombre);
     setAbierto(false);
   }
 
@@ -68,6 +84,8 @@ export default function RegistrarVenta() {
       setExito(`Venta registrada por ${cop(calc.precioFinal)}`);
       setF({ ...vacio, artesano: f.artesano });
       setItems([]);
+      setCant({});
+      api<Catalogo>("/api/caja/catalogo").then(setCat).catch(() => {});
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -85,9 +103,9 @@ export default function RegistrarVenta() {
       {exito && <Aviso tipo="ok">{exito}</Aviso>}
 
       <div className="cj-kpis cj-oro">
-        {([["Oro 18K Nacional", cat?.oro.nacional], ["Oro 18K Italiano", cat?.oro.italiano]] as const).map(([t, v]) => (
-          <button type="button" key={t} disabled={!v} aria-pressed={!!v && f.precioGramo === String(v)} onClick={() => set("precioGramo", String(v))}>
-            <span>{t}, por gramo</span>
+        {([["18K Nacional", cat?.oro.nacional], ["18K Italiano", cat?.oro.italiano]] as const).map(([t, v]) => (
+          <button type="button" key={t} disabled={!v} aria-pressed={f.tipoOro === t} onClick={() => elegirOro(t)}>
+            <span>Oro {t}, por gramo</span>
             <strong>{v ? cop(v) : "Sin precio"}</strong>
             <small>Desde Configuración. Toca para usarlo</small>
           </button>
@@ -148,10 +166,44 @@ export default function RegistrarVenta() {
               </div>
             )}
 
+            <label>Tipo de oro
+              <select value={f.tipoOro} onChange={(e) => elegirOro(e.target.value)}>
+                <option value="">Selecciona…</option>
+                <option>18K Nacional</option><option>18K Italiano</option>
+              </select>
+            </label>
+            <label>Tipo de tejido
+              <input value={f.tejido} onChange={(e) => set("tejido", e.target.value)} />
+            </label>
+
+            {f.tipo === "medida" && (
+              <div className="ancho">
+                <h2>Balinería disponible</h2>
+                <div className="cj-tabs">
+                  {[["", "Todos"], ["liso", "Liso"], ["diamant", "Diamantado"]].map(([v, t]) => (
+                    <button type="button" key={t} aria-pressed={tipoBalin === v} onClick={() => setTipoBalin(v)}>{t}</button>
+                  ))}
+                </div>
+                <div className="cj-lista">
+                  {!cat && <p>Cargando inventario…</p>}
+                  {cat && balines.length === 0 && <p>No hay balines de ese tipo en el inventario.</p>}
+                  {balines.map((p) => (
+                    <div key={p.codigo} className="cj-balin">
+                      <span><b>{p.nombre}</b><small>Quedan {p.stock - usados(p.codigo)}, {cop(p.precio)} c/u</small></span>
+                      <input type="number" min={1} aria-label={`Cantidad de ${p.nombre}`} placeholder="Cant."
+                        value={cant[p.codigo] ?? ""} onChange={(e) => setCant({ ...cant, [p.codigo]: e.target.value })} />
+                      <button type="button" className="cj-btn" disabled={!cant[p.codigo]}
+                        onClick={() => { elegir(p, Number(cant[p.codigo])); setCant({ ...cant, [p.codigo]: "" }); }}>Agregar</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {items.map((it, i) => (
               <div key={i} className="ancho cj-fila">
-                <span>{it.descripcion} ({it.codigo})</span>
-                <span>{cop(it.precio)} <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== i))}>Quitar</button></span>
+                <span>{it.cantidad} x {it.descripcion}</span>
+                <span>{cop(it.precio * it.cantidad)} <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== i))}>Quitar</button></span>
               </div>
             ))}
 
@@ -180,6 +232,7 @@ export default function RegistrarVenta() {
 
         <aside className="cj-caja">
           <h2>Resumen</h2>
+          <div className="cj-fila"><span>Balines usados</span><span>{totalBalines}</span></div>
           <div className="cj-fila"><span>Precio base</span><span>{cop(calc.precioBase)}</span></div>
           <div className="cj-fila"><span>Excedente</span><span>{cop(calc.excedente)}</span></div>
           <div className="cj-fila"><span>Comisión a pagar</span><span>{cop(calc.comision)}</span></div>

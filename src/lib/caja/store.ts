@@ -2,6 +2,7 @@
 import { agregar, actualizar, leer, type Fila } from "./sheets";
 import { calcularVenta, horaActual, hoyISO, lunesDe, resumir, sumarDias } from "./calc";
 import { HttpError } from "./http";
+import { moverStock } from "./stock";
 import { listarMovimientos, totalSalidas } from "./movimientos";
 import type {
   Apertura, Artesano, Cierre, FilaLiquidacion, ItemVenta, Metodo, ResumenDia, TipoVenta, Venta,
@@ -18,7 +19,7 @@ const HA = ["fecha", "base", "abiertoPor", "ts"];
 const HV = [
   "id", "fecha", "hora", "artesano", "tipo", "descripcion", "codigo", "items", "gramos",
   "precioGramo", "precioBase", "precioFinal", "excedente", "comisionPct", "comision",
-  "metodo", "cliente", "anulada", "semana",
+  "metodo", "cliente", "anulada", "semana", "tipoOro", "tejido", "balines",
 ];
 const HR = ["nombre", "comisionPct", "activo"];
 const HC = [
@@ -160,6 +161,8 @@ function aVenta(f: Fila): Venta {
     comision: n(f.comision),
     metodo: (f.metodo as Metodo) || "efectivo",
     cliente: f.cliente,
+    tipoOro: f.tipoOro,
+    tejido: f.tejido,
     anulada: f.anulada === "SI",
     semana: f.semana,
   };
@@ -198,6 +201,8 @@ export interface VentaInput {
   precioFinal?: number;
   metodo: Metodo;
   cliente?: string;
+  tipoOro?: string;
+  tejido?: string;
 }
 
 export async function registrarVenta(inp: VentaInput): Promise<Venta> {
@@ -249,10 +254,22 @@ export async function registrarVenta(inp: VentaInput): Promise<Venta> {
     comision: c.comision,
     metodo: inp.metodo,
     cliente: (inp.cliente || "").trim(),
+    tipoOro: (inp.tipoOro || "").trim(),
+    tejido: (inp.tejido || "").trim(),
     anulada: false,
     semana: lunesDe(fecha),
   };
-  await agregar(T.ve, HV, { ...venta, items: JSON.stringify(items), anulada: "" });
+  await moverStock(items, -1); // falla antes de guardar si no alcanza el stock
+  const balines = items
+    .filter((i) => /bal[ií]n/i.test(i.descripcion))
+    .map((i) => `${i.cantidad} x ${i.descripcion}`)
+    .join(", ");
+  try {
+    await agregar(T.ve, HV, { ...venta, items: JSON.stringify(items), anulada: "", balines });
+  } catch (e) {
+    await moverStock(items, 1);
+    throw e;
+  }
   return venta;
 }
 
@@ -261,7 +278,9 @@ export async function anularVenta(id: string): Promise<void> {
   const f = filas.find((x) => x.id === id);
   if (!f) throw new HttpError(404, "Venta no encontrada");
   if (await getCierre(f.fecha)) throw new HttpError(409, "No se puede anular: ese día ya está cerrado");
+  if (f.anulada === "SI") throw new HttpError(409, "Esta venta ya está anulada");
   await actualizar(T.ve, HV, f._row, { ...f, anulada: "SI" });
+  await moverStock(aVenta(f).items, 1);
 }
 
 export async function resumenDia(fecha: string): Promise<{

@@ -31,6 +31,8 @@ export interface Venta {
   comision: number;
   metodo: Metodo;
   cliente: string;
+  tipoOro?: string;
+  tejido?: string;
   anulada: boolean;
   semana: string; // lunes de la semana
 }
