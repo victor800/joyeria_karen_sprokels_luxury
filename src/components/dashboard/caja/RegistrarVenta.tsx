@@ -206,7 +206,7 @@ export default function RegistrarVenta() {
                       <optgroup key={grupo} label={grupo}>
                         {balines.filter((p) => tipoDe(p.nombre) === clave).map((p) => (
                           <option key={p.codigo} value={p.codigo} disabled={p.stock - usados(p.codigo) < 1}>
-                            {p.nombre} (quedan {p.stock - usados(p.codigo)}) {cop(p.precio)}
+                            {p.nombre} (quedan {p.stock - usados(p.codigo)})
                           </option>
                         ))}
                       </optgroup>
