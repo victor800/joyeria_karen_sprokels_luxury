@@ -76,6 +76,7 @@ export default function RegistrarVenta() {
   const marcados = delInventario.filter((p) => /bal[ií]n|liso|diamant/i.test(`${p.nombre} ${p.categoria}`));
   // Si ninguna pieza está marcada como balín, se muestra todo el inventario para poder elegir
   const balines = marcados.length ? marcados : delInventario;
+  const tipoDe = (t: string) => (/liso/i.test(t) ? "liso" : /diamant/i.test(t) ? "diamant" : "");
   const usados = (codigo: string) => items.find((i) => i.codigo === codigo)?.cantidad ?? 0;
   const totalBalines = items.filter((i) => balines.some((b) => b.codigo === i.codigo)).reduce((a, i) => a + i.cantidad, 0);
 
