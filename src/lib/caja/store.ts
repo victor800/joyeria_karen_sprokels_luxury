@@ -213,7 +213,7 @@ export async function registrarVenta(inp: VentaInput): Promise<Venta> {
   if (await getCierre(fecha)) throw new HttpError(409, "La caja de hoy ya fue cerrada");
   if (!inp.descripcion?.trim()) throw new HttpError(400, "La descripción es obligatoria");
   if (!METODOS.includes(inp.metodo)) throw new HttpError(400, "Método de pago inválido");
-  if (inp.tipo !== "inventario" && inp.tipo !== "medida") throw new HttpError(400, "Tipo de venta inválido");
+  if (!["inventario", "medida", "cliente"].includes(inp.tipo)) throw new HttpError(400, "Tipo de venta inválido");
 
   // Catálogo: registra el vendedor (sin % de artesano). A la medida: el artesano que hizo la pieza.
   let art: { nombre: string; comisionPct: number };
@@ -261,7 +261,8 @@ export async function registrarVenta(inp: VentaInput): Promise<Venta> {
     precioFinal: c.precioFinal,
     excedente: c.excedente,
     comisionPct: art.comisionPct,
-    comision: c.comision,
+    // Solo hay comisión sobre la mano de obra de un trabajo de taller
+    comision: inp.tipo === "inventario" ? 0 : Math.round((items.find((i) => i.descripcion === "Mano de obra")?.precio ?? 0) * art.comisionPct / 100),
     metodo: inp.metodo,
     cliente: (inp.cliente || "").trim(),
     tipoOro: (inp.tipoOro || "").trim(),
@@ -271,7 +272,7 @@ export async function registrarVenta(inp: VentaInput): Promise<Venta> {
   };
   await moverStock(items, -1); // falla antes de guardar si no alcanza el stock
   const balines = items
-    .filter((i) => /bal[ií]n/i.test(i.descripcion))
+    .filter((i) => inp.tipo !== "inventario" && i.codigo)
     .map((i) => `${i.cantidad} x ${i.descripcion}`)
     .join(", ");
   try {

@@ -39,6 +39,7 @@ export default function CajaDelDia() {
   const [eg, setEg] = useState(egresoVacio);
   const [ocupado, setOcupado] = useState(false);
   const [vista, setVista] = useState<"hoy" | "historial">("hoy");
+  const [reabre, setReabre] = useState("");
   const [corr, setCorr] = useState<{ base: string; usuario: string; corrige: string } | null>(null);
 
   const cargar = useCallback(async () => {
@@ -54,7 +55,7 @@ export default function CajaDelDia() {
     api<Cierre[]>("/api/caja/cierres").then((c) => setUltimo(c[0] ?? null)).catch(() => {});
   }, [cargar]);
 
-  async function mandar(url: string, datos: object, mensaje: string, limpiar: () => void, metodo: "POST" | "PATCH" = "POST") {
+  async function mandar(url: string, datos: object, mensaje: string, limpiar: () => void, metodo: "POST" | "PATCH" | "PUT" = "POST") {
     setOcupado(true);
     setError("");
     setExito("");
@@ -145,6 +146,17 @@ export default function CajaDelDia() {
             <button className="cj-btn">Guardar cambio</button>
             <button type="button" className="cj-btn" onClick={() => setCorr(null)}>Cancelar</button>
           </fieldset>
+        </form>
+      )}
+
+      {cierre && (
+        <form className="cj-caja cj-form" onSubmit={(e) => {
+          e.preventDefault();
+          mandar("/api/caja/dia", { autoriza: reabre }, "Caja reabierta", () => setReabre(""), "PUT");
+        }}>
+          <h2>¿Hubo un error? Reabrir la caja de hoy</h2>
+          <label>Autoriza<Quien valor={reabre} cambiar={setReabre} /></label>
+          <button className="cj-btn" disabled={ocupado}>Reabrir caja</button>
         </form>
       )}
 

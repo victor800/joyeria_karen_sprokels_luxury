@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { corregirApertura } from "@/lib/caja/aperturas";
 import { hoyISO } from "@/lib/caja/calc";
 import { handle, HttpError, ok } from "@/lib/caja/http";
+import { reabrirCaja } from "@/lib/caja/reapertura";
 import { listarMovimientos, totalSalidas } from "@/lib/caja/movimientos";
 import { abrirCaja, getCierre, resumenDia } from "@/lib/caja/store";
 import { AUTORIZAN } from "@/lib/caja/types";
@@ -24,6 +25,16 @@ export function POST(req: NextRequest) {
     const b = await req.json();
     if (!AUTORIZAN.includes(b.usuario)) throw new HttpError(400, "Selecciona quién abre");
     return ok(await abrirCaja(hoyISO(), Number(b.base), b.usuario), 201);
+  });
+}
+
+// PUT { autoriza } → reabre la caja de HOY
+export function PUT(req: NextRequest) {
+  return handle(async () => {
+    const b = await req.json();
+    if (!AUTORIZAN.includes(b.autoriza)) throw new HttpError(400, "Selecciona quién autoriza");
+    await reabrirCaja(hoyISO(), b.autoriza);
+    return ok({ listo: true });
   });
 }
 

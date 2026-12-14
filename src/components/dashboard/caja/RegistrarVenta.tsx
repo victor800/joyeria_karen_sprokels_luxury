@@ -13,9 +13,9 @@ type Producto = {
   origen: string; codigo: string; nombre: string; categoria: string; medida: string;
   quilate: string; peso: string; stock: number; foto: string; precio: number;
 };
-type Catalogo = { productos: Producto[]; oro: { nacional: number; italiano: number; fecha: string } };
+type Catalogo = { tejidos?: string[]; productos: Producto[]; oro: { nacional: number; italiano: number; fecha: string } };
 
-const vacio = { artesano: "", tipo: "inventario" as TipoVenta, descripcion: "", gramos: "", precioGramo: "", precioManual: "", tipoOro: "", tejido: "", valorTejido: "", metodo: "efectivo" as Metodo, cliente: "" };
+const vacio = { manoObra: "", extra: "", artesano: "", tipo: "inventario" as TipoVenta, descripcion: "", gramos: "", precioGramo: "", precioManual: "", tipoOro: "", tejido: "", valorTejido: "", metodo: "efectivo" as Metodo, cliente: "" };
 const unicos = (l: string[]) => [...new Set(l.filter(Boolean))].sort();
 
 export default function RegistrarVenta() {
@@ -26,6 +26,7 @@ export default function RegistrarVenta() {
   const [items, setItems] = useState<ItemVenta[]>([]);
   const [filtro, setFiltro] = useState({ q: "", categoria: "", medida: "", origen: "Inventario" });
   const [abierto, setAbierto] = useState(false);
+  const [nuevoTejido, setNuevoTejido] = useState(false);
   const [balinSel, setBalinSel] = useState("");
   const [cant, setCant] = useState("");
   const [error, setError] = useState("");
@@ -38,23 +39,30 @@ export default function RegistrarVenta() {
     api<Catalogo>("/api/caja/catalogo").then(setCat).catch((e) => setError(e.message));
   }, []);
 
+  const taller = f.tipo !== "inventario";
   const art = artesanos.find((a) => a.nombre === f.artesano);
   // El valor del tejido entra como una línea más de la venta
-  // A la medida se cobra por peso: los balines solo descuentan inventario
-  const piezas = f.tipo === "medida" ? items.map((i) => ({ ...i, precio: 0 })) : items;
-  const lineas: ItemVenta[] = f.tipo === "medida" && f.tejido && Number(f.valorTejido) > 0
-    ? [...piezas, { codigo: "", descripcion: `Tejido ${f.tejido}`, cantidad: 1, precio: Number(f.valorTejido) }]
-    : piezas;
   // Suma del peso de los balines; si escribes un peso a mano, manda ese
-  const pesoBalines = f.tipo !== "medida" ? 0 : Math.round(items.reduce((a, i) => {
+  const pesoBalines = !taller ? 0 : Math.round(items.reduce((a, i) => {
     const peso = cat?.productos.find((p) => p.codigo === i.codigo)?.peso ?? "";
     return a + i.cantidad * (Number(String(peso).replace(",", ".")) || 0);
   }, 0) * 1000) / 1000;
   const gramos = Number(f.gramos) || pesoBalines;
+  // Taller: se cobra oro por peso + tejido + mano de obra + extra. Los balines solo descuentan stock.
+  const extras: [string, number][] = [
+    [`Tejido ${f.tejido}`, f.tejido ? Number(f.valorTejido) || 0 : 0],
+    ["Mano de obra", Number(f.manoObra) || 0],
+    ["Dije o extra", Number(f.extra) || 0],
+  ];
+  const lineas: ItemVenta[] = !taller ? items : [
+    ...items.map((i) => ({ ...i, precio: 0 })),
+    ...extras.filter(([, v]) => v > 0).map(([descripcion, precio]) => ({ codigo: "", descripcion, cantidad: 1, precio })),
+  ];
   const calc = calcularVenta({
     gramos, precioGramo: Number(f.precioGramo) || 0, items: lineas,
-    precioFinal: f.precioManual ? Number(f.precioManual) : undefined, comisionPct: art?.comisionPct ?? 0,
+    precioFinal: f.precioManual ? Number(f.precioManual) : undefined, comisionPct: 0,
   });
+  const comision = taller ? Math.round((Number(f.manoObra) || 0) * (art?.comisionPct ?? 0) / 100) : 0;
   const set = (k: keyof typeof vacio, v: string) => setF((p) => ({ ...p, [k]: v }));
 
   const delOrigen = (cat?.productos ?? []).filter((p) => p.origen === filtro.origen);
@@ -64,11 +72,12 @@ export default function RegistrarVenta() {
     `${p.nombre} ${p.codigo}`.toLowerCase().includes(filtro.q.toLowerCase()));
   const medidas = unicos(delOrigen.map((p) => p.medida));
 
-  const balines = (cat?.productos ?? []).filter((p) =>
-    p.origen === "Inventario" && /bal[ií]n/i.test(`${p.nombre} ${p.categoria}`));
-  const tipoDe = (nombre: string) => (/liso/i.test(nombre) ? "liso" : /diamant/i.test(nombre) ? "diamant" : "");
+  const delInventario = (cat?.productos ?? []).filter((p) => p.origen === "Inventario");
+  const marcados = delInventario.filter((p) => /bal[ií]n|liso|diamant/i.test(`${p.nombre} ${p.categoria}`));
+  // Si ninguna pieza está marcada como balín, se muestra todo el inventario para poder elegir
+  const balines = marcados.length ? marcados : delInventario;
   const usados = (codigo: string) => items.find((i) => i.codigo === codigo)?.cantidad ?? 0;
-  const totalBalines = items.filter((i) => /bal[ií]n/i.test(i.descripcion)).reduce((a, i) => a + i.cantidad, 0);
+  const totalBalines = items.filter((i) => balines.some((b) => b.codigo === i.codigo)).reduce((a, i) => a + i.cantidad, 0);
 
   function elegirOro(tipo: string) {
     const v = tipo === "18K Nacional" ? cat?.oro.nacional : tipo === "18K Italiano" ? cat?.oro.italiano : 0;
@@ -98,7 +107,7 @@ export default function RegistrarVenta() {
     setEnviando(true);
     try {
       await enviar("/api/caja/ventas", "POST", {
-        ...f, codigo: items[0]?.codigo ?? "", items: lineas, tejido: f.tipo === "medida" ? f.tejido : "", gramos,
+        ...f, codigo: items[0]?.codigo ?? "", items: lineas, tejido: taller ? f.tejido : "", gramos,
         precioGramo: Number(f.precioGramo) || 0, precioFinal: f.precioManual ? Number(f.precioManual) : undefined,
       });
       setExito(`Venta registrada por ${cop(calc.precioFinal)}`);
@@ -106,6 +115,7 @@ export default function RegistrarVenta() {
       setItems([]);
       setCant("");
       setBalinSel("");
+      setNuevoTejido(false);
       api<Catalogo>("/api/caja/catalogo").then(setCat).catch(() => {});
     } catch (err) {
       setError((err as Error).message);
@@ -136,18 +146,19 @@ export default function RegistrarVenta() {
       <form className="cj-venta" onSubmit={guardar}>
         <section className="cj-caja cj-form">
           <fieldset>
-            <label>{f.tipo === "medida" ? "Quién hizo la pieza" : "Vendedor"}
+            <label>{taller ? "Quién hizo la pieza" : "Vendedor"}
               <select required value={f.artesano} onChange={(e) => set("artesano", e.target.value)}>
                 <option value="">Selecciona…</option>
-                {f.tipo === "medida"
+                {taller
                   ? artesanos.map((a) => <option key={a.nombre} value={a.nombre}>{a.nombre} ({a.comisionPct}%)</option>)
                   : VENDEDORES.map((v) => <option key={v}>{v}</option>)}
               </select>
             </label>
             <label>Tipo de venta
-              <select value={f.tipo} onChange={(e) => { setF((p) => ({ ...p, tipo: e.target.value as TipoVenta, artesano: "", tejido: "", valorTejido: "", descripcion: "" })); setItems([]); }}>
+              <select value={f.tipo} onChange={(e) => { setF((p) => ({ ...p, tipo: e.target.value as TipoVenta, artesano: "", tejido: "", valorTejido: "", manoObra: "", extra: "", gramos: "", descripcion: "" })); setItems([]); }}>
                 <option value="inventario">Del catálogo</option>
                 <option value="medida">A la medida</option>
+                <option value="cliente">Cliente trae balines o piezas</option>
               </select>
             </label>
 
@@ -180,7 +191,7 @@ export default function RegistrarVenta() {
                     {lista.map((p) => (
                       <button type="button" key={p.codigo} disabled={p.stock < 1} onClick={() => elegir(p)}>
                         {p.foto ? <img src={p.foto} alt="" /> : <i />}
-                        <span><b>{p.nombre}</b><small>{p.codigo}, {p.quilate === '18I' ? '18K Italiano' : p.quilate === '18' ? '18K Nacional' : `${p.quilate}K`}, {p.peso} g {p.medida}, quedan {p.stock}</small></span>
+                        <span><b>{p.nombre}</b><small>{p.codigo}, {p.quilate}K, {p.peso} g {p.medida}, quedan {p.stock}</small></span>
                         <b>{cop(p.precio)}</b>
                       </button>
                     ))}
@@ -195,24 +206,32 @@ export default function RegistrarVenta() {
                 <option>18K Nacional</option><option>18K Italiano</option>
               </select>
             </label>
-            {f.tipo === "medida" && (
+            {taller && (
               <>
                 <label>Tipo de tejido
-                  <select value={f.tejido} onChange={(e) => set("tejido", e.target.value)}>
+                  <select value={nuevoTejido ? "+" : f.tejido} onChange={(e) => { setNuevoTejido(e.target.value === "+"); set("tejido", e.target.value === "+" ? "" : e.target.value); }}>
                     <option value="">Selecciona…</option>
-                    {TEJIDOS.map((t) => <option key={t}>{t}</option>)}
+                    {(cat?.tejidos ?? TEJIDOS).map((t) => <option key={t}>{t}</option>)}
+                    <option value="+">+ Nuevo tejido…</option>
                   </select>
+                  {nuevoTejido && <input aria-label="Nuevo tejido" placeholder="Nombre del tejido" maxLength={40} value={f.tejido} onChange={(e) => set("tejido", e.target.value)} />}
                 </label>
                 <label>Valor del tejido
                   <input type="number" min={0} inputMode="numeric" value={f.valorTejido} disabled={!f.tejido}
                     onChange={(e) => set("valorTejido", e.target.value)} />
                 </label>
-                <label>Balinería
+                <label>Mano de obra
+                  <input type="number" min={0} inputMode="numeric" value={f.manoObra} onChange={(e) => set("manoObra", e.target.value)} />
+                </label>
+                <label>Dije o extra (valor)
+                  <input type="number" min={0} inputMode="numeric" value={f.extra} onChange={(e) => set("extra", e.target.value)} />
+                </label>
+                <label>{f.tipo === "cliente" ? "Balines que agrega la tienda" : "Balinería"}
                   <select value={balinSel} onChange={(e) => setBalinSel(e.target.value)}>
                     <option value="">{cat ? "Selecciona…" : "Cargando inventario…"}</option>
                     {[["Liso", "liso"], ["Diamantado", "diamant"], ["Otros", ""]].map(([grupo, clave]) => (
                       <optgroup key={grupo} label={grupo}>
-                        {balines.filter((p) => tipoDe(p.nombre) === clave).map((p) => (
+                        {balines.filter((p) => tipoDe(`${p.nombre} ${p.categoria}`) === clave).map((p) => (
                           <option key={p.codigo} value={p.codigo} disabled={p.stock - usados(p.codigo) < 1}>
                             {p.nombre} (quedan {p.stock - usados(p.codigo)})
                           </option>
@@ -221,6 +240,7 @@ export default function RegistrarVenta() {
                     ))}
                   </select>
                 </label>
+                {cat && delInventario.length === 0 && <p className="ancho">El inventario no tiene piezas para elegir.</p>}
                 <label>Cantidad de balines
                   <span className="cj-junto">
                     <input type="number" min={1} inputMode="numeric" value={cant} onChange={(e) => setCant(e.target.value)} />
@@ -233,14 +253,14 @@ export default function RegistrarVenta() {
             {items.map((it, i) => (
               <div key={i} className="ancho cj-fila">
                 <span>{it.cantidad} x {it.descripcion}</span>
-                <span>{f.tipo === "medida" ? "" : cop(it.precio * it.cantidad)} <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== i))}>Quitar</button></span>
+                <span>{taller ? "" : cop(it.precio * it.cantidad)} <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== i))}>Quitar</button></span>
               </div>
             ))}
 
             <label className="ancho">Descripción
               <input required value={f.descripcion} onChange={(e) => set("descripcion", e.target.value)} />
             </label>
-            <label>{f.tipo === "medida" ? (pesoBalines ? `Peso total (g), balines suman ${pesoBalines}` : "Peso total de la pieza (g)") : "Gramos adicionales"}
+            <label>{taller ? (f.tipo === "cliente" ? "Gramos que agrega la tienda" : "Total g balines") : "Gramos adicionales"}
               <input type="number" min={0} step="0.01" required={f.tipo === "medida" && !pesoBalines} placeholder={pesoBalines ? String(pesoBalines) : ""} value={f.gramos} onChange={(e) => set("gramos", e.target.value)} />
             </label>
             <label>Precio por gramo
@@ -262,10 +282,16 @@ export default function RegistrarVenta() {
 
         <aside className="cj-caja">
           <h2>Resumen</h2>
-          <div className="cj-fila"><span>Balines usados</span><span>{totalBalines}</span></div>
-          <div className="cj-fila"><span>Precio base</span><span>{cop(calc.precioBase)}</span></div>
-          <div className="cj-fila"><span>Excedente</span><span>{cop(calc.excedente)}</span></div>
-          <div className="cj-fila"><span>Comisión a pagar</span><span>{cop(calc.comision)}</span></div>
+          <div className="cj-fila"><span>Oro {gramos} g</span><span>{cop(gramos * (Number(f.precioGramo) || 0))}</span></div>
+          {taller ? (
+            <>
+              {extras.map(([t, v], i) => <div className="cj-fila" key={i}><span>{i === 0 ? "Valor del tejido" : t}</span><span>{cop(v)}</span></div>)}
+              <div className="cj-fila"><span>Balines usados</span><span>{totalBalines}</span></div>
+              <div className="cj-fila"><span>Comisión mano de obra ({art?.comisionPct ?? 0}%)</span><span>{cop(comision)}</span></div>
+            </>
+          ) : (
+            <div className="cj-fila"><span>Piezas del catálogo</span><span>{cop(items.reduce((t, i) => t + i.precio * i.cantidad, 0))}</span></div>
+          )}
           <div className="cj-fila total"><span>Total</span><span>{cop(calc.precioFinal)}</span></div>
           <button className="cj-btn ancho-total" disabled={enviando || !!bloqueada || calc.precioFinal <= 0}>
             {enviando ? "Guardando…" : "Registrar venta"}

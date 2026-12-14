@@ -108,3 +108,6 @@
   .cj-fila { flex-wrap: wrap; }
   .cj-tabla th, .cj-tabla td { padding: 8px; white-space: nowrap; }
 }
+/* Números legibles en toda la Caja */
+.caja, .caja table { font-variant-numeric: lining-nums tabular-nums; }
+.caja strong, .caja [class*="font-headline"], .caja .cj-fila span, .caja .cj-tabla td { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: lining-nums tabular-nums; }

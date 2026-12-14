@@ -1,6 +1,6 @@
 // 📁 RUTA: src/lib/caja/types.ts  (REEMPLAZA TODO EL ARCHIVO)
 export type Metodo = "efectivo" | "transferencia" | "tarjeta";
-export type TipoVenta = "inventario" | "medida";
+export type TipoVenta = "inventario" | "medida" | "cliente";
 export type TipoMovimiento = "gasto" | "retiro";
 
 /** Personas que pueden abrir la caja y autorizar egresos */

@@ -1,5 +1,7 @@
 // 📁 RUTA: src/app/api/caja/catalogo/route.ts  (ARCHIVO NUEVO)
 import { handle, ok } from "@/lib/caja/http";
+import { listarVentas } from "@/lib/caja/store";
+import { TEJIDOS } from "@/lib/caja/types";
 import { leerConfig } from "@/lib/configuracion";
 import { listarInventario } from "@/lib/inventario";
 import { listarPrendas } from "@/lib/prendas";
@@ -21,6 +23,7 @@ export function GET() {
         quilate: p.quilate, peso: p.peso, stock: Number(p.stock) || 0, foto: p.foto_url, precio: p.precio,
       })),
     ];
-    return ok({ productos, oro: { nacional: num(cfg.p18n), italiano: num(cfg.p18i), fecha: cfg.oro_actualizado || "" } });
+    const usados = (await listarVentas()).map((v) => v.tejido ?? "").filter(Boolean);
+    return ok({ tejidos: [...new Set([...TEJIDOS, ...usados])], productos, oro: { nacional: num(cfg.p18n), italiano: num(cfg.p18i), fecha: cfg.oro_actualizado || "" } });
   });
 }

@@ -1,20 +1,19 @@
+// 📁 RUTA: src/components/dashboard/caja/Liquidacion.tsx  (REEMPLAZA TODO EL ARCHIVO)
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { cop, hoyISO, lunesDe, sumarDias } from "@/lib/caja/calc";
 import type { FilaLiquidacion } from "@/lib/caja/types";
 import { api, enviar } from "./api";
-import { Aviso, Badge, Btn, Card, Kpi, PageHeader, Vacio, tdCls, thCls } from "./ui";
+import { Aviso, Vacio } from "./ui";
 
-interface Resp {
-  semana: string;
-  hasta: string;
-  filas: FilaLiquidacion[];
-}
+type Resp = { semana: string; hasta: string; filas: FilaLiquidacion[] };
 
 export default function Liquidacion() {
   const [semana, setSemana] = useState(lunesDe(hoyISO()));
   const [data, setData] = useState<Resp | null>(null);
+  const [q, setQ] = useState("");
+  const [estado, setEstado] = useState("todos");
   const [error, setError] = useState("");
   const [confirmar, setConfirmar] = useState("");
 
@@ -35,77 +34,76 @@ export default function Liquidacion() {
   async function pagar(artesano: string) {
     try {
       await enviar("/api/caja/liquidacion", "POST", { semana, artesano });
-      setConfirmar("");
       await cargar();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
       setConfirmar("");
     }
   }
 
-  const filas = data?.filas ?? [];
-  const totalCom = filas.reduce((a, f) => a + f.comision, 0);
-  const pendiente = filas.filter((f) => !f.pagado).reduce((a, f) => a + f.comision, 0);
+  const conComision = (data?.filas ?? []).filter((f) => f.comision > 0);
+  const filas = conComision.filter((f) =>
+    f.artesano.toLowerCase().includes(q.toLowerCase()) && (estado === "todos" || (estado === "pagado") === f.pagado));
+  const suma = (l: FilaLiquidacion[]) => l.reduce((a, f) => a + f.comision, 0);
 
   return (
     <div>
-      <PageHeader
-        titulo="Liquidación semanal"
-        subtitulo={data ? `Del ${data.semana} al ${data.hasta}` : "Cargando…"}
-        acciones={
-          <>
-            <Btn variant="ghost" onClick={() => setSemana(sumarDias(semana, -7))}>← Anterior</Btn>
-            <Btn variant="ghost" onClick={() => setSemana(lunesDe(hoyISO()))}>Esta semana</Btn>
-            <Btn variant="ghost" onClick={() => setSemana(sumarDias(semana, 7))}>Siguiente →</Btn>
-          </>
-        }
-      />
+      <header className="cj-cab">
+        <div>
+          <h1>Liquidación semanal</h1>
+          <p>{data ? `Del ${data.semana} al ${data.hasta}` : "Cargando…"}</p>
+        </div>
+        <div className="cj-acciones">
+          <button type="button" className="cj-btn" onClick={() => setSemana(sumarDias(semana, -7))}>Anterior</button>
+          <button type="button" className="cj-btn" onClick={() => setSemana(lunesDe(hoyISO()))}>Esta semana</button>
+          <button type="button" className="cj-btn" onClick={() => setSemana(sumarDias(semana, 7))}>Siguiente</button>
+        </div>
+      </header>
 
-      {error && <div className="mb-space-md"><Aviso>{error}</Aviso></div>}
+      {error && <Aviso>{error}</Aviso>}
 
-      <div className="grid grid-cols-2 gap-space-md mb-space-lg">
-        <Kpi label="Comisiones de la semana" valor={cop(totalCom)} />
-        <Kpi label="Pendiente por pagar" valor={cop(pendiente)} acento />
+      <section className="cj-caja cj-form">
+        <fieldset>
+          <label>Semana (elige cualquier día)
+            <input type="date" value={semana} onChange={(e) => e.target.value && setSemana(lunesDe(e.target.value))} />
+          </label>
+          <label>Buscar artesano
+            <input value={q} placeholder="Nombre" onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <label>Estado
+            <select value={estado} onChange={(e) => setEstado(e.target.value)}>
+              <option value="todos">Todos</option><option value="pendiente">Pendiente</option><option value="pagado">Pagado</option>
+            </select>
+          </label>
+        </fieldset>
+      </section>
+
+      <div className="cj-kpis">
+        <div><span>Comisiones de la semana</span><strong>{cop(suma(conComision))}</strong></div>
+        <div><span>Pendiente por pagar</span><strong>{cop(suma(conComision.filter((f) => !f.pagado)))}</strong></div>
       </div>
 
-      <Card className="!p-0 overflow-hidden">
-        {!data ? (
-          <Vacio>Cargando…</Vacio>
-        ) : filas.length === 0 ? (
-          <Vacio>No hay ventas en esta semana.</Vacio>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
+      <section className="cj-caja">
+        {!data ? <Vacio>Cargando…</Vacio> : filas.length === 0 ? <Vacio>No hay comisiones con esos filtros.</Vacio> : (
+          <div className="cj-tabla">
+            <table>
               <thead>
-                <tr className="border-b border-outline-variant/40">
-                  <th className={thCls}>Artesano</th>
-                  <th className={`${thCls} text-right`}>Ventas</th>
-                  <th className={`${thCls} text-right`}>Vendido</th>
-                  <th className={`${thCls} text-right`}>A pagar</th>
-                  <th className={thCls}>Estado</th>
-                  <th className={thCls}></th>
-                </tr>
+                <tr><th>Artesano</th><th className="num">Trabajos</th><th className="num">Vendido</th><th className="num">A pagar</th><th>Estado</th><th></th></tr>
               </thead>
               <tbody>
                 {filas.map((f) => (
-                  <tr key={f.artesano} className="border-b border-outline-variant/20">
-                    <td className={tdCls}>{f.artesano}</td>
-                    <td className={`${tdCls} text-right`}>{f.ventas}</td>
-                    <td className={`${tdCls} text-right`}>{cop(f.totalVendido)}</td>
-                    <td className={`${tdCls} text-right text-primary`}>{cop(f.comision)}</td>
-                    <td className={tdCls}>
-                      {f.pagado ? <Badge tono="ok">Pagado {f.fechaPago}</Badge> : <Badge tono="alerta">Pendiente</Badge>}
-                    </td>
-                    <td className={`${tdCls} text-right whitespace-nowrap`}>
-                      {!f.pagado &&
-                        (confirmar === f.artesano ? (
-                          <span className="inline-flex gap-space-sm">
-                            <Btn onClick={() => pagar(f.artesano)}>Confirmar pago</Btn>
-                            <Btn variant="ghost" onClick={() => setConfirmar("")}>No</Btn>
-                          </span>
-                        ) : (
-                          <Btn variant="ghost" onClick={() => setConfirmar(f.artesano)}>Marcar pagado</Btn>
-                        ))}
+                  <tr key={f.artesano}>
+                    <td>{f.artesano}</td>
+                    <td className="num">{f.ventas}</td>
+                    <td className="num">{cop(f.totalVendido)}</td>
+                    <td className="num"><b>{cop(f.comision)}</b></td>
+                    <td><span className={`cj-estado ${f.pagado ? "abierta" : ""}`}>{f.pagado ? `Pagado ${f.fechaPago}` : "Pendiente"}</span></td>
+                    <td className="num">
+                      {!f.pagado && (confirmar === f.artesano
+                        ? <><button type="button" className="cj-btn" onClick={() => pagar(f.artesano)}>Confirmar pago</button>{" "}
+                            <button type="button" className="cj-btn" onClick={() => setConfirmar("")}>No</button></>
+                        : <button type="button" className="cj-btn" onClick={() => setConfirmar(f.artesano)}>Marcar pagado</button>)}
                     </td>
                   </tr>
                 ))}
@@ -113,7 +111,7 @@ export default function Liquidacion() {
             </table>
           </div>
         )}
-      </Card>
+      </section>
     </div>
   );
 }
